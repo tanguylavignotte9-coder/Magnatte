@@ -1,3 +1,4 @@
+import { facteurChoc, tirerChocs } from './chocs.js';
 import { nextGauss } from './rng.js';
 import { habitants, estVille } from './init.js';
 import { prixCible, stockCible } from './marche.js';
@@ -37,7 +38,9 @@ function production(s: Etat, p: Params, dt: number): void {
     const sortie = s.marches[f.lieu * g + f.bien];
     const couverture = sortie.stock / stockCible(sortie, p);
     const utilisation = Math.min(1, Math.max(0, (p.stockMax - couverture) / (p.stockMax - 1)));
-    const voulu = f.capacite * bien.rendement * dt * utilisation;
+    const lieu = s.carte.lieux[f.lieu];
+    const voulu =
+      f.capacite * bien.rendement * dt * utilisation * facteurChoc(s, lieu.masse, f.bien);
     if (voulu <= 0) continue;
     let ratio = 1;
     for (const i of bien.intrants) {
@@ -99,6 +102,7 @@ function marches(s: Etat, p: Params, dt: number): void {
 
 /** Bilan de fin de journée : satisfaction, chocs de demande, décisions d'investissement des producteurs. */
 function changementDeJour(s: Etat, p: Params): void {
+  tirerChocs(s, p);
   for (const m of s.marches) {
     m.satHier = m.demJour > 0 ? m.satJour / m.demJour : 1;
     m.couvHier = m.refJour > 0 ? m.satJour / m.refJour : 1;

@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -58,46 +59,78 @@ func main() {
 
 	premierLancement := outils.PremierLancement(racine)
 	outils.Info("[4/4] Démarrage du serveur...")
-	serveur := outils.CommandeNode(racine, filepath.Join("packages", "server", "dist", "index.js"))
-	serveur.Env = append(serveur.Env, fmt.Sprintf("PORT=%d", port))
-	if err := serveur.Start(); err != nil {
-		outils.Echec(fmt.Sprintf("impossible de démarrer le serveur : %v", err))
+	journal, err := outils.JournalServeur(racine)
+	if err != nil {
+		outils.Echec(fmt.Sprintf("impossible d'ouvrir le journal du serveur : %v", err))
 	}
+	defer journal.Close()
 
-	termine := make(chan error, 1)
-	go func() { termine <- serveur.Wait() }()
 	signaux := make(chan os.Signal, 1)
 	signal.Notify(signaux, os.Interrupt)
 
-	pret := make(chan bool, 1)
-	go func() { pret <- outils.AttendreServeur(port, 30*time.Second) }()
-
+	// Le serveur redémarre tout seul après un crash : attente croissante, plafond d'essais, tout est journalisé
+	// dans .outils/serveur.log. Le monde reprend sans rattraper le temps perdu, sans perdre aucune action.
+	essais := 1
+	premier := true
 	for {
-		select {
-		case ok := <-pret:
-			pret = nil
-			if !ok {
+		serveur := outils.CommandeNode(racine, filepath.Join("packages", "server", "dist", "index.js"))
+		serveur.Env = append(serveur.Env, fmt.Sprintf("PORT=%d", port))
+		serveur.Stdout = io.MultiWriter(os.Stdout, journal)
+		serveur.Stderr = io.MultiWriter(os.Stderr, journal)
+		debut := time.Now()
+		if err := serveur.Start(); err != nil {
+			outils.Echec(fmt.Sprintf("impossible de démarrer le serveur : %v", err))
+		}
+		termine := make(chan error, 1)
+		go func() { termine <- serveur.Wait() }()
+		var pret chan bool
+		if premier {
+			pret = make(chan bool, 1)
+			go func() { pret <- outils.AttendreServeur(port, 30*time.Second) }()
+		}
+
+		arret := false
+		for !arret {
+			select {
+			case ok := <-pret:
+				pret = nil
+				if !ok {
+					_ = serveur.Process.Kill()
+					outils.Echec("le serveur ne répond pas après 30 secondes.")
+				}
+				if premierLancement {
+					outils.Grand("Le jeu est prêt !", adresse, "",
+						"PREMIER LANCEMENT : le code d'initialisation (XXXX-XXXX-XXXX) est affiché plus haut",
+						"dans cette fenêtre. Saisissez-le sur la page d'accueil pour créer le compte admin.",
+						"", "Fermez cette fenêtre pour arrêter le jeu.")
+				} else {
+					outils.Grand("Le jeu est prêt !", adresse, "", "Fermez cette fenêtre pour arrêter le jeu.")
+				}
+				if err := outils.OuvrirNavigateur(adresse); err != nil {
+					outils.Info("Ouvrez %s dans votre navigateur.", adresse)
+				}
+				premier = false
+			case err := <-termine:
+				essais = outils.EssaisApres(essais, time.Since(debut))
+				outils.Journaliser(journal, "Le serveur s'est arrêté (%v) après %s.", err, time.Since(debut).Round(time.Second))
+				if essais > outils.EssaisMax {
+					outils.Echec(fmt.Sprintf("le serveur a planté %d fois de suite : abandon. Consultez %s.", outils.EssaisMax, filepath.Join(outils.DossierOutils(racine), "serveur.log")))
+				}
+				attente := outils.AttenteRedemarrage(essais)
+				outils.Journaliser(journal, "Redémarrage automatique dans %s (essai %d sur %d).", attente, essais, outils.EssaisMax)
+				select {
+				case <-time.After(attente):
+				case <-signaux:
+					outils.Info("Arrêt du jeu...")
+					return
+				}
+				arret = true
+			case <-signaux:
+				outils.Info("Arrêt du jeu...")
 				_ = serveur.Process.Kill()
-				outils.Echec("le serveur ne répond pas après 30 secondes.")
+				<-termine
+				return
 			}
-			if premierLancement {
-				outils.Grand("Le jeu est prêt !", adresse, "",
-					"PREMIER LANCEMENT : le code d'initialisation (XXXX-XXXX-XXXX) est affiché plus haut",
-					"dans cette fenêtre. Saisissez-le sur la page d'accueil pour créer le compte admin.",
-					"", "Fermez cette fenêtre pour arrêter le jeu.")
-			} else {
-				outils.Grand("Le jeu est prêt !", adresse, "", "Fermez cette fenêtre pour arrêter le jeu.")
-			}
-			if err := outils.OuvrirNavigateur(adresse); err != nil {
-				outils.Info("Ouvrez %s dans votre navigateur.", adresse)
-			}
-		case err := <-termine:
-			outils.Echec(fmt.Sprintf("le serveur s'est arrêté (%v). Consultez les messages ci-dessus.", err))
-		case <-signaux:
-			outils.Info("Arrêt du jeu...")
-			_ = serveur.Process.Kill()
-			<-termine
-			return
 		}
 	}
 }

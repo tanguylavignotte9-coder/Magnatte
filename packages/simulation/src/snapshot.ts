@@ -63,6 +63,8 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
     batiments: [],
     chargements: [],
     evenements: [],
+    chocs: [],
+    prochainIdChoc: 1,
     prochainIdEntrepot: 1,
     prochainIdBatiment: 1,
     prochainIdEvenement: 1,

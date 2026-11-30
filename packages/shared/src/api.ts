@@ -203,3 +203,49 @@ export interface ReponseFlux {
   /** Part des importations du reste du monde dans l'approvisionnement (production + imports), en %. */
   partImports: number;
 }
+
+// ---------- Notifications et alertes ----------
+
+export interface NotificationPublique {
+  id: number;
+  /** Instant de la notification (ms depuis l'époque Unix). */
+  quand: number;
+  type: string;
+  message: string;
+  lu: boolean;
+}
+
+/** Alerte de prix d'un joueur : se déclenche une fois, puis se réarme à la demande. */
+export interface AlertePrix {
+  id: number;
+  /** Indice du bien. */
+  bien: number;
+  lieu: number;
+  sens: 'haut' | 'bas';
+  seuil: number;
+  armee: boolean;
+}
+
+export interface ReponseNotifications {
+  nonLues: number;
+  notifications: NotificationPublique[];
+  alertes: AlertePrix[];
+  alertesMax: number;
+}
+
+// ---------- Classement et réglages de compte ----------
+
+export type Confidentialite = 'joueur' | 'societe' | 'anonyme';
+
+export interface LigneClassement {
+  rang: number;
+  /** Nom du joueur, de la société ou « Anonyme » selon le réglage de confidentialité du compte. */
+  nom: string;
+  valeurNette: number;
+  moi: boolean;
+}
+
+export interface ReglagesCompte {
+  confidentialite: Confidentialite;
+  visiteFaite: boolean;
+}

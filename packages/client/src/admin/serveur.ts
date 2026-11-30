@@ -98,6 +98,11 @@ export const onglet: Onglet = (conteneur) => {
         },
         'Créer une sauvegarde',
       ),
+      h(
+        'a',
+        { class: 'bouton', href: '/api/admin/sauvegarde', download: '' },
+        'Télécharger une sauvegarde',
+      ),
     ),
     h(
       'details',

@@ -57,3 +57,7 @@ Nécessite Go. Les `.exe` sont compilés pour Windows depuis n'importe quel syst
 ```bash
 npm run build:launchers
 ```
+
+## Fin de la V1 (prompt 6)
+
+Carte à côtes lissées, observatoire dense sur PC, fiche de ville dense, sociétés multiples, entrepôts, bâtiments de production, ordres de véhicules, cargos et avions-cargos avec files de chargement, carburant, chocs d'offre, notifications et alertes, classement, visite guidée, journal des actions (reprise exacte après un crash), sauvegarde téléchargeable depuis l'admin, redémarrage automatique du serveur par le lanceur. `npm run charge` lance un petit test de charge (20 clients).

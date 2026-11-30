@@ -234,6 +234,17 @@ export interface ChargementLieu {
   volume: number;
 }
 
+/** Choc d'offre régional : la production d'une masse terrestre (et d'un bien, ou de tous) est multipliée par `facteur`. */
+export interface Choc {
+  id: number;
+  debut: number;
+  fin: number;
+  masse: 0 | 1;
+  /** Bien touché, `null` pour tous. */
+  bien: number | null;
+  facteur: number;
+}
+
 /** Fait notable pour un joueur, lu par le serveur pour ses notifications. */
 export interface EvenementJeu {
   id: number;
@@ -247,7 +258,8 @@ export interface EvenementJeu {
     | 'vehicule_repris'
     | 'tresorerie_basse'
     | 'production_arretee'
-    | 'faillite';
+    | 'faillite'
+    | 'evenement_regional';
   message: string;
 }
 
@@ -277,6 +289,8 @@ export interface Etat {
   batiments: Batiment[];
   chargements: ChargementLieu[];
   evenements: EvenementJeu[];
+  chocs: Choc[];
+  prochainIdChoc: number;
   prochainIdSociete: number;
   prochainIdVehicule: number;
   prochainIdEntrepot: number;

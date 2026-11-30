@@ -9,6 +9,7 @@ import {
   reprendre,
   step,
   verifierInvariants,
+  type Action,
   type Commande,
   type Etat,
   type Params,
@@ -88,8 +89,45 @@ export class Moteur {
       );
       journaliser(this.db, this.demarreLe, 'reprise', 'serveur', { tick: this.etat.tick });
     }
+    if (charge !== null) {
+      this.rejouerActions();
+      reprendre(this.etat, this.demarreLe);
+    }
     this.dernierSnapshotMs = dernierSnapshot(this.db)?.creeLe ?? this.demarreLe;
     this.derniereCopieMs = Number(lireMeta(this.db, 'derniere_copie') ?? 0);
+  }
+
+  /**
+   * Après un crash : le monde repris est celui du dernier snapshot. On rejoue les ticks écoulés depuis (jusqu'au
+   * dernier tick vu avant l'arrêt) avec les commandes du journal, à leur tick : le moteur étant déterministe,
+   * on retrouve exactement l'état d'avant le crash, sans perdre aucune action de joueur. Le temps perdu pendant
+   * l'arrêt, lui, n'est pas rattrapé.
+   */
+  private rejouerActions(): void {
+    const cible = Number(lireMeta(this.db, 'tick_courant') ?? this.etat.tick);
+    const lignes = this.db
+      .prepare('SELECT tick, compte, admin, action FROM actions WHERE tick >= ? ORDER BY id')
+      .all(this.etat.tick) as { tick: number; compte: number; admin: number; action: string }[];
+    if (cible <= this.etat.tick && lignes.length === 0) return;
+    const depart = this.etat.tick;
+    let i = 0;
+    for (;;) {
+      while (i < lignes.length && (lignes[i] as { tick: number }).tick === this.etat.tick) {
+        const l = lignes[i] as { tick: number; compte: number; admin: number; action: string };
+        appliquerCommande(this.etat, this.params, {
+          tick: l.tick,
+          compte: l.compte,
+          admin: l.admin === 1,
+          action: JSON.parse(l.action) as Action,
+        });
+        i++;
+      }
+      if (this.etat.tick >= cible) break;
+      step(this.etat, this.params);
+    }
+    this.options.log.info(
+      `Journal rejoué : ${i} action(s), du tick ${depart} au tick ${this.etat.tick}.`,
+    );
   }
 
   /** Valeurs utilisées par la simulation : les variables « redémarrage requis » restent figées. */
@@ -159,6 +197,7 @@ export class Moteur {
       reprendre(this.etat, maintenant);
       this.options.log.info('Retard détecté : horloge de jeu recalée, ticks manqués sautés.');
     }
+    ecrireMeta(this.db, 'tick_courant', String(this.etat.tick));
     this.durees.push(this.chrono() - debut);
     if (this.durees.length > FENETRE_DUREE_TICK) this.durees.shift();
     this.surTick?.();
@@ -171,12 +210,21 @@ export class Moteur {
   appliquer(commande: Commande): ResultatCommande {
     const avant = cloner(this.etat);
     try {
-      return appliquerCommande(this.etat, this.params, commande);
+      const resultat = appliquerCommande(this.etat, this.params, commande);
+      // Journal d'abord, réponse ensuite : une action acquittée survit à un crash. Sans journal, on annule.
+      if (resultat.ok) this.journaliserAction(commande);
+      return resultat;
     } catch (erreur) {
       this.etat = avant;
       this.options.log.erreur(`Erreur en appliquant une commande : ${String(erreur)}`);
       return { ok: false, erreur: 'Erreur interne : l’action a été annulée.' };
     }
+  }
+
+  private journaliserAction(c: Commande): void {
+    this.db
+      .prepare('INSERT INTO actions (tick, compte, admin, action) VALUES (?, ?, ?, ?)')
+      .run(c.tick, c.compte, c.admin ? 1 : 0, JSON.stringify(c.action));
   }
 
   /** Tâches périodiques : snapshot, copie de la base, purge. Une erreur est journalisée sans arrêter le jeu. */
@@ -209,6 +257,9 @@ export class Moteur {
       getNumber(this.registre, 'systeme.snapshots_conserves'),
     );
     this.dernierSnapshotMs = info.creeLe;
+    // Le journal ne sert qu'à rejouer depuis le dernier snapshot : le reste est nettoyé.
+    this.db.prepare('DELETE FROM actions WHERE tick <= ?').run(this.etat.tick);
+    ecrireMeta(this.db, 'tick_courant', String(this.etat.tick));
     return info;
   }
 
@@ -236,6 +287,7 @@ export class Moteur {
     this.dernierTickMs = maintenant;
     transaction(this.db, () => {
       supprimerSnapshots(this.db);
+      this.db.exec('DELETE FROM actions');
       this.ecrireSnapshotMonde();
       journaliser(this.db, maintenant, 'nouvelle_partie', acteur, { graine: nouvelleGraine });
     });

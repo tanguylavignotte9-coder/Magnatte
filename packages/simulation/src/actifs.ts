@@ -1,4 +1,5 @@
 import { NIVEAUX_BATIMENTS, arrondiCentime } from '@magnatte/shared';
+import { facteurChoc } from './chocs.js';
 import { notifier } from './evenements.js';
 import type { Params } from './params.js';
 import { enregistrer, noter, valeurBatiment } from './societes.js';
@@ -172,7 +173,11 @@ export function produireBatiments(s: Etat, p: Params): void {
     const bien = p.biens[b.bien];
     const volumeJour = p.batiment.volumeJour[bien.niveau];
     const place = Math.max(0, p.batiment.stockSortieJours * volumeJour - b.sortie);
-    let produit = Math.min(volumeJour / TICKS_PAR_JOUR, place);
+    const lieu = s.carte.lieux[b.lieu];
+    let produit = Math.min(
+      (volumeJour * facteurChoc(s, lieu.masse, b.bien)) / TICKS_PAR_JOUR,
+      place,
+    );
     for (const i of bien.intrants) produit = Math.min(produit, b.entree[i.bien] / i.qte);
     if (produit <= 1e-9) {
       const arret = place <= 1e-9 ? 'sortie_pleine' : 'intrants';

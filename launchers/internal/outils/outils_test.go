@@ -189,3 +189,21 @@ func TestPremierLancement(t *testing.T) {
 		t.Fatal("avec une base de données, ce n'est plus un premier lancement")
 	}
 }
+
+func TestAttenteRedemarrage(t *testing.T) {
+	attendu := []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 32 * time.Second, 60 * time.Second, 60 * time.Second}
+	for i, a := range attendu {
+		if got := AttenteRedemarrage(i + 1); got != a {
+			t.Fatalf("essai %d : attendu %s, obtenu %s", i+1, a, got)
+		}
+	}
+}
+
+func TestEssaisApres(t *testing.T) {
+	if got := EssaisApres(3, 5*time.Second); got != 4 {
+		t.Fatalf("un crash rapide doit compter : %d", got)
+	}
+	if got := EssaisApres(7, 10*time.Minute); got != 1 {
+		t.Fatalf("un serveur stable remet le compteur à zéro : %d", got)
+	}
+}

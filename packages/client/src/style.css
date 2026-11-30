@@ -1684,3 +1684,16 @@ th[aria-sort='descending'] .tri::after {
 .ordres-resume .courant {
   font-weight: 700;
 }
+
+.cloche {
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.cloche.non-lues {
+  font-weight: 700;
+  color: #f59f00;
+}
+.non-lu {
+  font-weight: 700;
+}

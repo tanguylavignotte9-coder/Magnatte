@@ -76,6 +76,8 @@ export interface Params {
   carburant: number;
   /** Volume chargeable par jour dans un port (mer) ou un aéroport (air) ; sans objet pour la route. */
   chargementJour: Record<Mode, number>;
+  /** Chocs d'offre régionaux : chance par jour, amplitude (fraction), durée (ticks). */
+  chocs: { frequence: number; intensite: number; duree: number };
   /** Nombre maximal d'ordres dans la liste d'un véhicule. */
   ordresMax: number;
   capitalDepart: number;
@@ -176,6 +178,11 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       route: Infinity,
       mer: n('transport.chargement_jour_mer'),
       air: n('transport.chargement_jour_air'),
+    },
+    chocs: {
+      frequence: pct('economie.choc_frequence'),
+      intensite: pct('economie.choc_intensite'),
+      duree: Math.round(n('economie.choc_duree') * 1440),
     },
     ordresMax: Math.max(1, Math.round(n('transport.ordres_max'))),
     capitalDepart: n('societes.capital_depart'),

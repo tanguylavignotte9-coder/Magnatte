@@ -12,6 +12,7 @@ import {
   type VehiculeVisible,
 } from '@magnatte/shared';
 import type { ConnectionState } from '../connection.js';
+import { notifier } from './notifications.js';
 
 export interface MarcheLocal {
   prix: number;
@@ -40,6 +41,8 @@ export interface EtatJeu {
   /** Véhicules en mouvement de tous les joueurs (tronçon en cours) et transporteurs simulés en route. */
   vehiculesVisibles: VehiculeVisible[];
   fluxPnj: FluxPnj;
+  /** Notifications non lues. */
+  nonLues: number;
   /** Courants à surligner sur la carte (depuis les analyses). */
   surimpression: { libelle: string; liaisons: { liaison: number; quantite: number }[] } | null;
 }
@@ -70,6 +73,7 @@ export class Jeu {
     lieu: null,
     vehiculesVisibles: [],
     fluxPnj: [],
+    nonLues: 0,
     surimpression: null,
   };
   /** Société active (choisie par le joueur, gardée dans le navigateur). */
@@ -134,6 +138,10 @@ export class Jeu {
         break;
       case 'vehicules':
         this.etat.vehiculesVisibles = message.vehicules;
+        break;
+      case 'notifications':
+        this.etat.nonLues = message.nonLues;
+        if (message.derniere !== null) notifier(message.derniere);
         break;
       case 'flux':
         this.etat.fluxPnj = message.liaisons;

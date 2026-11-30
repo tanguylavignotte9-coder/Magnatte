@@ -55,6 +55,8 @@ export type Action =
   | { type: 'rendre_entrepot'; entrepot: number }
   | { type: 'construire_batiment'; societe: number; lieu: number; bien: number }
   | { type: 'demolir_batiment'; batiment: number }
+  /** Première société d'un compte (ouverte par le serveur à la création du compte, jamais par un client). */
+  | { type: 'offrir_societe'; nom: string }
   | { type: 'creer_societe'; nom: string; payeur: number }
   | { type: 'virer_argent'; de: number; vers: number; montant: number }
   | { type: 'donner_argent'; societe: number; montant: number };
@@ -323,6 +325,12 @@ export function appliquerCommande(s: Etat, p: Params, c: Commande): Resultat {
       return a.type === 'rendre_entrepot'
         ? rendreEntrepot(s, p, societe, id)
         : demolirBatiment(s, p, societe, id);
+    }
+    case 'offrir_societe': {
+      if (s.societes.some((x) => x.proprietaire === c.compte))
+        return refus('Ce compte a déjà une société.');
+      const offerte = creerSociete(s, p, c.compte, a.nom);
+      return { ok: true, message: `Société « ${offerte.nom} » offerte.`, montant: p.capitalDepart };
     }
     case 'creer_societe': {
       const payeur = societeDuCompte(s, c, a.payeur);

@@ -178,6 +178,20 @@ Toutes les valeurs sont des variables du registre (catégories Transport, Socié
 
 **Wiki.** Pages générées : sociétés, entrepôts, production, cargos, avions-cargos, carburant, files de chargement, ordres (aucun nombre en dur, champs liés aux variables).
 
+### Mise en jeu (prompt 6, étape C)
+
+**Journal des actions.** Toute commande appliquée avec succès (joueur ou admin, ouverture de la première société comprise) est écrite dans la table SQLite `actions` avec son tick, avant la réponse au joueur. Le serveur note chaque tick (`meta.tick_courant`). Après un crash, il recharge le dernier snapshot puis rejoue les ticks et les commandes jusqu'au dernier tick vu : le moteur étant déterministe, l'état est exactement celui d'avant le crash, sans aucune action perdue ; le temps passé éteint n'est pas rattrapé. Le journal est nettoyé à chaque snapshot (commandes de tick inférieur ou égal). Effet de bord : l'historique des flux ne compte plus deux fois les expéditions créées entre le snapshot et le crash. Test : arrêt brutal simulé en milieu de séquence.
+
+**Chocs d'offre régionaux** (`economie.choc_*`). Chaque jour, une chance `economie.choc_frequence` qu'un choc commence (0 le désactive) : récolte (bonne ou mauvaise, une matière première), panne (un bien transformé) ou grève (tous les biens), sur l'une des deux masses terrestres, pour `economie.choc_duree` jours, d'amplitude `economie.choc_intensite`. Il multiplie la production des producteurs simulés et des bâtiments des joueurs de la région. Tirage seedé, annoncé à tous par notification.
+
+**Notifications et alertes.** Le moteur garde une courte liste d'événements (véhicule arrivé, liste d'ordres terminée ou bloquée, véhicule repris, trésorerie négative, production arrêtée, faillite, événement régional) que le serveur range par compte dans SQLite (historique borné par `systeme.notifications_conservees`, compteur de non lues poussé par WebSocket, cloche dans l'en-tête, page Messages et alertes). Alertes de prix (bien, ville, seuil haut ou bas) : déclenchées une fois, réarmables, au plus `systeme.alertes_max` par compte. Notifications push du navigateur : reportées (nécessitent un service worker et des clés, hors du périmètre léger).
+
+**Classement.** Par valeur nette de société (trésorerie + véhicules à leur valeur de revente + bâtiments à leur valeur comptable + marchandises au prix local), visible de tous ; chaque compte choisit d'afficher son nom de joueur, le nom de sa société ou « Anonyme ».
+
+**Accueil des nouveaux joueurs.** Visite guidée à la première connexion (étapes dans `packages/client/src/contenu/visite.json`, relançable depuis le tableau de bord) et checklist d'objectifs de départ déduite de l'historique de la société.
+
+**Robustesse.** Limite de requêtes par adresse (`systeme.requetes_adresse_*`) en plus des limites par compte ; l'adresse réelle est lue dans `CF-Connecting-IP` seulement si la connexion vient de la boucle locale (le tunnel). Sauvegardes datées quotidiennes (`systeme.frequence_copie_base`) et téléchargement d'une sauvegarde depuis la page admin ; un test restaure une sauvegarde et vérifie comptes et monde. Le lanceur du jeu redémarre le serveur après un crash (attente 2 s doublée jusqu'à 60 s, 8 essais rapprochés, journal `.outils/serveur.log`). Script de charge `npm run charge` : 20 clients WebSocket, 30 ticks : le serveur tient, environ 1,9 Ko par client et par tick (les règles ne sont plus renvoyées à chaque tick ; le plus gros message est la liste des marchés, environ 12 Ko).
+
 ## Transport et logistique
 
 Un véhicule est un objet physique qui se trouve en un point du graphe, porte une cargaison limitée et suit une liste d'ordres (aller à A, charger, aller à B, décharger). Le joueur décide, le véhicule met le temps qu'il faut.

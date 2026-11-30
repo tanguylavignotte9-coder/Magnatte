@@ -289,3 +289,40 @@ export const VARIABLES_BATIMENTS: readonly VariableDefinition[] = [
     'Part du prix de construction récupérée à la démolition, et comptée dans la valeur nette.',
   ),
 ];
+
+/** Chocs d'offre régionaux : événements aléatoires seedés, modestes par défaut, désactivables avec une fréquence de zéro. */
+export const VARIABLES_CHOCS: readonly VariableDefinition[] = [
+  v(
+    'Économie',
+    'economie.choc_frequence',
+    'Fréquence des chocs d’offre',
+    'pourcentage',
+    '% par jour',
+    0,
+    100,
+    4,
+    'Chance chaque jour de jeu qu’un choc d’offre régional (récolte, panne, grève) commence. Zéro désactive les chocs.',
+  ),
+  v(
+    'Économie',
+    'economie.choc_intensite',
+    'Intensité des chocs d’offre',
+    'nombre',
+    '%',
+    0,
+    90,
+    35,
+    'Variation de la production touchée : moins cette part pour une panne ou une grève, plus cette part pour une bonne récolte.',
+  ),
+  v(
+    'Économie',
+    'economie.choc_duree',
+    'Durée des chocs d’offre',
+    'nombre',
+    'jours',
+    0.1,
+    60,
+    5,
+    'Durée d’un choc d’offre régional, en jours de jeu.',
+  ),
+];

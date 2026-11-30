@@ -118,6 +118,8 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     batiments: [],
     chargements: [],
     evenements: [],
+    chocs: [],
+    prochainIdChoc: 1,
     prochainIdEntrepot: 1,
     prochainIdBatiment: 1,
     prochainIdEvenement: 1,

@@ -7,6 +7,7 @@ import { TEXTES } from './ambiance.js';
 import { toutesLesCotations } from './cotations.js';
 import type { Jeu } from './etat.js';
 import { favoris } from './favoris.js';
+import { carteObjectifs } from './visite.js';
 import { estVille, euros, heureDeParis, pourcentSigne } from './format.js';
 
 /** Les écrans d'analyse s'ouvrent sur le bien touché. */
@@ -78,6 +79,7 @@ export function vueAccueil(jeu: Jeu, compte: CompteInfo): HTMLElement {
     h(
       'div',
       { class: 'tuiles' },
+      carteObjectifs(jeu),
       carte(
         TEXTES.accueil.finances,
         ...societes.map((s) =>

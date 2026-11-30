@@ -96,11 +96,20 @@ export function cookieEffacement(req: IncomingMessage): string {
   return cookieSession(req, '', 0);
 }
 
-/** Adresse du client : le tunnel Cloudflare la donne dans `CF-Connecting-IP` (le serveur n'écoute qu'en local). */
+/** Vrai pour une connexion locale : le tunnel Cloudflare (cloudflared) se connecte depuis la boucle locale. */
+const estLocale = (adresse: string | undefined): boolean =>
+  adresse === '127.0.0.1' || adresse === '::1' || adresse === '::ffff:127.0.0.1';
+
+/**
+ * Adresse du client. L'en-tête `CF-Connecting-IP` posé par le tunnel n'est lu que si la connexion vient du
+ * proxy local : une connexion qui n'est pas locale ne peut donc pas usurper une adresse (le serveur n'écoute
+ * de toute façon qu'en local par défaut).
+ */
 export function adresseClient(req: IncomingMessage): string {
+  const reelle = req.socket.remoteAddress;
   const cf = req.headers['cf-connecting-ip'];
   const valeur = Array.isArray(cf) ? cf[0] : cf;
-  return (valeur ?? req.socket.remoteAddress ?? 'inconnue').slice(0, 64);
+  return ((estLocale(reelle) ? valeur : undefined) ?? reelle ?? 'inconnue').slice(0, 64);
 }
 
 /** Refuse les requêtes venues d'un autre site (défense en plus de SameSite=Strict). */

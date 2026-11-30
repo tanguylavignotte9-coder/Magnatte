@@ -3,6 +3,8 @@ import {
   INDEX_BIENS,
   type BatimentPublic,
   type CompteInfo,
+  type Confidentialite,
+  type LigneClassement,
   type EntrepotPublic,
   type EtatJoueur,
   type Intention,
@@ -18,7 +20,6 @@ import {
   type VehiculeVisible,
 } from '@magnatte/shared';
 import {
-  creerSociete,
   estVille,
   habitants,
   indexTrajet,
@@ -78,7 +79,12 @@ export class Jeu {
   /** Offre sa première société à un compte qui n'en a pas (idempotent : sûr après un crash ou une nouvelle partie). */
   assurerSociete(compte: CompteInfo): void {
     if (this.etat.societes.some((s) => s.proprietaire === compte.id)) return;
-    creerSociete(this.etat, this.d.moteur.parametres, compte.id, `Société ${compte.nom}`);
+    this.d.moteur.appliquer({
+      tick: this.etat.tick,
+      compte: compte.id,
+      admin: false,
+      action: { type: 'offrir_societe', nom: `Société ${compte.nom}` },
+    });
   }
 
   assurerSocietes(): void {
@@ -428,6 +434,41 @@ export class Jeu {
           .map((b) => this.batimentPublic(b)),
       }));
     return { tick: this.etat.tick, instantMs: instantDeJeu(this.etat), societes };
+  }
+
+  // ---------- Classement par valeur nette ----------
+
+  /**
+   * Classement de toutes les sociétés par valeur nette, visible de tous. Le nom affiché dépend du réglage de
+   * confidentialité du compte : son nom de joueur (par défaut), le nom de sa société, ou « Anonyme ».
+   */
+  classement(compteId: number): LigneClassement[] {
+    const p = this.d.moteur.parametres;
+    const reglages = new Map(
+      (
+        this.d.db.prepare('SELECT compte, confidentialite FROM reglages_compte').all() as {
+          compte: number;
+          confidentialite: Confidentialite;
+        }[]
+      ).map((r) => [r.compte, r.confidentialite]),
+    );
+    return this.etat.societes
+      .map((s) => ({ s, net: valeurNette(this.etat, p, s) }))
+      .sort((a, b) => b.net - a.net)
+      .map(({ s, net }, i) => {
+        const mode = reglages.get(s.proprietaire) ?? 'joueur';
+        return {
+          rang: i + 1,
+          nom:
+            mode === 'anonyme'
+              ? 'Anonyme'
+              : mode === 'societe'
+                ? s.nom
+                : (this.d.nomCompte(s.proprietaire) ?? '?'),
+          valeurNette: net,
+          moi: s.proprietaire === compteId,
+        };
+      });
   }
 
   // ---------- Administration ----------

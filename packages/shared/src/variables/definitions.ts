@@ -3,6 +3,7 @@ import { VARIABLES_BIENS } from './definitions/biens.js';
 import { VARIABLES_ECONOMIE } from './definitions/economie.js';
 import {
   VARIABLES_BATIMENTS,
+  VARIABLES_CHOCS,
   VARIABLES_ENTREPRISE,
   VARIABLES_VEHICULES,
 } from './definitions/joueurs.js';
@@ -25,5 +26,6 @@ export const VARIABLE_DEFINITIONS: readonly VariableDefinition[] = [
   ...VARIABLES_VEHICULES,
   ...VARIABLES_ENTREPRISE,
   ...VARIABLES_BATIMENTS,
+  ...VARIABLES_CHOCS,
   ...VARIABLES_BIENS,
 ];

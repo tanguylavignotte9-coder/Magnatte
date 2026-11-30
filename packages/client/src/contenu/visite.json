@@ -1,0 +1,45 @@
+{
+  "titre": "Visite du terminal",
+  "bouton_suivant": "Suivant",
+  "bouton_fin": "Terminer",
+  "bouton_passer": "Passer la visite",
+  "etapes": [
+    {
+      "titre": "Bienvenue dans le terminal",
+      "texte": "Vous voilà connecté au réseau de négoce Magnatte. Le monde tourne jour et nuit : votre rôle est de repérer où une marchandise manque, et de l’y amener avant les autres."
+    },
+    {
+      "titre": "1. Louez un camion",
+      "texte": "Depuis la carte, touchez une ville puis louez un camion, ou depuis l’onglet Flotte. Il apparaît sur place. La location se paie chaque jour de jeu."
+    },
+    {
+      "titre": "2. Achetez",
+      "texte": "Dans la fiche de la ville où se trouve votre camion, choisissez un bien et touchez A. La marchandise entre dans le camion, le prix local monte un peu."
+    },
+    {
+      "titre": "3. Voyagez",
+      "texte": "Dans la flotte, choisissez une destination et touchez Partir. Le trajet prend du temps réel : vous pouvez fermer le terminal, le camion arrivera tout seul."
+    },
+    {
+      "titre": "4. Vendez",
+      "texte": "À l’arrivée, ouvrez la fiche de la ville et touchez V. Votre vente fait baisser le prix local : l’occasion se referme, il faut en trouver une autre."
+    },
+    {
+      "titre": "5. Observez",
+      "texte": "L’onglet Analyses montre les prix, les indices, l’offre et la demande, les flux et les classements. Le manuel du terminal (menu Plus) explique chaque règle avec les valeurs en vigueur."
+    }
+  ],
+  "objectifs": {
+    "titre": "Objectifs de départ",
+    "relancer": "Relancer la visite guidée",
+    "tous_faits": "Tous les objectifs de départ sont atteints : à vous de jouer.",
+    "liste": [
+      { "cle": "louer", "texte": "Louer un véhicule" },
+      { "cle": "acheter", "texte": "Acheter une marchandise" },
+      { "cle": "voyager", "texte": "Envoyer un véhicule en voyage" },
+      { "cle": "vendre", "texte": "Vendre une marchandise" },
+      { "cle": "observatoire", "texte": "Ouvrir l’observatoire (Analyses)" },
+      { "cle": "manuel", "texte": "Ouvrir le manuel du terminal" }
+    ]
+  }
+}

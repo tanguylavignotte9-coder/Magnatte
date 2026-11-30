@@ -403,6 +403,8 @@ export type ServerMessage =
   /** Tous les véhicules en mouvement (envoyé seulement quand la liste change). */
   | { type: 'vehicules'; tick: number; vehicules: VehiculeVisible[] }
   | { type: 'flux'; tick: number; liaisons: FluxPnj }
+  /** Compteur de notifications non lues, envoyé quand il change. */
+  | { type: 'notifications'; nonLues: number; derniere: string | null }
   | { type: 'accuse'; id: number; ok: true; message: string }
   | { type: 'accuse'; id: number; ok: false; erreur: string };
 
@@ -421,6 +423,7 @@ const TYPES_SERVEUR = new Set([
   'joueur',
   'vehicules',
   'flux',
+  'notifications',
   'accuse',
 ]);
 
@@ -461,6 +464,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     vehicules: 'vehicules',
     flux: 'liaisons',
   };
+  if (type === 'notifications')
+    return typeof msg['nonLues'] === 'number' ? (msg as ServerMessage) : null;
   const champ = exige[type] as string;
   return typeof msg[champ] === 'object' && msg[champ] !== null ? (msg as ServerMessage) : null;
 }

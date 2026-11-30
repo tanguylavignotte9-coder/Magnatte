@@ -23,7 +23,8 @@
     "dev": "npm run build -w @magnatte/shared && npm run dev -w @magnatte/server",
     "start": "node packages/server/dist/index.js",
     "build:launchers": "node scripts/build-launchers.mjs",
-    "bench": "tsc --build packages/shared packages/simulation && tsx scripts/bench.ts"
+    "bench": "tsc --build packages/shared packages/simulation && tsx scripts/bench.ts",
+    "charge": "tsc --build packages/shared packages/simulation packages/server && tsx scripts/charge.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

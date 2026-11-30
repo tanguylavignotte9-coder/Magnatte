@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
@@ -22,12 +23,14 @@ import { Comptes } from './comptes.js';
 import { ouvrirBase, type Base } from './db.js';
 import {
   ENTETES_SECURITE,
+  adresseClient,
   envoyerJson,
   envoyerTexte,
   jetonDeSession,
   origineAutorisee,
 } from './http-utils.js';
 import { CodeInitialisation } from './initialisation.js';
+import { Notifications } from './notifications.js';
 import { Historique } from './historique.js';
 import { Jeu } from './jeu.js';
 import { consoleServeur, type SortieLog } from './journalisation.js';
@@ -133,6 +136,11 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     () => lire('systeme.stats_fenetre') * 1000,
     now,
   );
+  const limiteAdresse = new Limiteur(
+    () => lire('systeme.requetes_adresse_max'),
+    () => lire('systeme.requetes_adresse_fenetre') * 1000,
+    now,
+  );
   const historique = new Historique(db, {
     periode: () => lire('systeme.historique_periode'),
     seuilJours: () => lire('systeme.historique_seuil_jours'),
@@ -150,6 +158,19 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     historique,
   });
   jeu.assurerSocietes();
+  const notifications = new Notifications(
+    db,
+    () =>
+      comptes
+        .lister()
+        .filter((c) => c.actif)
+        .map((c) => c.id),
+    now,
+    {
+      alertesMax: () => lire('systeme.alertes_max'),
+      conservees: () => lire('systeme.notifications_conservees'),
+    },
+  );
 
   const sockets = new Map<WebSocket, number>();
   /** Jeton de session de chaque connexion : la session est revérifiée à chaque intention. */
@@ -166,6 +187,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     moteur,
     jeu,
     historique,
+    notifications,
     limiteStats,
     dossierPresets: options.presetsDir,
     maintenant: now,
@@ -177,9 +199,46 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     fermerConnexions,
   });
 
+  /** Sauvegarde téléchargeable (admin) : copie cohérente et datée de la base, envoyée telle quelle. */
+  const telechargerSauvegarde = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> => {
+    const compte = comptes.compteDeSession(jetonDeSession(req));
+    if (compte?.role !== 'admin') {
+      envoyerJson(res, compte === null ? 401 : 403, { erreur: 'Réservé aux administrateurs.' });
+      return;
+    }
+    const nom = moteur.copierBase();
+    const contenu = await readFile(join(options.dataDir, 'sauvegardes', nom));
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${nom}"`,
+      'Content-Length': contenu.length,
+      ...ENTETES_SECURITE,
+    });
+    res.end(contenu);
+  };
+
   const handleHttp = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
+    const adresse = `adresse:${adresseClient(req)}`;
+    const attente = limiteAdresse.attente(adresse);
+    if (attente > 0) {
+      res.setHeader('Retry-After', String(Math.ceil(attente / 1000)));
+      envoyerTexte(
+        res,
+        429,
+        `Trop de requêtes depuis cette adresse : patientez ${Math.ceil(attente / 1000)} s.`,
+      );
+      return;
+    }
+    limiteAdresse.enregistrer(adresse);
+    if (path === '/api/admin/sauvegarde' && req.method === 'GET') {
+      await telechargerSauvegarde(req, res);
+      return;
+    }
     if (await api(req, res, path, url.searchParams)) return;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       envoyerTexte(res, 405, 'Méthode non autorisée.');
@@ -232,6 +291,12 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       refuser('403 Forbidden');
       return;
     }
+    const adresse = `adresse:${adresseClient(req)}`;
+    if (limiteAdresse.attente(adresse) > 0) {
+      refuser('429 Too Many Requests');
+      return;
+    }
+    limiteAdresse.enregistrer(adresse);
     const compte = comptes.compteDeSession(jetonDeSession(req));
     if (compte === null) {
       refuser('401 Unauthorized');
@@ -270,9 +335,21 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       send(ws, { type: 'joueur', joueur: jeu.etatJoueur(compte.id) });
       send(ws, { type: 'vehicules', tick: moteur.etat.tick, vehicules: jeu.vehiculesVisibles() });
       send(ws, { type: 'flux', tick: moteur.etat.tick, liaisons: jeu.fluxPnj() });
+      send(ws, {
+        type: 'notifications',
+        nonLues: notifications.nonLues(compte.id),
+        derniere: null,
+      });
     } catch (erreur) {
       log.erreur(`Envoi de l’état initial impossible : ${String(erreur)}`);
     }
+  };
+
+  const envoyerNotifications = (compteId: number): void => {
+    const nonLues = notifications.nonLues(compteId);
+    const derniere = notifications.liste(compteId, 1)[0]?.message ?? null;
+    const message: ServerMessage = { type: 'notifications', nonLues, derniere };
+    for (const [client, id] of sockets) if (id === compteId) send(client, message);
   };
 
   const envoyerJoueur = (compteId: number): void => {
@@ -307,13 +384,21 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
   // À chaque tick, chaque joueur reçoit son état ; à chaque calcul économique, tout le monde reçoit les marchés.
   let dernierVehicules = '';
   let dernierFlux = '';
+  let dernieresRegles = '';
   moteur.surTick = (): void => {
     try {
       historique.apresTick(moteur.etat, moteur.parametres);
     } catch (erreur) {
       log.erreur(`Historique : échantillon impossible : ${String(erreur)}`);
     }
+    let touches = new Set<number>();
+    try {
+      touches = notifications.integrer(moteur.etat, moteur.parametres);
+    } catch (erreur) {
+      log.erreur(`Notifications : intégration impossible : ${String(erreur)}`);
+    }
     if (sockets.size === 0) return;
+    for (const id of touches) envoyerNotifications(id);
     // Véhicules et flux : envoyés à tous seulement quand ils changent (le client interpole entre-temps).
     const vehicules = jeu.vehiculesVisibles();
     const jsonVehicules = JSON.stringify(vehicules);
@@ -343,8 +428,13 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       };
       for (const client of sockets.keys()) send(client, message);
     }
+    // Les règles ne sont renvoyées que si une variable les a modifiées (elles pèsent plus de la moitié du trafic sinon).
     const regles: ServerMessage = { type: 'regles', regles: jeu.regles() };
-    for (const client of sockets.keys()) send(client, regles);
+    const jsonRegles = JSON.stringify(regles);
+    if (jsonRegles !== dernieresRegles) {
+      dernieresRegles = jsonRegles;
+      for (const client of sockets.keys()) send(client, regles);
+    }
   };
 
   const timeMessage = (): ServerMessage => {

@@ -11,11 +11,24 @@ import { creerCarte, type Carte } from './carte.js';
 import { Jeu } from './etat.js';
 import { euros } from './format.js';
 import { vueActifs } from './actifs.js';
+import { vueClassement } from './classement.js';
+import { vueNotifications } from './notifications-vue.js';
+import { marquerVu, visiteSiNouveau } from './visite.js';
 import { vueSociete } from './societe.js';
 import { vueVehicules } from './vehicules.js';
 import { ficheLieu } from './ville.js';
 
-type Vue = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'plus' | 'societe' | 'actifs' | 'wiki';
+type Vue =
+  | 'accueil'
+  | 'carte'
+  | 'analyses'
+  | 'vehicules'
+  | 'plus'
+  | 'societe'
+  | 'actifs'
+  | 'notifications'
+  | 'classement'
+  | 'wiki';
 type Onglet = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'plus';
 
 const ONGLETS: { cle: Onglet; icone: string }[] = [
@@ -34,6 +47,8 @@ const VUES: Vue[] = [
   'plus',
   'societe',
   'actifs',
+  'notifications',
+  'classement',
   'wiki',
 ];
 
@@ -42,7 +57,14 @@ const route = (): { vue: Vue; sous: string; onglet: Onglet } => {
   const cle = segments[0] ?? '';
   if (cle === 'marches') return { vue: 'analyses', sous: 'comparateur', onglet: 'analyses' };
   const vue = VUES.find((v) => v === cle) ?? 'accueil';
-  const onglet: Onglet = vue === 'societe' || vue === 'actifs' || vue === 'wiki' ? 'plus' : vue;
+  const onglet: Onglet =
+    vue === 'societe' ||
+    vue === 'actifs' ||
+    vue === 'notifications' ||
+    vue === 'classement' ||
+    vue === 'wiki'
+      ? 'plus'
+      : vue;
   return { vue, sous: segments.slice(1).join('/'), onglet };
 };
 
@@ -65,6 +87,11 @@ export function pageJeu(
   const pastille = h('span', { class: 'pastille', 'aria-hidden': true });
   const texteConnexion = h('span', {}, LIBELLES_RESEAU.connexion);
   const horloge = h('span', { class: 'horloge', title: 'Heure de Paris' }, '--:--');
+  const cloche = h(
+    'a',
+    { class: 'cloche', href: '#/notifications', title: 'Messages et alertes' },
+    '🔔',
+  );
   const tresorerie = h('strong', { class: 'tresorerie', title: 'Trésorerie' }, '—');
   const bandeau = h('div', { class: 'bandeau', role: 'status', 'aria-live': 'polite' });
   const cotations = creerBandeau();
@@ -76,6 +103,7 @@ export function pageJeu(
     h('span', { class: 'jeu-titre' }, TEXTES.application.nom),
     h('span', { class: 'connexion' }, pastille, texteConnexion),
     horloge,
+    cloche,
     tresorerie,
   );
   racine.append(h('div', { class: 'jeu' }, entete, cotations.element, bandeau, contenu, nav));
@@ -194,6 +222,8 @@ export function pageJeu(
     const societes = jeu.etat.joueur?.societes ?? [];
     tresorerie.textContent =
       societes.length === 0 ? '—' : euros(societes.reduce((t, s) => t + s.tresorerie, 0));
+    cloche.textContent = jeu.etat.nonLues > 0 ? `🔔 ${jeu.etat.nonLues}` : '🔔';
+    cloche.classList.toggle('non-lues', jeu.etat.nonLues > 0);
     cotations.maj(jeu);
     if (!jeu.prete()) {
       contenu.replaceChildren(
@@ -214,6 +244,8 @@ export function pageJeu(
     if (vue !== 'carte') abandonnerCarte();
     vueAffichee = vue;
     hashAffiche = location.hash;
+    if (vue === 'analyses') marquerVu('observatoire');
+    if (vue === 'wiki') marquerVu('manuel');
     switch (vue) {
       case 'accueil':
         contenu.replaceChildren(vueAccueil(jeu, compte));
@@ -235,6 +267,12 @@ export function pageJeu(
         break;
       case 'actifs':
         contenu.replaceChildren(vueActifs(jeu));
+        break;
+      case 'notifications':
+        contenu.replaceChildren(vueNotifications(jeu));
+        break;
+      case 'classement':
+        contenu.replaceChildren(vueClassement());
         break;
       case 'wiki':
         contenu.replaceChildren(vueWiki(jeu.etat.monde, sous));
@@ -300,6 +338,7 @@ export function pageJeu(
       demanderDessin();
   }, 30_000);
   dessiner();
+  visiteSiNouveau();
 
   return () => {
     window.clearInterval(minuteur);

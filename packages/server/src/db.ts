@@ -100,6 +100,44 @@ export const MIGRATIONS_BASE: readonly string[] = [
     PRIMARY KEY (jour, compte, origine, destination, bien)
   ) WITHOUT ROWID;
   `,
+  `
+  CREATE TABLE actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tick INTEGER NOT NULL,
+    compte INTEGER NOT NULL,
+    admin INTEGER NOT NULL,
+    action TEXT NOT NULL
+  );
+  CREATE INDEX actions_tick ON actions (tick);
+  `,
+  `
+  CREATE TABLE notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    compte INTEGER NOT NULL,
+    quand INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    message TEXT NOT NULL,
+    lu INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX notifications_compte ON notifications (compte, id);
+  CREATE TABLE alertes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    compte INTEGER NOT NULL,
+    bien INTEGER NOT NULL,
+    lieu INTEGER NOT NULL,
+    sens TEXT NOT NULL CHECK (sens IN ('haut', 'bas')),
+    seuil REAL NOT NULL,
+    armee INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX alertes_compte ON alertes (compte);
+  `,
+  `
+  CREATE TABLE reglages_compte (
+    compte INTEGER PRIMARY KEY,
+    confidentialite TEXT NOT NULL DEFAULT 'joueur' CHECK (confidentialite IN ('joueur', 'societe', 'anonyme')),
+    visite_faite INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 /** Exécute `fn` dans une transaction : tout est écrit, ou rien. Réentrant. */

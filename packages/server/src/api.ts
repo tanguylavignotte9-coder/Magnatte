@@ -3,9 +3,12 @@ import {
   BIENS,
   CONFIRMATION_NOUVELLE_PARTIE,
   RegistryError,
+  getNumber,
   assertValidPresetName,
   createPreset,
   type CompteInfo,
+  type Confidentialite,
+  type ReglagesCompte,
   type LieuDetail,
   type LieuResume,
   type PresetInfo,
@@ -22,6 +25,7 @@ import * as stats from './statistiques.js';
 import type { Comptes } from './comptes.js';
 import type { Base } from './db.js';
 import { ErreurMetier } from './erreurs.js';
+import type { Notifications } from './notifications.js';
 import {
   adresseClient,
   champTexte,
@@ -56,6 +60,7 @@ export interface DependancesApi {
   moteur: Moteur;
   jeu: Jeu;
   historique: Historique;
+  notifications: Notifications;
   limiteStats: Limiteur;
   dossierPresets: string;
   maintenant: () => number;
@@ -231,6 +236,88 @@ export function creerApi(
       methode: 'GET',
       motif: /^\/api\/admin\/societes$/,
       gestionnaire: async () => Promise.resolve(d.jeu.societesAdmin()),
+    },
+    // ---------- Notifications et alertes de prix ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/notifications$/,
+      gestionnaire: async (c) => {
+        const compte = exiger(c);
+        return Promise.resolve({
+          nonLues: d.notifications.nonLues(compte.id),
+          notifications: d.notifications.liste(compte.id),
+          alertes: d.notifications.alertes(compte.id),
+          alertesMax: getNumber(registre(), 'systeme.alertes_max'),
+        });
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/notifications\/lues$/,
+      gestionnaire: async (c) => {
+        d.notifications.marquerLues(exiger(c).id);
+        return Promise.resolve({ ok: true });
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/alertes$/,
+      gestionnaire: async (c) => {
+        const compte = exiger(c);
+        const corps = await c.corps();
+        d.notifications.creerAlerte(
+          compte.id,
+          Number(corps['bien']),
+          Number(corps['lieu']),
+          String(corps['sens']),
+          Number(corps['seuil']),
+          d.moteur.etat.carte.lieux.length,
+        );
+        return { ok: true };
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/alertes\/(supprimer|rearmer)$/,
+      gestionnaire: async (c) => {
+        const compte = exiger(c);
+        const id = entierPositif((await c.corps())['id'], 'id');
+        if (c.req.url?.includes('/supprimer')) d.notifications.supprimerAlerte(compte.id, id);
+        else d.notifications.rearmerAlerte(compte.id, id);
+        return { ok: true };
+      },
+    },
+    // ---------- Classement et réglages de compte ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/classement$/,
+      gestionnaire: async (c) => Promise.resolve(d.jeu.classement(exiger(c).id)),
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/reglages$/,
+      gestionnaire: async (c) => Promise.resolve(lireReglages(exiger(c).id)),
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/reglages$/,
+      gestionnaire: async (c) => {
+        const compte = exiger(c);
+        const corps = await c.corps();
+        const actuel = lireReglages(compte.id);
+        const conf = corps['confidentialite'] ?? actuel.confidentialite;
+        if (conf !== 'joueur' && conf !== 'societe' && conf !== 'anonyme')
+          throw new ErreurMetier('Réglage de confidentialité inconnu.');
+        const visite =
+          typeof corps['visiteFaite'] === 'boolean' ? corps['visiteFaite'] : actuel.visiteFaite;
+        d.db
+          .prepare(
+            `INSERT INTO reglages_compte (compte, confidentialite, visite_faite) VALUES (?, ?, ?)
+             ON CONFLICT (compte) DO UPDATE SET confidentialite = excluded.confidentialite, visite_faite = excluded.visite_faite`,
+          )
+          .run(compte.id, conf, visite ? 1 : 0);
+        return { ok: true };
+      },
     },
     // ---------- Statistiques (lecture seule) ----------
     {
@@ -547,6 +634,13 @@ export function creerApi(
       throw new ErreurMetier(`Trop de requêtes : patientez ${Math.ceil(attente / 1000)} s.`, 429);
     d.limiteStats.enregistrer(cle);
     return compte;
+  }
+
+  function lireReglages(compte: number): ReglagesCompte {
+    const l = d.db
+      .prepare('SELECT confidentialite, visite_faite FROM reglages_compte WHERE compte = ?')
+      .get(compte) as { confidentialite: Confidentialite; visite_faite: number } | undefined;
+    return { confidentialite: l?.confidentialite ?? 'joueur', visiteFaite: l?.visite_faite === 1 };
   }
 
   function exiger(c: Contexte): CompteInfo {

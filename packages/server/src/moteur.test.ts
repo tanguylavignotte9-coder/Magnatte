@@ -127,20 +127,20 @@ describe('moteur serveur', () => {
     expect(moteur.nbCopies()).toBe(2);
   });
 
-  it('reprend après un arrêt brutal sans rattraper le temps perdu', () => {
+  it('reprend après un arrêt brutal au dernier tick vu, sans rattraper le temps perdu', () => {
     const fichier = join(dir, 'magnatte.db');
     const premier = creer(fichier);
     for (let i = 0; i < 10; i++) premier.tick();
     premier.ecrireSnapshotMonde();
-    for (let i = 0; i < 5; i++) premier.tick(); // jamais sauvegardés : perdus par le « crash »
+    for (let i = 0; i < 5; i++) premier.tick(); // après le snapshot : rejoués depuis le journal de ticks
     premier['db'].close(); // pas de snapshot final : arrêt brutal
 
     t += 3 * 24 * 3_600_000; // le serveur reste éteint trois jours
     const second = creer(fichier);
-    expect(second.etat.tick).toBe(10); // dernier snapshot, aucun tick rattrapé
+    expect(second.etat.tick).toBe(15); // dernier tick vu avant l'arrêt, aucun tick de l'arrêt rattrapé
     expect(instantDeJeu(second.etat)).toBe(t); // horloge recalée sur l'instant présent
     second.tick();
-    expect(second.etat.tick).toBe(11);
+    expect(second.etat.tick).toBe(16);
     expect(second.invariants()).toEqual([]);
   });
 
@@ -162,5 +162,45 @@ describe('moteur serveur', () => {
     expect(moteur.etat.tick).toBe(0);
     expect(compterSnapshots(moteur['db'])).toBe(1);
     expect(moteur.nbCopies()).toBe(1);
+  });
+});
+
+describe('journal des actions et reprise après crash', () => {
+  it('rejoue les actions depuis le dernier snapshot : un arrêt brutal ne perd rien et redonne le même état', () => {
+    const fichier = join(dir, 'crash.db');
+    const moteur = creer(fichier);
+    const compte = 7;
+    const agir = (tick: number, action: Parameters<Moteur['appliquer']>[0]['action']) =>
+      moteur.appliquer({ tick, compte, admin: true, action });
+    expect(agir(moteur.etat.tick, { type: 'offrir_societe', nom: 'Société X' }).ok).toBe(true);
+    const societe = moteur.etat.societes[0]?.id as number;
+    const ville = moteur.etat.carte.lieux.find((l) =>
+      ['ville', 'grande_ville', 'megalopole'].includes(l.type),
+    );
+    for (let i = 0; i < 10; i++) moteur.tick();
+    moteur.ecrireSnapshotMonde();
+    // Après le snapshot : des actions et des ticks, puis un arrêt brutal (aucun snapshot final).
+    for (let i = 0; i < 20; i++) moteur.tick();
+    const loue = agir(moteur.etat.tick, {
+      type: 'louer_vehicule',
+      societe,
+      lieu: ville?.id ?? 0,
+      mode: 'route',
+    });
+    expect(loue.ok).toBe(true);
+    for (let i = 0; i < 15; i++) moteur.tick();
+    expect(agir(moteur.etat.tick, { type: 'donner_argent', societe, montant: 1234 }).ok).toBe(true);
+    const attendu = JSON.stringify({ ...moteur.etat, origineMs: 0 });
+
+    t += 3_600_000; // une heure d'arrêt : ce temps n'est pas rattrapé
+    const repris = creer(fichier);
+    expect(JSON.stringify({ ...repris.etat, origineMs: 0 })).toBe(attendu);
+    expect(repris.etat.vehicules).toHaveLength(1);
+    expect(repris.invariants()).toEqual([]);
+    // Le journal est nettoyé au snapshot suivant.
+    repris.ecrireSnapshotMonde();
+    expect(
+      (repris['db'].prepare('SELECT count(*) AS n FROM actions').get() as { n: number }).n,
+    ).toBe(0);
   });
 });
