@@ -301,7 +301,7 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 
 ### Prompt 4 – Premier jeu jouable
 
-- **Contenu** : protocole client-serveur (le client envoie des intentions, le serveur valide) ; client PC et mobile avec carte 2D, fiche de ville et marché local ; véhicules et ordres de transport par camion, achat-revente, trésorerie ; première société offerte ; commande admin pour se donner de l'argent ; wiki en jeu généré depuis le registre de variables et les données.
+- **Contenu** : protocole client-serveur (le client envoie des intentions, le serveur valide) ; les actions des joueurs entrent dans le moteur comme des commandes traitées au début d'un tick (état joueur dans le snapshot) ; client PC et mobile avec carte 2D, fiche de ville et marché local ; achat et vente avec impact immédiat sur le prix (pas de quantité illimitée au même prix) ; camions loués ou achetés, ordres de transport, la marchandise voyage dans le véhicule (pas de stockage sans véhicule avant les entrepôts du prompt 5) ; trésorerie ; première société offerte avec capital de départ (variable) ; commande admin pour se donner de l'argent ; wiki en jeu généré depuis le registre de variables et les données.
 - **Vérification** : un joueur réalise un profit réel de A vers B sur mobile ; changer une variable dans l'admin change la valeur affichée dans le wiki.
 
 ### Prompt 5 – Profondeur
