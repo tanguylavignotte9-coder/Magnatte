@@ -69,8 +69,16 @@ describe('géographie de la carte', () => {
     const geo = genererGeographie(monde(5));
     for (let y = 0; y <= 700; y += 10) expect(estSurTerre(geo, 500, y), `y=${y}`).toBe(false);
     expect(estSurTerre(geo, -200, -200)).toBe(false);
-    expect(geo.forets.every((f) => estSurTerre(geo, f.x, f.y))).toBe(true);
     expect(geo.collines.every((c) => estSurTerre(geo, c.x, c.y))).toBe(true);
-    expect(geo.terre.length).toBeLessThan(600);
+  });
+
+  it('dessine des côtes lisses et organiques, sans cercle', () => {
+    const geo = genererGeographie(monde(5));
+    expect(geo.couches.terre.startsWith('M')).toBe(true);
+    expect(geo.couches.terre).not.toContain('circle');
+    // Au moins deux masses (deux contours fermés) et un contour fin : plusieurs centaines de points.
+    expect(geo.couches.terre.split('M').length - 1).toBeGreaterThanOrEqual(2);
+    expect(geo.couches.terre.split('L').length).toBeGreaterThan(300);
+    expect(geo.couches.plateau.length).toBeGreaterThan(0);
   });
 });

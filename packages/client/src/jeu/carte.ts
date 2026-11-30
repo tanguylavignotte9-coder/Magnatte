@@ -156,17 +156,12 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     geo = genererGeographie(monde);
     geographies.set(monde.graine, geo);
   }
-  const disques = (
-    liste: { x: number; y: number; r: number }[],
-    classe: string,
-    extra = 0,
-  ): SVGElement[] =>
-    liste.map((d) => s('circle', { cx: d.x, cy: d.y, r: d.r + extra, class: classe }));
   calqueGeo.append(
-    ...disques(geo.terre, 'plateau', 20),
-    ...disques(geo.terre, 'terre'),
-    ...disques(geo.eaux, 'eau'),
-    ...disques(geo.forets, 'foret'),
+    s('path', { d: geo.couches.plateau, class: 'plateau', 'fill-rule': 'evenodd' }),
+    s('path', { d: geo.couches.terre, class: 'cote', 'fill-rule': 'evenodd' }),
+    s('path', { d: geo.couches.terre, class: 'terre', 'fill-rule': 'evenodd' }),
+    s('path', { d: geo.couches.haut, class: 'relief', 'fill-rule': 'evenodd' }),
+    s('path', { d: geo.couches.forets, class: 'foret', 'fill-rule': 'evenodd' }),
     ...geo.collines.map((c) =>
       s('path', {
         d: `M${c.x - 6} ${c.y + 3} L${c.x} ${c.y - 5} L${c.x + 6} ${c.y + 3}`,
