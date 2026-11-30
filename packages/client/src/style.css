@@ -1306,3 +1306,14 @@ th[aria-sort='descending'] .tri::after {
   text-transform: uppercase;
   opacity: 0.7;
 }
+
+.tuiles .bloc {
+  margin: 0;
+}
+.liste-simple a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+}
+.bloc p {
+  margin: 0.15rem 0;
+}

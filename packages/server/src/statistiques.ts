@@ -61,6 +61,15 @@ const debutFenetre = (etat: Etat, periode: Periode): number => {
   return ticks === null ? 0 : Math.max(0, etat.tick - ticks);
 };
 
+/**
+ * Le dernier point est l'instant présent : l'économie n'est recalculée que toutes les quelques minutes, donc
+ * son débit sur un intervalle très court serait nul. On lui donne le débit du point précédent.
+ */
+function reporterDernier(debits: number[]): number[] {
+  if (debits.length >= 3) debits[debits.length - 1] = debits[debits.length - 2] as number;
+  return debits;
+}
+
 interface LigneSerie {
   tick: number;
   prix: number;
@@ -119,10 +128,10 @@ export function series(
       t: lignes.map((l) => l.tick),
       prix: lignes.map((l) => arrondi(l.prix)),
       stock: lignes.map((l) => arrondi(l.stock)),
-      production: debit('prod'),
-      consommation: debit('consoTotale'),
-      imports: debit('imp'),
-      exports: debit('exp'),
+      production: reporterDernier(debit('prod')),
+      consommation: reporterDernier(debit('consoTotale')),
+      imports: reporterDernier(debit('imp')),
+      exports: reporterDernier(debit('exp')),
     };
     const idx = decimer(
       complet.t.map((_, i) => i),
@@ -360,10 +369,10 @@ function seriesTotales(
     t: lignes.map((l) => l.tick),
     prix: lignes.map((l) => arrondi(l.prix)),
     stock: lignes.map((l) => arrondi(l.stock)),
-    production: debit((x) => x.prod),
-    consommation: debit((x) => x.conso + x.intr),
-    imports: debit((x) => x.imp),
-    exports: debit((x) => x.exp),
+    production: reporterDernier(debit((x) => x.prod)),
+    consommation: reporterDernier(debit((x) => x.conso + x.intr)),
+    imports: reporterDernier(debit((x) => x.imp)),
+    exports: reporterDernier(debit((x) => x.exp)),
   };
   const idx = decimer(
     complet.t.map((_, i) => i),

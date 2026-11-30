@@ -142,6 +142,20 @@ Tous les nombres sont des variables du registre (catégories Transport, Sociét�
 
 **Client** (TypeScript, DOM et SVG, sans framework, mobile d'abord). Barre de navigation en bas sur mobile, à gauche sur PC : Carte, Marchés, Camions, Société, Wiki. Carte 2D (lieux avec icône selon le type, routes pleines, liaisons maritimes en tirets bleus, aériennes en pointillés violets, camions animés entre deux ticks, zoom et déplacement au doigt, à la souris et aux boutons), fiche de ville (population, équipements, marché local avec prix, écart au prix de base, tendance par rapport à la veille, stock ; achat et vente dans une boîte de dialogue avec estimation exacte du coût et du profit), comparateur de prix par bien avec distance, durée et coût de transport estimé (location d'un camion répartie sur la durée du trajet et sur ce qu'il peut porter), panneau Camions (position, cargaison, ordre en cours, barre de progression, heure d'arrivée estimée à l'heure de Paris, ordre de départ, rendre ou revendre), panneau Société (trésorerie, valeur nette, dernières transactions, compte, don admin). Montants en euros, nombres au format français, bandeau explicite quand la connexion est perdue ou rétablie.
 
+### Observatoire, carte et interface diégétique (prompt 5)
+
+Aucune règle de jeu ne change : ce sont des outils de lecture du monde. Valeurs en variables (Système) ; décisions dans `docs/decisions/009` à `011`.
+
+**Historique et statistiques.** Le moteur cumule par marché production, consommation (ménages et intrants), imports et exports (schéma 3). Le serveur échantillonne prix, stock et cumuls dans SQLite toutes les `systeme.historique_periode` minutes, agrège à un point par jour au-delà de `systeme.historique_seuil_jours`, supprime au-delà de `systeme.historique_retention_jours`, et agrège par jour les flux des transporteurs simulés (par couple de villes et par liaison) ; les flux d'un joueur sont à part et ne sont servis qu'à lui. Fonctions pures partagées (`packages/shared/src/stats.ts`) : indice de prix (base 100), indice de panier pondéré par le panier des ménages, indices par catégorie (poids égaux si les ménages ne consomment pas le groupe) et par ville, volatilité, écart entre villes, tendance. API de lecture (`/api/stats/series`, `indices`, `bilans`, `flux`) : session valide, paramètres bornés, débit limité, réponses décimées.
+
+**Observatoire (client).** Onglet Analyses : Prix (un bien, jusqu'à 8 villes superposées, 24 h, 7 j, 30 j ou tout, curseur tactile, prix de base en repère, indice base 100, écart du moment avec gain net après transport), Indices (panier, catégories, villes, hausses et baisses), Offre et demande (production, consommation, imports et exports du reste du monde, stock, par ville et au total), Flux (courants entre villes, part des imports, vos courants, surimpression sur la carte), Classements (écarts entre villes avec coût de transport estimé, villes chères, biens volatils), Comparateur (inchangé). Tableaux triables, export CSV, favoris (biens et villes, gardés dans le navigateur).
+
+**Carte.** Deux masses terrestres séparées par un détroit, côtes irrégulières, plateau continental, forêts et collines ; ports au bout d'un estuaire ; routes, liaisons maritimes (tirets bleus) et aériennes (arcs fins) avec légende. Vos camions : marqués, avec sens et destination. Camions des autres joueurs : points colorés par société (position, sens, société et propriétaire au toucher, rien d'autre). Flux des transporteurs : points discrets. Trois interrupteurs indépendants (gardés dans le navigateur).
+
+**Visibilité.** Les autres joueurs reçoivent, pour chaque véhicule en mouvement, son tronçon en cours et son propriétaire ; jamais cargaison, ordres, destination finale, trésorerie ni prix d'achat.
+
+**Interface diégétique.** L'application s'appelle « Magnatte Terminal » : en-tête avec état du réseau et heure de Paris, bandeau de cotations défilant (favoris, sinon plus fortes variations du jour), tableau de bord d'accueil, notifications d'application, états vides et chargements dans le ton du terminal, wiki présenté comme « le manuel du terminal ». Navigation : Accueil, Carte, Analyses, Flotte, Plus (société, manuel).
+
 ## Transport et logistique
 
 Un véhicule est un objet physique qui se trouve en un point du graphe, porte une cargaison limitée et suit une liste d'ordres (aller à A, charger, aller à B, décharger). Le joueur décide, le véhicule met le temps qu'il faut.
@@ -328,12 +342,17 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 - **Vérification** : un joueur réalise un profit réel de A vers B sur mobile ; changer une variable dans l'admin change la valeur affichée dans le wiki.
 - **Réalisé** : voir « Joueurs, véhicules et transactions (prompt 4) ». Valeurs par défaut des nouvelles variables (capital 20 000, location d'un camion 250 par jour, achat 15 000, entretien 40 par jour) posées à l'œil, sans session de simulation : à régler depuis l'admin avec de l'argent illimité.
 
-### Prompt 5 – Profondeur
+### Prompt 5 – Observatoire, carte et interface diégétique (fait, vérifié par tests et en navigateur)
+
+- **Contenu** : voir « Observatoire, carte et interface diégétique (prompt 5) ».
+- **Vérification** : sur mobile, prix d'un bien sur 30 jours dans plusieurs villes, indice du panier, imports et exports du reste du monde, opportunité repérée sans le comparateur ; la carte montre deux masses terrestres, l'océan, ses camions, ceux des autres joueurs et des flux discrets.
+
+### Prompt 6 – Profondeur (ancien prompt 5)
 
 - **Contenu** : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien consommé par les véhicules ; les avions-cargos PNJ restent inutilisés tant que `transport.cout_km_air`, `transport.valeur_temps` et `transport.vitesse_air` ne sont pas réglés (voir `docs/equilibrage-notes.md`) ; pages de wiki correspondantes.
 - **Vérification** : une chaîne complète du minerai au produit fini est rentable ; chaque mode de transport gagne dans au moins un cas.
 
-### Prompt 6 – Équilibrage et mise en jeu
+### Prompt 7 – Équilibrage et mise en jeu (ancien prompt 6)
 
 - **Contenu** : chocs d'offre régionaux si le monde paraît trop calme ; passe d'équilibrage par l'admin, guidée par le banc d'essai et par ton argent illimité de joueur admin ; notifications, classement par valeur nette, accueil des nouveaux joueurs ; limitation de débit, test de restauration des sauvegardes, redémarrage automatique du serveur.
 - **Vérification** : 20 joueurs pendant 2 semaines, sans reset ni effondrement de l'économie.
