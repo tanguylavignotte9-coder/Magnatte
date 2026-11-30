@@ -317,7 +317,7 @@ Le point clé est le test de simulation : avec une économie émergente, une mod
 
 ## Roadmap des prompts
 
-La roadmap tient en 7 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
+La roadmap tient en 6 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
 
 Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), code et tests par étapes, push direct sur `main`, CI verte, relecture. Aucune étape d'approbation : Claude Code décide, note ses choix et te les rend dans son compte rendu. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
 
@@ -346,17 +346,15 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 
 - **Contenu** : interface diégétique renforcée (le joueur utilise une application de négoce : terminal de marché, tableau de bord, vocabulaire et habillage de l'application) ; outils d'analyse manuels : historique des prix par ville et par bien en graphiques, indices de prix (panier, par catégorie, par ville), bilans d'import et d'export du reste du monde, flux de marchandises entre villes, offre, demande, production et stock par bien, classements de villes ; carte plus crédible (continents, côtes, océan, relief léger, routes, mers et lignes aériennes lisibles) ; affichage des flux PNJ discrets en plus des camions du joueur.
 - **Vérification** : sur mobile, le joueur ouvre un bien, voit son prix sur 30 jours dans plusieurs villes, l'indice du panier, les flux d'import et d'export, et repère une opportunité sans passer par le comparateur ; la carte montre deux masses terrestres, l'océan et les flux.
-### Prompt 6 – Profondeur
-- **Réalisé** : voir « Observatoire, carte et interface diégétique (prompt 5) » et `docs/decisions/009` à `011`.
+### Prompt 6 – Fin de la V1 : ergonomie PC, profondeur et mise en jeu
 
+Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux prompts restants. Il avance par étapes poussées une à une (si le temps manque, on coupe par la fin et on le note).
 
-- **Contenu** : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien consommé par les véhicules ; les avions-cargos PNJ restent inutilisés tant que `transport.cout_km_air`, `transport.valeur_temps` et `transport.vitesse_air` ne sont pas réglés (voir `docs/equilibrage-notes.md`) ; pages de wiki correspondantes.
-- **Vérification** : une chaîne complète du minerai au produit fini est rentable ; chaque mode de transport gagne dans au moins un cas.
-
-### Prompt 7 – Équilibrage et mise en jeu
-
-- **Contenu** : chocs d'offre régionaux si le monde paraît trop calme ; passe d'équilibrage par l'admin, guidée par le banc d'essai et par ton argent illimité de joueur admin ; notifications, classement par valeur nette, accueil des nouveaux joueurs ; limitation de débit, test de restauration des sauvegardes, redémarrage automatique du serveur.
-- **Vérification** : 20 joueurs pendant 2 semaines, sans reset ni effondrement de l'économie.
+- **Contenu** :
+  - *Ergonomie* : carte à continents lissés et plus jolie ; page Analyses condensée sur PC (plusieurs graphiques visibles à la fois, peu de défilement vertical) ; fiche de ville dense sur PC (tous les biens visibles d'un coup, mini-tendances, informations d'analyse de base, opportunités depuis cette ville).
+  - *Profondeur* : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; file d'ordres des véhicules ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien consommé par les véhicules ; réglage des coûts pour que chaque mode gagne dans un cas ; pages de wiki correspondantes.
+  - *Mise en jeu* : chocs d'offre régionaux ; notifications et alertes de prix ; classement par valeur nette ; accueil des nouveaux joueurs ; limite globale de débit par adresse ; journal des actions pour ne perdre aucune action après un crash ; sauvegarde téléchargeable et test de restauration ; redémarrage automatique du serveur par le lanceur ; équilibrage grossier (une seule session de simulation de 15 minutes maximum, résultats dans `docs/equilibrage-notes.md`).
+- **Vérification** : sur PC (1280 × 720), la fiche de ville et chaque écran d'Analyses tiennent sans défilement vertical long ; une chaîne complète du minerai au produit fini est rentable ; chaque mode de transport gagne dans au moins un cas ; un arrêt brutal ne fait perdre aucune action de joueur ; la CI est verte.
 
 **Après la V1**, par ordre d'intérêt probable :
 
@@ -395,5 +393,5 @@ Le risque principal n'est pas technique : c'est une économie émergente qui par
 - **Langage** : TypeScript retenu (un seul langage pour la simulation, le serveur et le client), le plus adapté au développement avec Claude Code.
 - **Fin de partie** : bac à sable sans fin.
 - **Langue** : français exclusivement.
-- **Roadmap** : 7 prompts, sans planning (le prompt 5 « Observatoire » a été ajouté après le premier jeu jouable).
+- **Roadmap** : 6 prompts, sans planning (le prompt 5 « Observatoire » a été ajouté après le premier jeu jouable, le prompt 6 regroupe tout le reste de la V1).
 - **Simulation et équilibrage** : 15 minutes maximum par session de simulation, équilibrage grossier.

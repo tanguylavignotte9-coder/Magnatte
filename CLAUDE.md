@@ -63,6 +63,7 @@ L'utilisateur paie chaque prompt cher. Les longues sessions de simulation sont i
 ## Plateforme et lanceurs
 
 - Jeu par navigateur, graphismes basiques, interface 100 % française, responsive.
+- **Sur PC, mises en page denses** (colonnes, panneaux côte à côte, tableaux compacts) pour limiter le défilement vertical ; sur mobile, une colonne. Vérifier en 1280 × 720 et en 390 px.
 - **Deux exécutables Windows** à la racine du projet : un **lanceur du jeu** (télécharge les dépendances manquantes, démarre le serveur, ouvre le navigateur sur le jeu) et un **lanceur du tunnel** (crée le tunnel Cloudflare gratuit et affiche l'adresse aléatoire à partager). Un clic chacun, aucune étape manuelle.
 - Les lanceurs sont écrits en **Go** (dossier `launchers/`), générés par `npm run build:launchers`, et s'appuient sur le code source du dépôt à côté d'eux. Le reste du projet est en TypeScript.
 - Le port par défaut est 3000 (variable d'environnement `MAGNATTE_PORT`) ; le serveur écoute sur `127.0.0.1`.
