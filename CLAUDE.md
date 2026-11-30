@@ -70,7 +70,7 @@ L'utilisateur paie chaque prompt cher. Les longues sessions de simulation sont i
 
 ## Flux de travail Git
 
-- **Tout est poussé directement sur `main`, sans branche ni pull request.** Si l'environnement de session t'a créé ou imposé une branche, ne t'y arrête pas : à la fin, pousse sur `main` (`git push origin HEAD:main`) et vérifie que `main` contient bien ton travail avant de répondre. La CI ne tourne que sur `main`.
+- **Tout est poussé directement sur `main`, sans branche ni pull request.** Si l'environnement de session t'a créé ou imposé une branche, ne t'y arrête pas : à la fin, pousse sur `main` (`git push origin HEAD:main`) et vérifie que `main` contient bien ton travail avant de répondre. La CI ne tourne que sur `main` : après chaque push, vérifie son résultat (`gh run list`, ou l'API GitHub) et corrige-la si elle échoue avant de répondre.
 - Commits petits et fréquents, messages clairs en français. Ne pousse que si les tests passent.
 - Ne jamais committer `node_modules`, fichiers de base de données, sauvegardes ni secrets.
 

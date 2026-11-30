@@ -269,14 +269,14 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 - **Contenu** : monorepo TypeScript (simulation, serveur, client, partagé), lint, tests, CI GitHub Actions, `CLAUDE.md` ; registre de variables sérialisées (champs, validation, presets) ; serveur et client minimaux avec WebSocket ; deux exécutables Windows, le lanceur du jeu (dépendances, serveur, navigateur) et le lanceur du tunnel Cloudflare gratuit.
 - **Vérification** : un double-clic ouvre le jeu dans ton navigateur ; le lanceur du tunnel donne une adresse que deux proches ouvrent sur mobile ; la CI est verte.
 
-### Prompt 2 – Noyau de simulation
+### Prompt 2 – Noyau de simulation (fait, vérifié par tests et banc d'essai)
 
 - **Contenu** : carte fictive générée à partir d'une graine (graphe, villes, ports, aéroports, sites de ressources), environ 30 biens et leurs recettes lus depuis le registre, horloge à l'heure de Paris, marchés locaux à prix dérivé du stock, acteurs PNJ (consommateurs, producteurs, transporteurs), snapshot sérialisable et reprise sans rattrapage ; banc d'essai accéléré avec métriques et rapport en CI.
 - **Vérification** : 1 an de jeu simulé stable sur plusieurs graines (pas de famine, prix dans les bornes) ; un arrêt puis une reprise donnent un état cohérent.
 
 ### Prompt 3 – Comptes, admin et persistance
 
-- **Contenu** : comptes gérés par le jeu (joueur et admin), persistance SQLite (snapshots, journal, sauvegardes, reprise après crash) ; page admin des variables (tri par catégorie, recherche, historique, presets, application au tick suivant sauf variables marquées « redémarrage ») ; gestion des comptes et état du serveur.
+- **Contenu** : branchement du moteur au serveur (1 tick par minute de jeu, reprise sans rattrapage) ; comptes gérés par le jeu (joueur et admin), persistance SQLite (snapshots, journal, sauvegardes, reprise après crash) ; page admin des variables (environ 250 variables : tri par catégorie, recherche, historique, presets, application au tick suivant sauf variables marquées « redémarrage ») ; gestion des comptes et état du serveur.
 - **Vérification** : modifier une variable change la simulation au tick suivant ; couper le serveur en plein tick, il reprend normalement.
 
 ### Prompt 4 – Premier jeu jouable
@@ -286,12 +286,12 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 
 ### Prompt 5 – Profondeur
 
-- **Contenu** : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien ; pages de wiki correspondantes.
+- **Contenu** : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien consommé par les véhicules ; les avions-cargos PNJ restent inutilisés tant que `transport.cout_km_air`, `transport.valeur_temps` et `transport.vitesse_air` ne sont pas réglés (voir `docs/equilibrage-notes.md`) ; pages de wiki correspondantes.
 - **Vérification** : une chaîne complète du minerai au produit fini est rentable ; chaque mode de transport gagne dans au moins un cas.
 
 ### Prompt 6 – Équilibrage et mise en jeu
 
-- **Contenu** : passe d'équilibrage par l'admin, guidée par le banc d'essai et par ton argent illimité de joueur admin ; notifications, classement par valeur nette, accueil des nouveaux joueurs ; limitation de débit, test de restauration des sauvegardes, redémarrage automatique du serveur.
+- **Contenu** : chocs d'offre régionaux si le monde paraît trop calme ; passe d'équilibrage par l'admin, guidée par le banc d'essai et par ton argent illimité de joueur admin ; notifications, classement par valeur nette, accueil des nouveaux joueurs ; limitation de débit, test de restauration des sauvegardes, redémarrage automatique du serveur.
 - **Vérification** : 20 joueurs pendant 2 semaines, sans reset ni effondrement de l'économie.
 
 **Après la V1**, par ordre d'intérêt probable :
