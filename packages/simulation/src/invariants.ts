@@ -6,7 +6,14 @@ export function verifierInvariants(etat: Etat, p: Params): string[] {
   const erreurs: string[] = [];
   const g = p.biens.length;
   const enTransit = new Array<number>(g).fill(0);
-  for (const e of etat.expeditions) enTransit[e.bien] = enTransit[e.bien] + e.quantite;
+  for (const e of etat.expeditions) {
+    if (e.vehicule === null) enTransit[e.bien] = enTransit[e.bien] + e.quantite;
+  }
+  // Les marchandises achetées par les joueurs voyagent dans leurs véhicules.
+  for (const v of etat.vehicules) {
+    if (v.cargaison !== null)
+      enTransit[v.cargaison.bien] = enTransit[v.cargaison.bien] + v.cargaison.quantite;
+  }
 
   const stocks = new Array<number>(g).fill(0);
   etat.marches.forEach((m, i) => {
@@ -42,6 +49,17 @@ export function verifierInvariants(etat: Etat, p: Params): string[] {
         `${p.biens[b].id} : quantités non conservées (attendu ${attendu}, réel ${reel}).`,
       );
     }
+  }
+  for (const v of etat.vehicules) {
+    if (!etat.societes.some((x) => x.id === v.societe))
+      erreurs.push(`Véhicule ${v.id} : société ${v.societe} inconnue.`);
+    if ((v.expedition !== null) !== v.ordres.length > 0)
+      erreurs.push(`Véhicule ${v.id} : ordre et trajet incohérents.`);
+    if (v.cargaison !== null && !(v.cargaison.quantite > 0))
+      erreurs.push(`Véhicule ${v.id} : cargaison vide non effacée.`);
+  }
+  for (const x of etat.societes) {
+    if (!Number.isFinite(x.tresorerie)) erreurs.push(`Société ${x.id} : trésorerie non finie.`);
   }
   for (const f of etat.producteurs) {
     if (!(f.capacite >= 0) || !Number.isFinite(f.capacite))

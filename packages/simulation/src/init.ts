@@ -5,7 +5,7 @@ import { createRng, nextInt, nextRange, seedToState, shuffle } from './rng.js';
 import { genererCarte } from './worldgen.js';
 import { AUCUNE_ARRIVEE, type Carte, type Etat, type Lieu, type Producteur } from './types.js';
 
-export const VERSION_SCHEMA = 1;
+export const VERSION_SCHEMA = 2;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';
@@ -112,6 +112,10 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     expeditions: [],
     prochainIdExpedition: 1,
     prochaineArrivee: AUCUNE_ARRIVEE,
+    societes: [],
+    vehicules: [],
+    prochainIdSociete: 1,
+    prochainIdVehicule: 1,
     flotteEnRoute: { route: 0, mer: 0, air: 0 },
     chargeLiaisons: new Array<number>(carte.liaisons.length).fill(0),
     bilan: {

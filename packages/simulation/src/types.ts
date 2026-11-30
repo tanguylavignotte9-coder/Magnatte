@@ -93,6 +93,8 @@ export interface Expedition {
   /** Charge totale (volume × quantité), retirée des liaisons à l'arrivée. */
   charge: number;
   cout: number;
+  /** Véhicule d'un joueur qui porte la cargaison (`null` pour les transporteurs PNJ). */
+  vehicule: number | null;
 }
 
 export interface Bilan {
@@ -108,6 +110,55 @@ export interface Compteurs {
   expeditionsCreees: number;
   refusFlotte: number;
   refusLiaison: number;
+}
+
+/** Nombre de ticks (minutes de jeu) dans un jour de jeu. */
+export const TICKS_PAR_JOUR = 1440;
+
+/** Ligne d'historique d'une société : montant positif = encaissement, négatif = dépense. */
+export interface Transaction {
+  tick: number;
+  libelle: string;
+  montant: number;
+}
+
+export interface Societe {
+  id: number;
+  /** Identifiant du compte joueur propriétaire (une société a un seul propriétaire). */
+  proprietaire: number;
+  nom: string;
+  tresorerie: number;
+  /** Dernières transactions, la plus récente en dernier. */
+  historique: Transaction[];
+}
+
+/** Cargaison d'un véhicule : un seul bien à la fois. `cout` = total payé à l'achat. */
+export interface Cargaison {
+  bien: number;
+  quantite: number;
+  cout: number;
+}
+
+/** Ordre de transport : seul « aller à un lieu » existe en V1. */
+export interface Ordre {
+  type: 'aller';
+  destination: number;
+}
+
+export type Acquisition = 'location' | 'achat';
+
+export interface Vehicule {
+  id: number;
+  societe: number;
+  acquisition: Acquisition;
+  /** Position sur le graphe : le lieu où il se trouve, ou le lieu de départ s'il est en route. */
+  lieu: number;
+  cargaison: Cargaison | null;
+  ordres: Ordre[];
+  /** Expédition en cours (le trajet), `null` à l'arrêt. */
+  expedition: number | null;
+  /** Tick de la prochaine facturation (location ou entretien). */
+  prochaineFacture: number;
 }
 
 /** Sentinelle JSON-compatible pour « aucune arrivée prévue ». */
@@ -130,6 +181,10 @@ export interface Etat {
   expeditions: Expedition[];
   prochainIdExpedition: number;
   prochaineArrivee: number;
+  societes: Societe[];
+  vehicules: Vehicule[];
+  prochainIdSociete: number;
+  prochainIdVehicule: number;
   /** Véhicules des transporteurs simulés actuellement en route. */
   flotteEnRoute: Record<Mode, number>;
   /** Charge en transit sur chaque liaison. */

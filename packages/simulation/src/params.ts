@@ -60,6 +60,10 @@ export interface Params {
   partComblee: number;
   reserveOrigine: number;
   lotMin: number;
+  /** Camions des joueurs : location et entretien par jour de jeu, prix d'achat, revente (fraction du prix). */
+  camion: { locationJour: number; prixAchat: number; entretienJour: number; revente: number };
+  capitalDepart: number;
+  historiqueMax: number;
   monde: {
     nbGrandesVilles: number;
     nbVilles: number;
@@ -129,6 +133,14 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
     partComblee: pct('transport.part_comblee'),
     reserveOrigine: n('transport.reserve_origine'),
     lotMin: n('transport.lot_min'),
+    camion: {
+      locationJour: n('transport.camion_location_jour'),
+      prixAchat: n('transport.camion_prix_achat'),
+      entretienJour: n('transport.camion_entretien_jour'),
+      revente: pct('transport.camion_revente'),
+    },
+    capitalDepart: n('societes.capital_depart'),
+    historiqueMax: Math.max(1, Math.round(n('societes.historique_max'))),
     monde: {
       nbGrandesVilles: n('monde.nb_grandes_villes'),
       nbVilles: n('monde.nb_villes'),

@@ -1,3 +1,4 @@
+import { prixSelonStock } from '@magnatte/shared';
 import type { Params } from './params.js';
 import type { Marche } from './types.js';
 
@@ -9,9 +10,7 @@ export function stockCible(m: Marche, p: Params): number {
 
 /** Prix cible : prix de base × (couverture)^(−sensibilité), borné par le plancher et le plafond. */
 export function prixCible(stock: number, cible: number, prixBase: number, p: Params): number {
-  const couverture = Math.max(stock / cible, 1e-6);
-  const brut = prixBase * Math.pow(couverture, -p.sensibilitePrix);
-  return Math.min(prixBase * p.prixMax, Math.max(prixBase * p.prixMin, brut));
+  return prixSelonStock(stock, cible, prixBase, p.sensibilitePrix, p.prixMin, p.prixMax);
 }
 
 export function nouveauMarche(

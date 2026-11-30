@@ -14,6 +14,12 @@ export interface DemandeExpedition {
   mode: Mode;
   /** Nombre de véhicules mobilisés (fractionnaire : les véhicules des transporteurs sont mutualisés). */
   vehicules: number;
+  /**
+   * Véhicule d'un joueur qui porte la cargaison : elle est déjà à bord, le marché d'origine n'est pas
+   * touché et la livraison met à jour le véhicule au lieu du marché de destination. `bien` vaut −1 et
+   * `quantite` 0 pour un véhicule à vide.
+   */
+  vehicule?: number;
 }
 
 /**
@@ -24,11 +30,12 @@ export interface DemandeExpedition {
 export function creerExpedition(s: Etat, p: Params, d: DemandeExpedition): Expedition | null {
   const g = p.biens.length;
   const n = s.carte.lieux.length;
-  const marcheOrigine = s.marches[d.origine * g + d.bien];
-  const quantite = Math.min(d.quantite, marcheOrigine.stock);
+  const marcheOrigine = s.marches[d.origine * g + Math.max(0, d.bien)];
+  const joueur = d.vehicule !== undefined;
+  const quantite = joueur ? d.quantite : Math.min(d.quantite, marcheOrigine.stock);
   const trajet = trajetsDe(s.carte).trajets[indexTrajet(n, d.origine, d.destination, d.mode)];
-  if (trajet === null || trajet === undefined || quantite <= 0) return null;
-  const charge = quantite * p.biens[d.bien].volume;
+  if (trajet === null || trajet === undefined || (!joueur && quantite <= 0)) return null;
+  const charge = d.bien < 0 ? 0 : quantite * p.biens[d.bien].volume;
   for (const id of trajet.liaisons) {
     const liaison = s.carte.liaisons[id];
     if (s.chargeLiaisons[id] + charge > p.capaciteLiaison[liaison.mode] * liaison.facteurCapacite) {
@@ -56,14 +63,33 @@ export function creerExpedition(s: Etat, p: Params, d: DemandeExpedition): Exped
     arrivee,
     charge,
     cout,
+    vehicule: d.vehicule ?? null,
   };
-  marcheOrigine.stock -= quantite;
+  if (!joueur) marcheOrigine.stock -= quantite;
   for (const id of trajet.liaisons) s.chargeLiaisons[id] = s.chargeLiaisons[id] + charge;
   if (d.proprietaire === PROPRIETAIRE_PNJ) s.flotteEnRoute[d.mode] += d.vehicules;
   s.expeditions.push(expedition);
   s.prochaineArrivee = Math.min(s.prochaineArrivee, arrivee);
   s.compteurs.expeditionsCreees++;
   return expedition;
+}
+
+/** Un véhicule de joueur arrive : il est à destination et son ordre est accompli. */
+function arriveeVehicule(s: Etat, id: number, destination: number): void {
+  const vehicule = s.vehicules.find((v) => v.id === id);
+  if (vehicule === undefined) return;
+  vehicule.lieu = destination;
+  vehicule.expedition = null;
+  vehicule.ordres.shift();
+}
+
+/** Annule une expédition en cours (véhicule rendu ou repris) : la charge des liaisons est libérée. */
+export function annulerExpedition(s: Etat, id: number): void {
+  const index = s.expeditions.findIndex((e) => e.id === id);
+  if (index < 0) return;
+  const e = s.expeditions[index];
+  for (const l of e.liaisons) s.chargeLiaisons[l] = Math.max(0, s.chargeLiaisons[l] - e.charge);
+  s.expeditions.splice(index, 1);
 }
 
 /** Livre les expéditions arrivées : la cargaison rejoint le stock du marché de destination. */
@@ -79,7 +105,8 @@ export function livrerExpeditions(s: Etat, p: Params): void {
       continue;
     }
     const destination = e.chemin[e.chemin.length - 1];
-    s.marches[destination * g + e.bien].stock += e.quantite;
+    if (e.vehicule === null) s.marches[destination * g + e.bien].stock += e.quantite;
+    else arriveeVehicule(s, e.vehicule, destination);
     if (e.proprietaire === PROPRIETAIRE_PNJ) s.flotteEnRoute[e.mode] -= e.vehicules;
     for (const id of e.liaisons)
       s.chargeLiaisons[id] = Math.max(0, s.chargeLiaisons[id] - e.charge);
@@ -98,7 +125,9 @@ export function affecterTransporteurs(s: Etat, p: Params): void {
   const lieux = s.carte.lieux.length;
   const couts = coutsTrajets(s.carte, p);
   const enRoute = new Float64Array(lieux * g);
-  for (const e of s.expeditions) enRoute[e.chemin[e.chemin.length - 1] * g + e.bien] += e.quantite;
+  for (const e of s.expeditions) {
+    if (e.vehicule === null) enRoute[e.chemin[e.chemin.length - 1] * g + e.bien] += e.quantite;
+  }
   const surplus = new Float64Array(lieux);
   const deficit = new Float64Array(lieux);
   const couverture = new Float64Array(lieux);

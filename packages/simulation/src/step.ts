@@ -1,5 +1,6 @@
 import { pasEconomie } from './economie.js';
 import type { Params } from './params.js';
+import { facturerVehicules } from './societes.js';
 import { affecterTransporteurs, livrerExpeditions } from './transport.js';
 import type { Etat } from './types.js';
 
@@ -11,6 +12,7 @@ import type { Etat } from './types.js';
 export function step(etat: Etat, params: Params): Etat {
   etat.tick += 1;
   livrerExpeditions(etat, params);
+  facturerVehicules(etat, params);
   if (etat.tick % params.periodeCalcul === 0) pasEconomie(etat, params);
   if (etat.tick % params.periodeDispatch === 0) affecterTransporteurs(etat, params);
   return etat;

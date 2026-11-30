@@ -1,7 +1,7 @@
 import { VARIABLE_DEFINITIONS, createRegistry, setValue } from '@magnatte/shared';
 import { describe, expect, it } from 'vitest';
 import { compilerParams, paramsParDefaut } from './params.js';
-import { creerMonde } from './init.js';
+import { VERSION_SCHEMA, creerMonde } from './init.js';
 import {
   MIGRATIONS,
   deserialiser,
@@ -81,7 +81,19 @@ describe('snapshot, reprise et migration', () => {
     expect(() => migrer({ version: 1 }, {}, 3)).toThrow(/aucune migration/);
     expect(() => migrer({ version: 9 }, migrations, 3)).toThrow(/plus récente/);
     expect(() => migrer({}, migrations, 3)).toThrow(/version/);
-    expect(Object.keys(MIGRATIONS)).toEqual([]);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1']);
+  });
+
+  it('migre un snapshot du schéma 1 vers l’état des joueurs', () => {
+    const neuf = JSON.parse(serialiser(creerMonde(1, p, ORIGINE))) as Record<string, unknown>;
+    const ancien: Record<string, unknown> = { ...neuf, version: 1 };
+    for (const champ of ['societes', 'vehicules', 'prochainIdSociete', 'prochainIdVehicule'])
+      delete ancien[champ];
+    const etat = deserialiser(JSON.stringify(ancien));
+    expect(etat.version).toBe(VERSION_SCHEMA);
+    expect(etat.societes).toEqual([]);
+    expect(etat.prochainIdVehicule).toBe(1);
+    expect(verifierInvariants(etat, p)).toEqual([]);
   });
 
   it('refuse un snapshot illisible ou incomplet', () => {

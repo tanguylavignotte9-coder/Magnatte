@@ -7,8 +7,24 @@ const MS_PAR_TICK = 60_000;
 /** Une migration transforme un snapshot de la version N en version N+1. */
 export type Migration = (brut: Record<string, unknown>) => Record<string, unknown>;
 
-/** Migrations de schéma, indexées par la version de départ. Vide tant que le schéma n'a pas changé. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+/** Migrations de schéma, indexées par la version de départ. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  /** 1 → 2 : état des joueurs (sociétés, véhicules) ; les expéditions existantes sont celles des PNJ. */
+  1: (brut) => ({
+    ...brut,
+    version: 2,
+    societes: [],
+    vehicules: [],
+    prochainIdSociete: 1,
+    prochainIdVehicule: 1,
+    expeditions: ((brut['expeditions'] as Record<string, unknown>[] | undefined) ?? []).map(
+      (e) => ({
+        ...e,
+        vehicule: null,
+      }),
+    ),
+  }),
+};
 
 export function serialiser(etat: Etat): string {
   return JSON.stringify(etat);
