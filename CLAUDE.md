@@ -1,0 +1,77 @@
+# CLAUDE.md – Règles du projet Magnatte
+
+Magnatte est un jeu navigateur (PC et mobile) d'économie simulée en temps réel et en permanence : le joueur est un entrepreneur (achat-revente, transport, production) dans un monde fictif où tout est émergent. Une vingtaine de joueurs (famille, amis). Serveur sur un PC personnel, exposé par un tunnel Cloudflare gratuit.
+
+**Référence de conception : `docs/design.md`.** Lis la section concernée avant chaque tâche. Toute règle de jeu nouvelle ou modifiée met à jour ce document.
+
+## Règles absolues
+
+1. **Budget de simulation : 15 minutes maximum par session de simulation.** Voir la section dédiée plus bas. Cette règle prime sur le désir d'un équilibrage parfait.
+2. **Reste dans le périmètre du prompt en cours.** Ne construis pas à l'avance des fonctions des prompts suivants. Si tu vois un besoin hors périmètre, note-le dans ta réponse finale.
+3. **Commence chaque prompt par un plan court** (fichiers, étapes, vérification) et attends la validation de l'utilisateur avant de coder en profondeur.
+4. **Tout le texte visible par le joueur est en français**, sans exception (interface, wiki, messages d'erreur, admin).
+
+## Budget de simulation et d'équilibrage
+
+L'utilisateur paie chaque prompt cher. Les longues sessions de simulation sont interdites.
+
+- Une **session de simulation** est tout travail dont le but est d'observer, tester ou régler le comportement économique (banc d'essai, équilibrage, calibration, chasse aux spirales de prix). Le codage d'une fonctionnalité n'en fait pas partie.
+- **Plafond dur : 15 minutes de temps réel par session**, lancements de simulation et analyse compris. Le banc d'essai prend un paramètre de budget (15 minutes par défaut) et s'arrête de lui-même quand il est atteint. Les commandes de simulation sont lancées avec un `timeout` explicite.
+- **L'équilibrage est grossier.** L'objectif est que le monde soit stable et jouable, pas optimal : aucune famine, aucun prix hors des bornes, des écarts d'arbitrage qui existent sans exploser. Dès que ces critères larges sont atteints, arrête.
+- **Méthode** : un lot de simulations (quelques graines, durée de jeu raisonnable, accélérée), lecture du rapport, une à deux corrections ciblées de variables, un lot de contrôle. Pas de boucle de réglage fin. Pas de grille de recherche systématique.
+- **Si les critères ne sont pas atteints dans le plafond**, arrête-toi, écris l'état dans `docs/equilibrage-notes.md` (ce qui marche, ce qui dérive, variables suspectes, pistes) et rends la main. L'utilisateur réglera lui-même les variables depuis la page admin avec son argent illimité.
+- **Ne dépasse jamais le plafond sans demande explicite de l'utilisateur.**
+- Les tests automatiques de la CI restent courts (quelques secondes à quelques dizaines de secondes) : ils vérifient des invariants et des bornes, pas un équilibrage.
+
+## Architecture
+
+- Monorepo **TypeScript** strict : `packages/simulation` (moteur), `packages/server` (API, WebSocket, comptes, persistance), `packages/client` (navigateur, responsive, PWA), `packages/shared` (types, registre de variables, protocole).
+- **Simulation pure et déterministe** : aucun accès réseau, disque, horloge système ni aléatoire non seedé dans `packages/simulation`. Le temps et le hasard sont injectés (horloge de jeu, générateur seedé).
+- **Serveur autoritaire** : le client n'envoie que des intentions, le serveur valide tout.
+- **Persistance** : SQLite, snapshots périodiques plus journal. Au redémarrage ou après un crash, la simulation reprend normalement **sans rattraper le temps perdu** (les ticks manqués sont sautés).
+- **Temps de jeu** : 1 heure de jeu = 1 heure réelle, calé sur l'heure de Paris, 1 tick par minute. Seuls les tests accélèrent le temps.
+- **Monde** : graphe de lieux (villes, ports, aéroports, sites de ressources) et de liaisons, fictif, une seule carte par partie, généré depuis une graine puis figé.
+
+## Variables et état sérialisé
+
+- **Aucun nombre magique d'équilibrage dans le code.** Toute valeur de jeu (prix de base, élasticités, capacités, vitesses, coûts, durées, bornes) est une variable déclarée **une seule fois** dans le registre de variables : identifiant, libellé français, catégorie, type, unité, minimum, maximum, valeur par défaut, description, drapeau « redémarrage requis ».
+- Les variables sont **sérialisées en JSON**, validées au chargement et à chaque modification (types, bornes).
+- Une modification s'applique **au tick suivant**, sauf les variables marquées « redémarrage requis » (celles dont le changement à chaud casserait la simulation).
+- **L'état du monde est entièrement sérialisable** (snapshot JSON) : pas d'objet caché, pas d'état implicite, pas de fonctions ou d'instances de classe dans l'état. Le schéma est versionné, les changements de schéma ont une migration.
+- Les données de contenu (biens, recettes, véhicules, bâtiments) sont des fichiers de données, pas du code.
+
+## Page admin
+
+- Réglage de **chaque variable** du registre, tri et filtre par catégorie, recherche, valeur courante contre défaut et bornes, historique des modifications, **presets** (enregistrer, charger, dupliquer, comparer).
+- Gestion des comptes (création, désactivation) et état du serveur (tick courant, dernier snapshot).
+- Le compte admin peut jouer et se donner de l'argent à volonté pour l'équilibrage.
+
+## Wiki en jeu
+
+- Disponible dès la V1, lisible sur PC et mobile, index par thème, recherche, liens croisés.
+- **Pages générées depuis le registre de variables et les données**, jamais de valeur numérique écrite en dur dans un texte : les chiffres sont des champs liés aux variables, affichés en direct.
+- Les textes d'explication vivent dans des fichiers de contenu versionnés, séparés du code.
+
+## Qualité de code
+
+- Typage strict, petits modules, fonctions pures quand c'est possible, nommage explicite, pas de code mort.
+- Lint et formatage automatiques. Tests unitaires pour chaque règle de jeu ; un test de simulation court en CI vérifie les invariants.
+- **Dépendances** : peu, mainstream, justifiées. Pas de dépendance lourde pour un besoin simple.
+- **Sécurité** : mots de passe hachés, limitation de débit, validation serveur de toute entrée, aucun secret dans le dépôt.
+- Les décisions d'architecture non évidentes sont notées en quelques lignes dans `docs/decisions/`.
+
+## Plateforme et lanceurs
+
+- Jeu par navigateur, graphismes basiques, interface 100 % française, responsive.
+- **Deux exécutables Windows** à la racine du projet : un **lanceur du jeu** (télécharge les dépendances manquantes, démarre le serveur, ouvre le navigateur sur le jeu) et un **lanceur du tunnel** (crée le tunnel Cloudflare gratuit et affiche l'adresse aléatoire à partager). Un clic chacun, aucune étape manuelle.
+- Le tunnel est gratuit, sans compte ni nom de domaine : l'adresse change à chaque lancement.
+
+## Flux de travail Git
+
+- Une **branche par prompt**, une pull request par prompt, fusion dans `main` quand la CI est verte et que l'utilisateur a relu.
+- Commits petits et fréquents, messages clairs en français.
+- Ne jamais committer `node_modules`, fichiers de base de données, sauvegardes ni secrets.
+
+## En fin de prompt
+
+Réponds de façon courte : ce qui est fait, comment le vérifier (critère de vérification du prompt dans `docs/design.md`), ce qui reste hors périmètre, et si une session de simulation a été menée, son résultat en deux lignes.

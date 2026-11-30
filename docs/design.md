@@ -1,0 +1,304 @@
+# Magnatte – Design Doc V1 & Roadmap
+
+Version du 30 novembre 2026. Ce document est la référence de conception du jeu. `CLAUDE.md` en reprend les règles de développement.
+
+## Vision et piliers
+
+Magnatte est un monde économique moderne qui tourne en permanence, joueurs connectés ou non, où chaque joueur est un entrepreneur parmi une vingtaine (famille et amis) noyés dans des milliers d'acteurs simulés. On y gagne en repérant les déséquilibres d'offre et de demande avant les autres. Dominer un marché reste possible, mais c'est très difficile.
+
+1. **Un monde indifférent.** La simulation avance 24 h/24, hors ligne compris, sans événement scripté pour aider le joueur.
+2. **Tout est émergent.** Aucun prix n'est écrit dans une table : il sort de la production, de la consommation et des stocks locaux.
+3. **La géographie fait la valeur.** Un bien ne vaut quelque chose qu'à l'endroit où il manque. Le transport physique est le cœur du jeu.
+4. **Le joueur est une goutte d'eau.** Au départ, ses actions ne pèsent presque rien. Dominer un marché est possible, mais très difficile.
+5. **Décisions lentes, pas de réflexes.** Des ordres longs, des sessions de 5 minutes sur téléphone, des notifications quand quelque chose se passe.
+
+Hors périmètre par principe : combat, PvP direct, action en temps réel, scénario imposé.
+
+## Périmètre V1
+
+La V1 est un monde fictif de 12 villes où l'on peut acheter, transporter, produire et vendre une trentaine de biens, à 20 joueurs, sur navigateur PC et mobile. Tout le reste attend la V2.
+
+| Domaine | Dans la V1 | Reporté |
+| --- | --- | --- |
+| Monde | 1 carte fixe, 12 villes (1 mégalopole, 3 grandes villes, 8 villes), 4 ports, 3 aéroports, sites de ressources | Générateur de carte avant le début d'une partie (une partie se joue toujours sur une seule carte), événements climatiques |
+| Biens | ~30 biens sur 3 niveaux : matières premières, intermédiaires, finis | Biens périssables complexes, contrefaçon, luxe |
+| Transport | Camion, cargo maritime, avion-cargo, entrepôts | Train, congestion, accidents, douanes |
+| Entreprise | Sociétés en nombre illimité par joueur (coût de création et coût récurrent), bâtiments de production et de vente | Filiales, actions |
+| Finance | Trésorerie, capital de départ | Prêts, banque, bourse, assurance |
+| Marché | Prix locaux issus de l'offre et de la demande simulées | Carnet d'ordres entre joueurs, enchères |
+| Joueurs | Comptes gérés par le jeu depuis la page admin, 20 joueurs, classement par valeur nette | Alliances, messagerie, échanges directs |
+| Plateforme | Web responsive (PWA), notifications | Application native |
+
+Critère de réussite de la V1 : 20 personnes jouent pendant 2 semaines sans reset du monde, et l'économie ne s'effondre ni ne s'emballe.
+
+Trois éléments sont dans la V1 dès le départ : une **page admin** pour régler chaque variable du jeu et gérer les comptes, un **wiki en jeu** alimenté en direct par les données, et une interface **entièrement en français** avec des graphismes basiques. Une partie dure sans fin (bac à sable), sans saison ni reset prévu.
+
+## Boucle de gameplay
+
+Aucun palier n'est codé en dur sur la fortune. Le jeu offre des opportunités (louer un camion, ouvrir un entrepôt, monter une usine, créer une société), chacune avec un coût : le joueur peut se les offrir ou non, et choisit son chemin.
+
+1. **Observer.** Le joueur compare les prix d'un bien entre villes et repère un écart qui couvre le coût du transport.
+2. **Acheter et transporter.** Il achète sur place, charge un véhicule (loué puis possédé) et lui donne un itinéraire. Le trajet prend du temps réel.
+3. **Vendre.** À l'arrivée, la vente déplace le prix local. L'écart se referme, et il faut en trouver un autre.
+4. **Investir.** Le profit finance une flotte, un entrepôt, puis une usine qui produit ce que le joueur achetait.
+5. **S'ajuster.** Le monde change pendant ce temps : un concurrent, une pénurie, une ville qui grossit. L'arbitrage d'hier ne marche plus.
+
+| Opportunité | Coût | Ce qu'elle permet |
+| --- | --- | --- |
+| Louer un camion | Location récurrente | Acheter, transporter, revendre |
+| Acheter un véhicule | Achat ponctuel et entretien récurrent | Transporter à moindre coût sur la durée |
+| Louer un entrepôt | Loyer récurrent | Stocker pour attendre le bon prix |
+| Construire un bâtiment de production | Construction ponctuelle et salaires récurrents | Produire ce qu'on achetait |
+| Créer une société | Création ponctuelle et frais récurrents | Séparer des activités et des trésoreries |
+| Utiliser un port ou un aéroport | Frais à chaque chargement | Cargo maritime et avion-cargo |
+
+Rythme : le temps du jeu suit le temps réel, calé sur l'heure de Paris (1 heure de jeu = 1 heure réelle), ce qui permettra plus tard un cycle jour/nuit. Distances et vitesses sont réglées pour le gameplay, pas pour le réalisme : aucun trajet de 3 mois, mais des trajets d'1 heure en camion. Un joueur qui revient le soir retrouve son camion arrivé et un marché transformé.
+
+## Le monde
+
+La carte est un graphe de lieux reliés par des liaisons, pas une carte en tuiles : c'est ce qui rend le jeu faisable en amateur et lisible sur mobile. Chaque liaison a une distance, un mode (route, mer, air) et une capacité.
+
+| Type de lieu | Nombre V1 | Rôle dans l'économie |
+| --- | --- | --- |
+| Mégalopole | 1 | Plus gros consommateur, tous les biens finis, hub aérien et maritime |
+| Grande ville | 3 | Industrie intermédiaire, forte demande, un port ou un aéroport |
+| Ville | 8 | Demande modérée, spécialisation locale (agriculture, pêche, textile) |
+| Site de ressources | ~15 | Mines, puits, fermes, forêts, hors des villes |
+| Port | 4 | Seul accès au cargo maritime, capacité de chargement limitée |
+| Aéroport | 3 | Seul accès à l'avion-cargo, volumes faibles, vitesse élevée |
+
+- **Deux masses terrestres séparées par la mer**, pour que le transport maritime soit indispensable et pas optionnel.
+- **Les ressources sont inégalement réparties** : aucune région ne produit tout, ce qui crée les flux de commerce.
+- **Une seule carte par partie, générée à partir d'une graine (seed) puis figée**, pour reproduire les tests de simulation à l'identique. Un générateur de carte avant le début d'une partie viendra après la V1.
+- **Affichage 2D simple** : nœuds, liaisons, véhicules en mouvement. Pas de 3D, pas de géographie réelle.
+
+## Simulation économique
+
+Le moteur est un module pur et déterministe (même graine, même monde), sans réseau ni interface, qui avance par pas de temps. Il est testé seul, bien avant d'avoir un client.
+
+**Les acteurs**
+
+- **Consommateurs** : chaque ville a une population qui consomme chaque jour un panier de biens. La demande baisse quand le prix monte (élasticité par bien).
+- **Producteurs PNJ** : des entreprises simulées qui suivent des recettes (intrants → produit), achètent leurs intrants, vendent leur production et investissent si c'est rentable.
+- **Transporteurs PNJ** : ils comblent une partie des écarts de prix entre villes, mais avec retard et coût. Ils laissent donc des occasions aux joueurs sans que le monde soit figé.
+- **Joueurs** : ils agissent par les mêmes règles que les PNJ, sans bonus caché.
+
+**Les biens** : environ 30, en 3 niveaux (par exemple blé → farine → pain). Chaque bien a un poids ou un volume, qui détermine ce qu'un véhicule peut transporter. Le carburant est un bien comme les autres, ce qui relie le transport à l'économie.
+
+**Formation des prix.** Chaque couple (ville, bien) a un stock, une production et une consommation. Le prix local dérive du rapport entre stock et besoin : pénurie = prix à la hausse, excédent = prix à la baisse. Les ventes et achats des joueurs modifient le stock, donc le prix.
+
+**Pas de temps.** 1 tick par minute, avec 1 heure de jeu = 1 heure réelle, calée sur l'heure de Paris. Seuls les tests accélèrent le temps. Le coût de calcul est négligeable : 12 villes × 30 biens = 360 marchés.
+
+**Garde-fous contre l'effondrement.** Des bornes de prix douces (un « reste du monde » qui importe cher en cas de pénurie extrême et brade en cas d'excédent) empêchent les spirales mortelles sans supprimer la volatilité.
+
+**Contrôle qualité** : un test simule 1 an de jeu en quelques secondes et vérifie des métriques (aucun bien introuvable plus de N jours, prix entre 0,2× et 5× la base, pas de ville en famine).
+
+## Transport et logistique
+
+Un véhicule est un objet physique qui se trouve en un point du graphe, porte une cargaison limitée et suit une liste d'ordres (aller à A, charger, aller à B, décharger). Le joueur décide, le véhicule met le temps qu'il faut.
+
+| Mode | Capacité (camion = 1) | Vitesse (camion = 1) | Coût au km (camion = 1) | Contrainte |
+| --- | --- | --- | --- | --- |
+| Camion | 1 | 1 | 1 | Réseau routier d'une masse terrestre |
+| Cargo maritime | 50 | 0,6 | 0,15 par unité transportée | Ports uniquement, file de chargement |
+| Avion-cargo | 4 | 8 | 12 | Aéroports uniquement, volumes faibles |
+
+Les valeurs sont des ordres de grandeur à calibrer par simulation : l'important est que chaque mode gagne dans un cas précis (le cargo pour le volume, l'avion pour l'urgence, le camion pour la souplesse).
+
+- **Coûts réels** : carburant (un bien acheté sur le marché), salaire du conducteur, amortissement du véhicule.
+- **Goulots physiques** : un port ou un aéroport charge un volume limité par jour, donc des files, et une raison de choisir un autre port.
+- **Entrepôts** : stockage par ville avec un loyer, pour attendre le bon prix.
+- **Visibilité** : le joueur voit ses véhicules bouger sur la carte, pas ceux des autres, seulement leurs effets sur les prix.
+- **Pas d'aléas en V1** : ni panne, ni vol, ni douane.
+
+## Entreprises et production
+
+Un joueur peut créer autant de sociétés qu'il le souhaite. La première société est offerte ; les suivantes ont un coût de création ponctuel et un coût récurrent, à équilibrer. Chaque société possède sa trésorerie, ses véhicules, ses entrepôts et ses bâtiments de production. Monter une société de production, c'est acheter un bâtiment dans une ville, l'approvisionner et vendre ce qu'il fabrique.
+
+| Bâtiment | Transforme | Où le construire |
+| --- | --- | --- |
+| Mine, ferme, puits, scierie | Rien → matière première | Sites de ressources |
+| Usine intermédiaire | Matières premières → intermédiaires | Villes et grandes villes |
+| Usine d'assemblage | Intermédiaires → biens finis | Grandes villes, mégalopole |
+| Magasin | Biens finis → vente aux consommateurs | Toute ville |
+| Entrepôt | Stockage | Toute ville |
+
+- **Production** : une recette, un volume par jour, des intrants à livrer. Sans intrants, le bâtiment s'arrête.
+- **Main-d'œuvre abstraite** : un coût salarial journalier lié à la ville, sans gestion d'employés individuels en V1.
+- **Finances** : une trésorerie, un compte de résultat simple, une valeur nette. Si la trésorerie reste négative trop longtemps, les actifs sont vendus de force.
+- **Pas d'abandon du joueur en faillite** : il repart avec un petit capital pour éviter l'exclusion d'un ami du jeu.
+
+## Code, variables et page admin
+
+Le jeu est piloté par des données, pas par des constantes dans le code : c'est ce qui permet de l'équilibrer sans toucher au code.
+
+- **Registre unique de variables** : chaque variable de jeu est déclarée une seule fois (identifiant, libellé français, catégorie, type, unité, minimum, maximum, valeur par défaut, description) et sérialisée en JSON. Aucun nombre magique dans la simulation.
+- **État entièrement sérialisable** : l'état du monde se réduit à des données (un snapshot JSON), sans objet caché ni état implicite. Le schéma est versionné, avec des migrations.
+- **Rigueur de code** : typage strict, petits modules testés, simulation sans effet de bord.
+- **Variables validées** : types et bornes sont vérifiés au chargement et à chaque modification.
+
+La page admin règle chaque variable, rangée par catégorie :
+
+| Catégorie | Exemples |
+| --- | --- |
+| Économie | Élasticité de la demande, bornes de prix, vitesse de réaction des prix |
+| Population | Taille des villes, panier de consommation |
+| Production | Rendements, durées, salaires abstraits |
+| Transport | Vitesse, capacité, coût au kilomètre, frais de port |
+| Sociétés | Coût de création, coûts récurrents |
+| Système | Durée d'un tick, fréquence des sauvegardes |
+
+- **Tri et recherche** : filtre par catégorie, recherche par nom, valeur courante affichée à côté de la valeur par défaut et des bornes.
+- **Historique** : chaque modification est tracée (quand, ancienne et nouvelle valeur). Toute modification s'applique au tick suivant, sauf pour une variable dont le changement à chaud casserait la simulation : elle est marquée et ne prend effet qu'au redémarrage.
+- **Presets** : enregistrer l'état actuel, charger, dupliquer et comparer des jeux de valeurs (par exemple « économie calme » et « économie tendue »).
+- **Comptes et serveur** : création et désactivation des comptes joueurs, état du serveur (tick courant, dernier snapshot). Le compte admin peut aussi jouer et se donner de l'argent à volonté, pour tester l'équilibrage.
+
+## Wiki en jeu
+
+Le wiki est présent dès la V1, accessible depuis le client sur PC et mobile, et explique chaque système du jeu à tous les joueurs. Ses pages sont générées, pas écrites en dur : elles lisent les valeurs en direct.
+
+- **Pages de données** : biens, recettes, véhicules, bâtiments, villes, modes de transport. Chaque valeur vient du registre de variables : si l'admin change un coût, le wiki l'affiche aussitôt.
+- **Pages de systèmes** : formation des prix, transport, sociétés, coûts. Le texte est un gabarit dont les chiffres sont des champs liés aux variables.
+- **Ergonomie** : index par thème, recherche, liens entre pages (un bien renvoie à ses recettes et à ses lieux de production), mise en page lisible sur téléphone.
+- **Contenu séparé du code** : les textes d'explication vivent dans des fichiers versionnés dans le dépôt.
+
+## Architecture technique
+
+```
+Navigateur (PC, mobile, PWA)
+   │  HTTPS, WebSocket
+Cloudflare (tunnel sortant)
+   │
+┌──┴─ PC personnel (s'il s'éteint, le monde s'arrête) ─────────────┐
+│ cloudflared                                                       │
+│    │ trafic du jeu                                                │
+│ Serveur de jeu (API, WebSocket, comptes, validation des ordres)   │
+│    │ ordres et état du monde                                      │
+│ Moteur de simulation (module pur, déterministe, 1 tick/minute)    │
+│    │ écriture périodique                                          │
+│ Base de données et sauvegardes (SQLite, snapshot + journal)       │
+└───────────────────────────────────────────────────────────────────┘
+GitHub (CI : lint, tests, test de simulation) ──► script de déploiement sur le PC
+```
+
+Le navigateur n'envoie que des ordres ; le serveur les valide, la simulation les applique et tout est écrit en base. La simulation ne connaît ni le réseau ni l'interface, ce qui permet de la tester seule et d'écrire le moteur avant le client.
+
+| Couche | Choix proposé | Raison |
+| --- | --- | --- |
+| Langage | TypeScript partout | Un seul langage à relire, bien maîtrisé par Claude Code |
+| Simulation | Paquet pur partagé dans un monorepo | Testable sans serveur, rejouable avec une graine |
+| Serveur | Node.js, WebSocket pour le temps réel | Suffisant pour 20 joueurs et 360 marchés |
+| Base de données | SQLite en mode journal | Un fichier, sauvegarde simple, aucun service à installer |
+| Client | Interface web responsive, carte en SVG ou Canvas, installable (PWA) | Un code pour PC et mobile, notifications push |
+| Qualité | Tests unitaires + test de simulation en CI | Protège l'équilibre de l'économie à chaque changement |
+
+## Hébergement, accès et sécurité
+
+Le serveur tourne sur un PC personnel, exposé à Internet uniquement par un tunnel Cloudflare sortant : aucun port ouvert sur la box, aucune IP publique à gérer.
+
+- **Tunnel** : `cloudflared` relie le serveur local à Internet par le tunnel gratuit de Cloudflare, sans compte ni nom de domaine. L'adresse est aléatoire et change à chaque lancement : il faut donc repartager le lien aux joueurs. Les WebSockets passent par le tunnel ; à vérifier dès le prompt 1.
+- **Accès sur invitation** : seuls les proches invités se connectent. Les comptes sont gérés par le jeu et créés depuis la page admin, sans dépendre de Cloudflare Access.
+- **Serveur autoritaire** : le client n'envoie que des intentions (acheter, partir, construire). Le serveur valide tout, donc aucune triche possible côté navigateur.
+- **Protection de base** : limitation de débit par compte, mots de passe hachés, aucune donnée personnelle hors e-mail et pseudo.
+- **Sauvegardes** : instantané de la base chaque heure et copie quotidienne hors du PC (disque externe ou stockage cloud privé), avec test de restauration.
+- **PC éteint ou en veille** : après un arrêt ou un crash, la simulation reprend normalement au rallumage, sans rattraper le temps perdu : les ticks manqués sont sautés. Le monde est donc continu pour les joueurs, mais pas garanti à 100 %. Parades : PC dédié, veille désactivée, redémarrage automatique du service, onduleur si possible.
+
+**Deux lanceurs Windows** sont livrés dans le dossier du projet, générés par Claude Code dès le premier prompt :
+
+- **Lanceur du jeu** : un clic télécharge les dépendances manquantes, démarre le serveur et ouvre le navigateur sur le jeu.
+- **Lanceur du tunnel** : un second exécutable crée le tunnel Cloudflare gratuit et affiche l'adresse à partager.
+
+## Workflow de développement avec l'IA
+
+Le dépôt GitHub est la source de vérité : le code, ce design doc exporté en Markdown, et un fichier `CLAUDE.md` qui donne à Claude Code les règles du projet. Chaque prompt de la roadmap suit la même boucle courte.
+
+1. Un prompt décrit une tranche cohérente (simulation, serveur et interface d'une fonction, jouable de bout en bout quand c'est possible).
+2. Claude Code travaille sur une branche, lit `CLAUDE.md` et le design doc, écrit le code et les tests.
+3. La CI GitHub Actions lance lint, tests unitaires et le test de simulation (métriques de stabilité).
+4. Une *pull request* est relue par toi, puis fusionnée si la CI est verte.
+5. Un script sur le PC serveur récupère `main`, migre la base et redémarre le service.
+
+**Règles du projet pour `CLAUDE.md`**
+
+- La simulation est un module pur et déterministe, sans accès réseau, horloge ni aléatoire non seedé.
+- Aucune valeur d'équilibrage en dur : toute variable est déclarée dans le registre de variables sérialisées (voir la section dédiée).
+- Toute règle de jeu nouvelle ajoute un test et une ligne dans ce design doc.
+- Les décisions d'architecture sont notées en quelques lignes dans `docs/decisions/`.
+
+Le point clé est le test de simulation : avec une économie émergente, une modification anodine peut dérégler le monde, et seul un test automatique le détecte avant les joueurs.
+
+## Roadmap des prompts
+
+La roadmap tient en 6 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
+
+Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), plan court validé par toi, code et tests par étapes, CI verte, revue, fusion. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
+
+### Prompt 1 – Fondations et lanceurs
+
+- **Contenu** : monorepo TypeScript (simulation, serveur, client, partagé), lint, tests, CI GitHub Actions, `CLAUDE.md` ; registre de variables sérialisées (champs, validation, presets) ; serveur et client minimaux avec WebSocket ; deux exécutables Windows, le lanceur du jeu (dépendances, serveur, navigateur) et le lanceur du tunnel Cloudflare gratuit.
+- **Vérification** : un double-clic ouvre le jeu dans ton navigateur ; le lanceur du tunnel donne une adresse que deux proches ouvrent sur mobile ; la CI est verte.
+
+### Prompt 2 – Noyau de simulation
+
+- **Contenu** : carte fictive générée à partir d'une graine (graphe, villes, ports, aéroports, sites de ressources), environ 30 biens et leurs recettes lus depuis le registre, horloge à l'heure de Paris, marchés locaux à prix dérivé du stock, acteurs PNJ (consommateurs, producteurs, transporteurs), snapshot sérialisable et reprise sans rattrapage ; banc d'essai accéléré avec métriques et rapport en CI.
+- **Vérification** : 1 an de jeu simulé stable sur plusieurs graines (pas de famine, prix dans les bornes) ; un arrêt puis une reprise donnent un état cohérent.
+
+### Prompt 3 – Comptes, admin et persistance
+
+- **Contenu** : comptes gérés par le jeu (joueur et admin), persistance SQLite (snapshots, journal, sauvegardes, reprise après crash) ; page admin des variables (tri par catégorie, recherche, historique, presets, application au tick suivant sauf variables marquées « redémarrage ») ; gestion des comptes et état du serveur.
+- **Vérification** : modifier une variable change la simulation au tick suivant ; couper le serveur en plein tick, il reprend normalement.
+
+### Prompt 4 – Premier jeu jouable
+
+- **Contenu** : protocole client-serveur (le client envoie des intentions, le serveur valide) ; client PC et mobile avec carte 2D, fiche de ville et marché local ; véhicules et ordres de transport par camion, achat-revente, trésorerie ; première société offerte ; commande admin pour se donner de l'argent ; wiki en jeu généré depuis le registre de variables et les données.
+- **Vérification** : un joueur réalise un profit réel de A vers B sur mobile ; changer une variable dans l'admin change la valeur affichée dans le wiki.
+
+### Prompt 5 – Profondeur
+
+- **Contenu** : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien ; pages de wiki correspondantes.
+- **Vérification** : une chaîne complète du minerai au produit fini est rentable ; chaque mode de transport gagne dans au moins un cas.
+
+### Prompt 6 – Équilibrage et mise en jeu
+
+- **Contenu** : passe d'équilibrage par l'admin, guidée par le banc d'essai et par ton argent illimité de joueur admin ; notifications, classement par valeur nette, accueil des nouveaux joueurs ; limitation de débit, test de restauration des sauvegardes, redémarrage automatique du serveur.
+- **Vérification** : 20 joueurs pendant 2 semaines, sans reset ni effondrement de l'économie.
+
+**Après la V1**, par ordre d'intérêt probable :
+
+- générateur de carte avant le début d'une partie ;
+- carnet d'ordres entre joueurs et enchères ;
+- prêts, banque et bourse simple ;
+- train, congestion et aléas de transport ;
+- événements climatiques et politiques.
+
+## Risques et décisions
+
+Le risque principal n'est pas technique : c'est une économie émergente qui part en vrille ou s'ennuie, et un projet amateur qui s'essouffle avant d'être jouable.
+
+| Risque | Conséquence | Parade |
+| --- | --- | --- |
+| Économie instable (spirale de prix, pénurie générale) | Le monde devient injouable | Simulation sans interface dès le prompt 2, bornes de prix douces, tests de métriques en CI |
+| Économie trop stable | Plus d'occasions, le jeu s'ennuie | Transporteurs PNJ lents, chocs de demande et d'offre régionaux |
+| 20 joueurs qui distordent des marchés locaux | Un joueur domine un marché au détriment des autres (permis, mais très difficile) | Coût d'impact sur le prix croissant, marchés de taille suffisante |
+| PC serveur éteint | Le monde s'arrête | Horloge persistée, redémarrage automatique, PC dédié |
+| Dette de code générée par IA | Le projet devient impossible à modifier | Simulation pure testée, petites PR, `CLAUDE.md` strict |
+| Périmètre qui gonfle | La V1 n'arrive jamais | Liste « hors V1 » figée, un prompt = un livrable vérifiable |
+| Sessions de simulation qui s'éternisent | Coût de prompts élevé | Plafond de 15 minutes par session, équilibrage grossier (voir `CLAUDE.md`) |
+
+**Décisions prises**
+
+- **Temps** : 1 heure de jeu = 1 heure réelle, calée sur l'heure de Paris ; distances et vitesses réglées pour le gameplay, pas le réalisme.
+- **Prix** : dérivés du stock local en V1.
+- **Monde** : fictif, pensé pour le gameplay, une seule carte par partie.
+- **PC éteint ou crash** : reprise normale au rallumage, sans rattrapage du temps.
+- **Comptes** : gérés par le jeu, avec une page admin.
+- **Variables** : toutes s'appliquent au tick suivant, sauf celles dont le changement à chaud casserait la simulation.
+- **Wiki** : règles et valeurs de variables en direct, sans prix de marché en direct.
+- **Sociétés** : la première est offerte, les suivantes sont à équilibrer ; l'admin joue avec de l'argent illimité pour équilibrer.
+- **Accès Internet** : tunnel Cloudflare gratuit, adresse aléatoire, sans nom de domaine.
+- **Lanceurs** : deux exécutables Windows, un pour le jeu et un pour le tunnel.
+- **Langage** : TypeScript retenu (un seul langage pour la simulation, le serveur et le client), le plus adapté au développement avec Claude Code.
+- **Fin de partie** : bac à sable sans fin.
+- **Langue** : français exclusivement.
+- **Roadmap** : 6 prompts, sans planning.
+- **Simulation et équilibrage** : 15 minutes maximum par session de simulation, équilibrage grossier.
