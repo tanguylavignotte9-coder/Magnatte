@@ -213,9 +213,9 @@ Le serveur tourne sur un PC personnel, exposé à Internet uniquement par un tun
 Le dépôt GitHub est la source de vérité : le code, ce design doc exporté en Markdown, et un fichier `CLAUDE.md` qui donne à Claude Code les règles du projet. Chaque prompt de la roadmap suit la même boucle courte.
 
 1. Un prompt décrit une tranche cohérente (simulation, serveur et interface d'une fonction, jouable de bout en bout quand c'est possible).
-2. Claude Code travaille sur une branche, lit `CLAUDE.md` et le design doc, écrit le code et les tests.
+2. Claude Code lit `CLAUDE.md` et le design doc, écrit le code et les tests, puis pousse directement sur `main`.
 3. La CI GitHub Actions lance lint, tests unitaires et le test de simulation (métriques de stabilité).
-4. Une *pull request* est relue par toi, puis fusionnée si la CI est verte.
+4. Tu relis le résultat et tu joues.
 5. Un script sur le PC serveur récupère `main`, migre la base et redémarre le service.
 
 **Règles du projet pour `CLAUDE.md`**
@@ -231,7 +231,7 @@ Le point clé est le test de simulation : avec une économie émergente, une mod
 
 La roadmap tient en 6 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
 
-Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), plan court validé par toi, code et tests par étapes, CI verte, revue, fusion. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
+Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), plan court validé par toi, code et tests par étapes, push direct sur `main`, CI verte, relecture. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
 
 ### Prompt 1 – Fondations et lanceurs
 
@@ -281,7 +281,7 @@ Le risque principal n'est pas technique : c'est une économie émergente qui par
 | Économie trop stable | Plus d'occasions, le jeu s'ennuie | Transporteurs PNJ lents, chocs de demande et d'offre régionaux |
 | 20 joueurs qui distordent des marchés locaux | Un joueur domine un marché au détriment des autres (permis, mais très difficile) | Coût d'impact sur le prix croissant, marchés de taille suffisante |
 | PC serveur éteint | Le monde s'arrête | Horloge persistée, redémarrage automatique, PC dédié |
-| Dette de code générée par IA | Le projet devient impossible à modifier | Simulation pure testée, petites PR, `CLAUDE.md` strict |
+| Dette de code générée par IA | Le projet devient impossible à modifier | Simulation pure testée, petits commits, `CLAUDE.md` strict |
 | Périmètre qui gonfle | La V1 n'arrive jamais | Liste « hors V1 » figée, un prompt = un livrable vérifiable |
 | Sessions de simulation qui s'éternisent | Coût de prompts élevé | Plafond de 15 minutes par session, équilibrage grossier (voir `CLAUDE.md`) |
 

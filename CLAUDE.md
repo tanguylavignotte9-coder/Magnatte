@@ -68,8 +68,8 @@ L'utilisateur paie chaque prompt cher. Les longues sessions de simulation sont i
 
 ## Flux de travail Git
 
-- Une **branche par prompt**, une pull request par prompt, fusion dans `main` quand la CI est verte et que l'utilisateur a relu.
-- Commits petits et fréquents, messages clairs en français.
+- **Tout est poussé directement sur `main`, sans branche ni pull request.**
+- Commits petits et fréquents, messages clairs en français. Ne pousse que si les tests passent.
 - Ne jamais committer `node_modules`, fichiers de base de données, sauvegardes ni secrets.
 
 ## En fin de prompt
