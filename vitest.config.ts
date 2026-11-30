@@ -11,5 +11,6 @@ export default defineConfig({
       '@magnatte/simulation': src('simulation'),
     },
   },
-  test: { include: ['packages/*/src/**/*.test.ts'], passWithNoTests: false },
+  // Délai relevé : les tests de simulation avec négociants (630 véhicules) sont plus lents sur la CI.
+  test: { include: ['packages/*/src/**/*.test.ts'], passWithNoTests: false, testTimeout: 60_000 },
 });
