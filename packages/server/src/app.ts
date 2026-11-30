@@ -11,6 +11,7 @@ import {
   formatParisTime,
   getNumber,
   parseClientMessage,
+  type CompteInfo,
   type HealthResponse,
   type Registry,
   type ServerMessage,
@@ -27,6 +28,7 @@ import {
   origineAutorisee,
 } from './http-utils.js';
 import { CodeInitialisation } from './initialisation.js';
+import { Jeu } from './jeu.js';
 import { consoleServeur, type SortieLog } from './journalisation.js';
 import { Limiteur } from './limiteur.js';
 import { Moteur } from './moteur.js';
@@ -59,6 +61,7 @@ export interface GameServer {
   moteur: Moteur;
   comptes: Comptes;
   codeInit: CodeInitialisation;
+  jeu: Jeu;
   db: Base;
   close: () => Promise<void>;
 }
@@ -119,7 +122,24 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     now,
   );
 
+  const limiteIntentions = new Limiteur(
+    () => lire('systeme.intentions_max'),
+    () => lire('systeme.intentions_fenetre') * 1000,
+    now,
+  );
+  const jeu = new Jeu({
+    moteur,
+    db,
+    maintenant: now,
+    comptes: () => comptes.lister(),
+    nomCompte: (id) => comptes.trouver(id)?.nom ?? null,
+    limiteIntentions,
+  });
+  jeu.assurerSocietes();
+
   const sockets = new Map<WebSocket, number>();
+  /** Jeton de session de chaque connexion : la session est revérifiée à chaque intention. */
+  const jetons = new Map<WebSocket, string>();
   const joueursConnectes = (): number => new Set(sockets.values()).size;
   const fermerConnexions = (compteId: number): void => {
     for (const [socket, id] of sockets) if (id === compteId) socket.terminate();
@@ -130,6 +150,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     comptes,
     codeInit,
     moteur,
+    jeu,
     dossierPresets: options.presetsDir,
     maintenant: now,
     log,
@@ -200,22 +221,92 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       refuser('401 Unauthorized');
       return;
     }
+    const jeton = jetonDeSession(req) as string;
     wss.handleUpgrade(req, socket, head, (ws) => {
       sockets.set(ws, compte.id);
-      ws.on('close', () => sockets.delete(ws));
+      jetons.set(ws, jeton);
+      ws.on('close', () => {
+        sockets.delete(ws);
+        jetons.delete(ws);
+      });
       ws.on('error', () => ws.terminate());
       ws.on('message', (data, isBinary) => {
         if (isBinary) return;
         const message = parseClientMessage(rawDataToString(data));
         if (message?.type === 'ping') send(ws, { type: 'pong' });
+        else if (message?.type === 'intention') intention(ws, message.id, message.intention);
       });
-      send(ws, timeMessage());
+      envoyerEtatInitial(ws, compte);
     });
   });
 
   const send = (socket: WebSocket, message: ServerMessage): void => {
     if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
   };
+  /** Tout ce qu'il faut au client pour (re)trouver son état complet : monde, règles, marchés, société. */
+  const envoyerEtatInitial = (ws: WebSocket, compte: CompteInfo): void => {
+    try {
+      jeu.assurerSociete(compte);
+      send(ws, timeMessage());
+      send(ws, { type: 'monde', monde: jeu.monde() });
+      send(ws, { type: 'regles', regles: jeu.regles() });
+      send(ws, { type: 'marches', tick: moteur.etat.tick, valeurs: jeu.valeursMarches() });
+      send(ws, { type: 'joueur', joueur: jeu.etatJoueur(compte.id) });
+    } catch (erreur) {
+      log.erreur(`Envoi de l’état initial impossible : ${String(erreur)}`);
+    }
+  };
+
+  const envoyerJoueur = (compteId: number): void => {
+    const message: ServerMessage = { type: 'joueur', joueur: jeu.etatJoueur(compteId) };
+    for (const [client, id] of sockets) if (id === compteId) send(client, message);
+  };
+
+  const intention = (ws: WebSocket, id: number, demande: Parameters<Jeu['traiter']>[1]): void => {
+    // La session doit rester valide : une session fermée ou un compte désactivé n'agit plus.
+    const compte = comptes.compteDeSession(jetons.get(ws));
+    if (compte === null) {
+      ws.terminate();
+      return;
+    }
+    const reponse = jeu.traiter(compte, demande);
+    if (!reponse.ok) {
+      send(ws, { type: 'accuse', id, ok: false, erreur: reponse.erreur });
+      return;
+    }
+    send(ws, { type: 'accuse', id, ok: true, message: reponse.message });
+    envoyerJoueur(compte.id);
+    if (reponse.lieu !== null) {
+      const message: ServerMessage = {
+        type: 'marche',
+        lieu: reponse.lieu,
+        valeurs: jeu.valeursMarcheLieu(reponse.lieu),
+      };
+      for (const client of sockets.keys()) send(client, message);
+    }
+  };
+
+  // À chaque tick, chaque joueur reçoit son état ; à chaque calcul économique, tout le monde reçoit les marchés.
+  moteur.surTick = (): void => {
+    if (sockets.size === 0) return;
+    const aJour = new Set<number>();
+    for (const id of sockets.values()) {
+      if (aJour.has(id)) continue;
+      aJour.add(id);
+      envoyerJoueur(id);
+    }
+    if (moteur.etat.tick % moteur.parametres.periodeCalcul === 0) {
+      const message: ServerMessage = {
+        type: 'marches',
+        tick: moteur.etat.tick,
+        valeurs: jeu.valeursMarches(),
+      };
+      for (const client of sockets.keys()) send(client, message);
+    }
+    const regles: ServerMessage = { type: 'regles', regles: jeu.regles() };
+    for (const client of sockets.keys()) send(client, regles);
+  };
+
   const timeMessage = (): ServerMessage => {
     const instant = now();
     return { type: 'heure', horodatage: instant, ...formatParisTime(instant) };
@@ -255,6 +346,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     moteur,
     comptes,
     codeInit,
+    jeu,
     db,
     close: async () => {
       clearTimeout(timer);

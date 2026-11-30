@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { statSync } from 'node:fs';
 import {
+  appliquerCommande,
   cloner,
   compilerParams,
   creerMonde,
@@ -8,8 +9,10 @@ import {
   reprendre,
   step,
   verifierInvariants,
+  type Commande,
   type Etat,
   type Params,
+  type ResultatCommande,
 } from '@magnatte/simulation';
 import { getNumber, type EtatServeur, type Registry, type VariableValues } from '@magnatte/shared';
 import { ecrireMeta, lireMeta, transaction, type Base } from './db.js';
@@ -56,6 +59,8 @@ export class Moteur {
   private derniereCopieMs: number;
   private readonly durees: number[] = [];
   erreursTick = 0;
+  /** Appelé après chaque tick (diffusion de l'état aux joueurs). */
+  surTick: (() => void) | null = null;
   readonly demarreLe: number;
 
   private readonly db: Base;
@@ -156,6 +161,22 @@ export class Moteur {
     }
     this.durees.push(this.chrono() - debut);
     if (this.durees.length > FENETRE_DUREE_TICK) this.durees.shift();
+    this.surTick?.();
+  }
+
+  /**
+   * Applique la commande d'un joueur entre deux ticks, c'est-à-dire au début du tick suivant : aucun temps
+   * de jeu ne s'écoule entre la validation et l'application. Une erreur imprévue annule la commande.
+   */
+  appliquer(commande: Commande): ResultatCommande {
+    const avant = cloner(this.etat);
+    try {
+      return appliquerCommande(this.etat, this.params, commande);
+    } catch (erreur) {
+      this.etat = avant;
+      this.options.log.erreur(`Erreur en appliquant une commande : ${String(erreur)}`);
+      return { ok: false, erreur: 'Erreur interne : l’action a été annulée.' };
+    }
   }
 
   /** Tâches périodiques : snapshot, copie de la base, purge. Une erreur est journalisée sans arrêter le jeu. */

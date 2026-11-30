@@ -86,9 +86,9 @@ describe('snapshot, reprise et migration', () => {
 
   it('migre un snapshot du schéma 1 vers l’état des joueurs', () => {
     const neuf = JSON.parse(serialiser(creerMonde(1, p, ORIGINE))) as Record<string, unknown>;
-    const ancien: Record<string, unknown> = { ...neuf, version: 1 };
-    for (const champ of ['societes', 'vehicules', 'prochainIdSociete', 'prochainIdVehicule'])
-      delete ancien[champ];
+    const { societes, vehicules, prochainIdSociete, prochainIdVehicule, ...reste } = neuf;
+    expect([societes, vehicules, prochainIdSociete, prochainIdVehicule]).toHaveLength(4);
+    const ancien = { ...reste, version: 1 };
     const etat = deserialiser(JSON.stringify(ancien));
     expect(etat.version).toBe(VERSION_SCHEMA);
     expect(etat.societes).toEqual([]);

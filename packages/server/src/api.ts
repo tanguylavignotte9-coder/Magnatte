@@ -12,9 +12,11 @@ import {
   type Registry,
   type SessionInfo,
   type VariableInfo,
+  type WikiDonnees,
   type VariableValues,
 } from '@magnatte/shared';
 import { habitants } from '@magnatte/simulation';
+import type { Jeu } from './jeu.js';
 import type { Comptes } from './comptes.js';
 import type { Base } from './db.js';
 import { ErreurMetier } from './erreurs.js';
@@ -50,6 +52,7 @@ export interface DependancesApi {
   comptes: Comptes;
   codeInit: CodeInitialisation;
   moteur: Moteur;
+  jeu: Jeu;
   dossierPresets: string;
   maintenant: () => number;
   log: SortieLog;
@@ -154,6 +157,7 @@ export function creerApi(
             }
           },
         );
+        d.jeu.assurerSociete(compte);
         d.codeInit.consommer();
         d.log.info(
           `Compte administrateur « ${compte.nom} » créé : le code d’initialisation est désormais invalide.`,
@@ -208,6 +212,21 @@ export function creerApi(
         );
         return { ok: true };
       },
+    },
+    // ---------- Wiki et sociétés ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/wiki$/,
+      gestionnaire: async (c) => {
+        exiger(c);
+        const donnees: WikiDonnees = { valeurs: d.jeu.valeursWiki() };
+        return Promise.resolve(donnees);
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/societes$/,
+      gestionnaire: async () => Promise.resolve(d.jeu.societesAdmin()),
     },
     // ---------- Admin : variables ----------
     {
@@ -343,7 +362,8 @@ export function creerApi(
         verifierLimite(d.limiteCreation, ['creation']);
         d.limiteCreation.enregistrer('creation');
         const role = corps['role'] === 'admin' ? 'admin' : 'joueur';
-        await d.comptes.creer(corps['nom'], corps['motDePasse'], role, nomActeur(c));
+        const cree = await d.comptes.creer(corps['nom'], corps['motDePasse'], role, nomActeur(c));
+        d.jeu.assurerSociete(cree);
         return d.comptes.lister();
       },
     },
@@ -420,6 +440,7 @@ export function creerApi(
           throw new ErreurMetier('La graine ne peut pas dépasser 2 147 483 647.');
         }
         const nouvelle = d.moteur.nouvellePartie(graine, nomActeur(c));
+        d.jeu.assurerSocietes();
         d.log.info(`Nouvelle partie démarrée par ${nomActeur(c)} (graine ${nouvelle}).`);
         return Promise.resolve(d.moteur.etatServeur(d.joueursConnectes()));
       },

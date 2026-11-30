@@ -97,3 +97,18 @@ export interface LieuDetail extends LieuResume {
 export const NOM_COOKIE_SESSION = 'magnatte_session';
 /** Phrase à saisir pour confirmer le démarrage d'une nouvelle partie. */
 export const CONFIRMATION_NOUVELLE_PARTIE = 'NOUVELLE PARTIE';
+
+/** Valeurs de variables lisibles par tous les joueurs (pour le wiki) : tout sauf la catégorie Système. */
+export interface WikiDonnees {
+  valeurs: Record<string, number | boolean>;
+}
+
+/** Société vue par l'admin : liste de contrôle des trésoreries. */
+export interface SocieteAdmin {
+  id: number;
+  nom: string;
+  proprietaire: string;
+  tresorerie: number;
+  valeurNette: number;
+  nbVehicules: number;
+}
