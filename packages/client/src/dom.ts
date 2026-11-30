@@ -51,3 +51,26 @@ export function octets(n: number): string {
   if (n < 1024 * 1024) return `${un(n / 1024)} Ko`;
   return `${un(n / (1024 * 1024))} Mo`;
 }
+
+const NS_SVG = 'http://www.w3.org/2000/svg';
+
+/** Crée un élément SVG (même convention que `h`). */
+export function s<K extends keyof SVGElementTagNameMap>(
+  balise: K,
+  attributs: Record<string, string | number | undefined | ((evenement: Event) => void)> = {},
+  ...enfants: Enfant[]
+): SVGElementTagNameMap[K] {
+  const element = document.createElementNS(NS_SVG, balise);
+  for (const [nom, valeur] of Object.entries(attributs)) {
+    if (valeur === undefined) continue;
+    if (typeof valeur === 'function') element.addEventListener(nom.slice(2), valeur);
+    else element.setAttribute(nom, String(valeur));
+  }
+  for (const enfant of enfants) {
+    if (enfant === null || enfant === false || enfant === undefined) continue;
+    element.appendChild(
+      typeof enfant === 'object' ? enfant : document.createTextNode(String(enfant)),
+    );
+  }
+  return element;
+}

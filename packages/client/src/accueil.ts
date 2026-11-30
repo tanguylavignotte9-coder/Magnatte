@@ -1,13 +1,6 @@
-import type { CompteInfo, SessionInfo } from '@magnatte/shared';
+import type { SessionInfo } from '@magnatte/shared';
 import { envoyer, messageErreur } from './api.js';
-import { connect, webSocketUrl, type ConnectionState } from './connection.js';
 import { ajouter, h, vider } from './dom.js';
-
-const TEXTES: Record<ConnectionState, string> = {
-  connexion: 'Connexion en cours…',
-  connecte: 'Connecté',
-  deconnecte: 'Déconnecté : nouvelle tentative…',
-};
 
 export interface RappelsAccueil {
   /** Appelé quand la session change (connexion, déconnexion) : l'application redessine la page. */
@@ -110,7 +103,7 @@ export function pageConnexion(
   ajouter(racine, [h('main', { class: 'carte' }, h('h1', {}, 'Magnatte'), form)]);
 }
 
-function formulaireMotDePasse(): HTMLElement {
+export function formulaireMotDePasse(): HTMLElement {
   const actuel = champ('Mot de passe actuel', {
     type: 'password',
     autocomplete: 'current-password',
@@ -138,71 +131,4 @@ function formulaireMotDePasse(): HTMLElement {
     form,
     message,
   );
-}
-
-/** Page d'accueil du joueur connecté : heure de Paris en direct (connexion WebSocket authentifiée). */
-export function pageAccueil(
-  racine: HTMLElement,
-  compte: CompteInfo,
-  rappels: RappelsAccueil,
-): () => void {
-  vider(racine);
-  const pastille = h(
-    'p',
-    { class: 'connexion', 'data-etat': 'connexion', role: 'status' },
-    h('span', { class: 'pastille', 'aria-hidden': true }),
-    h('span', {}, TEXTES.connexion),
-  );
-  const heure = h('p', { class: 'heure' }, '--:--:--');
-  const date = h('p', { class: 'date' }, 'En attente du serveur…');
-  const deconnexion = h(
-    'button',
-    {
-      type: 'button',
-      onclick: () => {
-        void envoyer<SessionInfo>('/api/deconnexion').then(rappels.surSession);
-      },
-    },
-    'Se déconnecter',
-  );
-  ajouter(racine, [
-    h(
-      'main',
-      { class: 'carte' },
-      h('h1', {}, 'Magnatte'),
-      h('p', { class: 'aide' }, `Connecté en tant que ${compte.nom}`),
-      pastille,
-      h(
-        'section',
-        { 'aria-labelledby': 'titre-heure' },
-        h('h2', { id: 'titre-heure' }, 'Heure de Paris'),
-        heure,
-        date,
-      ),
-      h(
-        'nav',
-        { class: 'actions' },
-        compte.role === 'admin'
-          ? h('a', { class: 'bouton', href: '#/admin' }, 'Administration')
-          : null,
-        deconnexion,
-      ),
-      formulaireMotDePasse(),
-    ),
-  ]);
-  const arreter = connect(webSocketUrl(window.location), {
-    onState: (etat) => {
-      pastille.dataset['etat'] = etat;
-      const texte = pastille.lastElementChild;
-      if (texte !== null) texte.textContent = TEXTES[etat];
-      if (etat === 'deconnecte') rappels.verifierSession();
-    },
-    onMessage: (message) => {
-      if (message.type === 'heure') {
-        heure.textContent = message.heure;
-        date.textContent = message.date;
-      }
-    },
-  });
-  return arreter;
 }

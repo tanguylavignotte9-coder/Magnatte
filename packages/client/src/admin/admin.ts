@@ -5,6 +5,7 @@ import { onglet as historique } from './historique.js';
 import { onglet as monde } from './monde.js';
 import { onglet as presets } from './presets.js';
 import { onglet as serveur } from './serveur.js';
+import { onglet as societes } from './societes.js';
 import { onglet as variables } from './variables.js';
 
 /** Un onglet se dessine dans son conteneur et retourne éventuellement une fonction de nettoyage. */
@@ -23,6 +24,7 @@ const ONGLETS: Section[] = [
   { cle: 'historique', titre: 'Historique', rendu: historique },
   { cle: 'presets', titre: 'Presets', rendu: presets },
   { cle: 'comptes', titre: 'Comptes', rendu: comptes },
+  { cle: 'societes', titre: 'Sociétés', rendu: societes },
   { cle: 'serveur', titre: 'Serveur', rendu: serveur },
   { cle: 'monde', titre: 'Monde', rendu: monde },
 ];

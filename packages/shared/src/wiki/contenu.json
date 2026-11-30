@@ -1,0 +1,162 @@
+{
+  "themes": [
+    { "id": "demarrer", "titre": "Bien démarrer" },
+    { "id": "regles", "titre": "Règles du jeu" },
+    { "id": "vehicules", "titre": "Véhicules et transport" },
+    { "id": "biens", "titre": "Biens et recettes" },
+    { "id": "villes", "titre": "Villes et sites" }
+  ],
+  "pages": [
+    {
+      "id": "demarrer",
+      "theme": "demarrer",
+      "titre": "Bien démarrer",
+      "resume": "Le parcours d’un premier profit : louer, acheter, transporter, vendre.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Vous êtes un entrepreneur dans un monde qui tourne sans vous, jour et nuit. Les prix y naissent de l’offre et de la demande de chaque ville : une marchandise ne vaut cher qu’à l’endroit où elle manque."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Votre première société vous est offerte avec un capital de départ de {{societes.capital_depart}}. Voici la boucle du jeu."
+        },
+        {
+          "type": "liste",
+          "items": [
+            "Observez les prix dans le [[prix|comparateur de la carte]] : un écart entre deux villes, une fois le transport payé, est une occasion.",
+            "Louez ou achetez un [[camions|camion]] dans une ville : il apparaît sur place.",
+            "Achetez un bien dans la fiche de la ville : la marchandise entre dans le camion. Voir [[achat-vente|acheter et vendre]].",
+            "Donnez au camion l’ordre d’aller dans une autre ville : il met le temps du [[transport|trajet]].",
+            "À l’arrivée, vendez : votre vente fait baisser le prix local, et l’occasion se referme. Il faut en trouver une autre."
+          ]
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Le monde ne vous attend pas : d’autres transporteurs comblent aussi les écarts de prix, avec du retard. Soyez plus rapide qu’eux. Consultez aussi les [[biens|biens]], les [[recettes|recettes]] et les [[villes|villes]]."
+        }
+      ]
+    },
+    {
+      "id": "prix",
+      "theme": "regles",
+      "titre": "Formation des prix",
+      "resume": "Pourquoi un prix monte ou baisse, et ce qui le borne.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Chaque ville a, pour chaque bien, un stock, une consommation et une production. Le prix local dérive du rapport entre le stock et le stock cible : pénurie, prix à la hausse ; excédent, prix à la baisse."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Le stock cible couvre {{economie.jours_couverture}} de consommation. Quand le stock est égal à la cible, le prix est celui de base. Le prix cible vaut le prix de base multiplié par le rapport stock sur cible, élevé à la puissance moins {{economie.sensibilite_prix}}."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Le prix n’atteint pas son prix cible d’un coup : sa vitesse de réaction est de {{economie.vitesse_prix}}, en proportion de l’écart restant. Il reste de plus toujours compris entre {{economie.prix_min}} et {{economie.prix_max}}."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Le reste du monde sert de garde-fou : sous le seuil de {{economie.seuil_import}}, il importe de la marchandise ; au-delà de {{economie.seuil_export}}, il rachète l’excédent. Entre les deux, le marché fluctue librement."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Vos achats et ventes déplacent le prix tout de suite, sans attendre : voir [[achat-vente|acheter et vendre]]. La page [[biens|des biens]] donne le prix de base de chaque marchandise."
+        }
+      ]
+    },
+    {
+      "id": "achat-vente",
+      "theme": "regles",
+      "titre": "Acheter et vendre",
+      "resume": "Une transaction se fait dans une ville, avec un camion, et déplace le prix.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "On achète dans une ville où se trouve l’un de ses camions : la marchandise entre dans le camion. Il n’y a pas de stockage sans véhicule. On vend la cargaison d’un camion présent dans une ville."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Chaque transaction déplace le prix local immédiatement, le long de la même courbe que la [[prix|formation des prix]]. Vous payez, ou encaissez, le prix moyen entre le prix avant et le prix après. Acheter beaucoup d’un coup coûte donc de plus en plus cher à chaque unité, et vendre beaucoup fait baisser le prix à chaque unité."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Acheter puis revendre la même quantité au même endroit ne rapporte rien : le gain vient de l’écart entre deux villes, moins le coût du transport."
+        },
+        {
+          "type": "liste",
+          "items": [
+            "Un achat ne peut pas dépasser le stock local.",
+            "Un camion porte au plus {{transport.capacite_route}} ; chaque bien a son [[biens|volume]].",
+            "Un camion ne transporte qu’un seul bien à la fois.",
+            "Une vente ajoute la marchandise au stock de la ville : elle comble le besoin local comme n’importe quel arrivage."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "transport",
+      "theme": "vehicules",
+      "titre": "Transport et routes",
+      "resume": "Les trajets des camions, leur durée et leurs limites.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Le monde est un graphe de lieux reliés par des liaisons. Les camions suivent le plus court chemin sur le réseau routier d’une même masse terrestre, à la vitesse de {{transport.vitesse_route}}. Entre deux masses séparées par la mer, il n’y a pas de route : le cargo et l’avion viendront plus tard."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Un camion en route ne peut être redirigé qu’à son arrivée. Le trajet se déroule en temps réel : revenez plus tard, il sera arrivé."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Chaque route a une capacité : elle accepte {{transport.capacite_liaison_route}} en transit en même temps, les véhicules des joueurs et des transporteurs simulés compris. Une route saturée refuse un nouveau départ."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Les transporteurs simulés approvisionnent les villes en manque, mais seulement si l’écart de prix dépasse {{transport.marge_min}} une fois le transport payé, et ils ne comblent que {{transport.part_comblee}} du manque. Il reste donc des occasions pour les joueurs. Voir aussi les [[modes|modes de transport]]."
+        }
+      ]
+    },
+    {
+      "id": "camions",
+      "theme": "vehicules",
+      "titre": "Les camions",
+      "resume": "Louer ou acheter un camion, et ce qu’il coûte.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Un camion apparaît dans la ville de votre choix. Il porte au plus {{transport.capacite_route}} et roule à {{transport.vitesse_route}}."
+        },
+        {
+          "type": "liste",
+          "items": [
+            "Location : {{transport.camion_location_jour}}. Le premier jour est payé à la location, puis chaque jour de jeu. Rendre le camion arrête la location, sans remboursement.",
+            "Achat : {{transport.camion_prix_achat}} une fois, puis un entretien de {{transport.camion_entretien_jour}}. La revente rend {{transport.camion_revente}}, et c’est cette valeur qui compte dans votre valeur nette.",
+            "Un camion se rend ou se revend à l’arrêt, une fois vidé de sa cargaison."
+          ]
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Si la trésorerie de la société ne couvre pas le coût d’un jour, le camion est repris : son trajet est annulé et sa cargaison est perdue. Gardez toujours de quoi payer vos camions. Voir [[societes|sociétés et argent]]."
+        }
+      ]
+    },
+    {
+      "id": "societes",
+      "theme": "regles",
+      "titre": "Sociétés et argent",
+      "resume": "Trésorerie, valeur nette et historique.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Chaque joueur reçoit une première société avec un capital de départ de {{societes.capital_depart}}. Elle possède sa trésorerie et ses camions."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "La valeur nette additionne la trésorerie, la valeur de revente des camions achetés et la valeur des cargaisons au prix de la ville où se trouve le camion. Les dernières transactions sont gardées dans l’historique de la société, dans la limite de {{societes.historique_max}}."
+        }
+      ]
+    }
+  ]
+}

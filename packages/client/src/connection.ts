@@ -1,4 +1,9 @@
-import { WS_PATH, parseServerMessage, type ServerMessage } from '@magnatte/shared';
+import {
+  WS_PATH,
+  parseServerMessage,
+  type ClientMessage,
+  type ServerMessage,
+} from '@magnatte/shared';
 
 export type ConnectionState = 'connexion' | 'connecte' | 'deconnecte';
 
@@ -22,8 +27,14 @@ export interface ConnectionHandlers {
   onMessage: (message: ServerMessage) => void;
 }
 
-/** Connexion WebSocket avec reconnexion automatique et détection de coupure silencieuse. Retourne la fonction d'arrêt. */
-export function connect(url: string, handlers: ConnectionHandlers): () => void {
+export interface Connexion {
+  arreter: () => void;
+  /** Envoie un message ; `false` si la connexion n'est pas ouverte. */
+  envoyer: (message: ClientMessage) => boolean;
+}
+
+/** Connexion WebSocket avec reconnexion automatique et détection de coupure silencieuse. */
+export function connect(url: string, handlers: ConnectionHandlers): Connexion {
   let attempt = 0;
   let arrete = false;
   let courant: WebSocket | undefined;
@@ -63,8 +74,15 @@ export function connect(url: string, handlers: ConnectionHandlers): () => void {
   };
 
   open();
-  return () => {
-    arrete = true;
-    courant?.close();
+  return {
+    arreter: () => {
+      arrete = true;
+      courant?.close();
+    },
+    envoyer: (message) => {
+      if (courant?.readyState !== WebSocket.OPEN) return false;
+      courant.send(JSON.stringify(message));
+      return true;
+    },
   };
 }
