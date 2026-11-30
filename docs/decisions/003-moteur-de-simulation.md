@@ -1,0 +1,11 @@
+# 003 – Moteur de simulation
+
+- **`step` modifie l'état en place.** Un an de jeu fait 525 600 appels ; copier l'état à chaque tick coûterait des minutes. La fonction reste déterministe (l'aléatoire vient de `etat.rng`, le temps de `etat.tick`) et `cloner` fournit la copie quand on veut conserver l'ancien état. Un test compare une exécution continue et une exécution avec snapshot.
+- **Calcul économique tous les 30 ticks, pas à chaque tick.** 810 marchés × 525 600 ticks serait inutile pour une économie dont les phénomènes durent des heures. Les expéditions, elles, sont livrées au tick exact (indispensable pour les futurs véhicules de joueurs).
+- **Horloge = tick + origine, pas de ticks rattrapés.** L'état stocke un compteur de ticks et l'instant du tick 0. La reprise recale seulement l'origine : toute progression exprimée en ticks (expéditions, moyennes) reste valide sans rien décaler.
+- **Ports et aéroports sont des équipements de ville**, pas des lieux séparés : moins de nœuds, et le design les décrit comme des capacités de ville. Un trajet maritime ou aérien est donc route + liaison principale + route, avec un délai de transbordement.
+- **Véhicules PNJ mutualisés.** Une première version immobilisait un cargo entier par expédition : les cargos saturaient (98 %) et les importations du reste du monde montaient à 25–35 %. Une expédition occupe désormais la fraction de véhicule correspondant à sa charge.
+- **Données de contenu en JSON dans `packages/shared`.** Les définitions de variables par bien sont générées depuis `biens.json` : une seule déclaration par valeur, et ajouter un bien ne demande aucun code.
+- **Tables dérivées en cache (`WeakMap`).** Les trajets et leurs coûts se déduisent de la carte et des variables de transport ; ils ne sont jamais sérialisés et se recalculent si ces variables changent.
+- **Pureté vérifiée par le lint.** ESLint interdit dans `packages/simulation` (hors tests) `Date.now`, `new Date`, `Math.random`, `performance`, `process` et les imports Node. Le banc d'essai reçoit son horloge en paramètre ; seul `scripts/bench.ts` lit le temps système et écrit sur le disque.
+- **`noUncheckedIndexedAccess` désactivé pour `simulation` seulement.** Les boucles numériques sur tableaux y seraient illisibles ; les tests de bornes compensent.

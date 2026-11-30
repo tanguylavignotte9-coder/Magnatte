@@ -175,7 +175,7 @@ export const VARIABLES_TRANSPORT: readonly VariableDefinition[] = [
     'min',
     1,
     1440,
-    240,
+    120,
     'Les transporteurs simulés cherchent de nouvelles expéditions toutes les N minutes.',
   ),
   v(
@@ -197,7 +197,7 @@ export const VARIABLES_TRANSPORT: readonly VariableDefinition[] = [
     '%',
     0,
     100,
-    50,
+    70,
     'Part du déficit d’un marché qu’une expédition simulée cherche à combler.',
   ),
   v(

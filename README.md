@@ -36,6 +36,12 @@ npm run typecheck      # TypeScript strict
 npm run format:check   # Prettier
 ```
 
+Banc d’essai de simulation (1 an de jeu sur plusieurs graines, rapport dans `rapports/`) :
+
+```bash
+npm run bench -- --graines 1,2,3 --jours 365 --budget 15
+```
+
 Tests des lanceurs (nécessite Go) : `cd launchers && go test ./...`
 
 ## Régénérer les lanceurs Windows

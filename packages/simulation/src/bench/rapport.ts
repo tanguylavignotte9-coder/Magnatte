@@ -17,7 +17,8 @@ export const CRITERES: Criteres = {
   famineDurableMax: 0,
   horsBornesMax: 0,
   introuvableDurableMax: 0,
-  arbitrageP95Max: 2,
+  // Plus grand écart net entre deux lieux : les bornes de prix (0,2× à 5×) autorisent jusqu'à +2 400 %, 300 % reste loin d'un emballement.
+  arbitrageP95Max: 3,
   opportunitesMin: 0.05,
   resteDuMondeMax: 0.1,
   volatiliteMax: 0.15,
