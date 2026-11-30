@@ -384,7 +384,7 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 - **Vérification** : sur mobile, le joueur ouvre un bien, voit son prix sur 30 jours dans plusieurs villes, l'indice du panier, les flux d'import et d'export, et repère une opportunité sans passer par le comparateur ; la carte montre deux masses terrestres, l'océan et les flux.
 - **Réalisé** : voir « Observatoire, carte et interface diégétique (prompt 5) » et `docs/decisions/009` à `011`.
 
-### Prompt 6 – Fin de la V1 : ergonomie PC, profondeur et mise en jeu
+### Prompt 6 – Fin de la V1 : ergonomie PC, profondeur et mise en jeu (fait)
 
 Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux prompts restants. Il avance par étapes poussées une à une (si le temps manque, on coupe par la fin et on le note).
 
@@ -393,6 +393,8 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
   - *Profondeur* : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; file d'ordres des véhicules ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien consommé par les véhicules ; réglage des coûts pour que chaque mode gagne dans un cas ; pages de wiki correspondantes.
   - *Mise en jeu* : chocs d'offre régionaux ; notifications et alertes de prix ; classement par valeur nette ; accueil des nouveaux joueurs ; limite globale de débit par adresse ; journal des actions pour ne perdre aucune action après un crash ; sauvegarde téléchargeable et test de restauration ; redémarrage automatique du serveur par le lanceur ; équilibrage grossier (une seule session de simulation de 15 minutes maximum, résultats dans `docs/equilibrage-notes.md`).
 - **Vérification** : sur PC (1280 × 720), la fiche de ville et chaque écran d'Analyses tiennent sans défilement vertical long ; une chaîne complète du minerai au produit fini est rentable ; chaque mode de transport gagne dans au moins un cas ; un arrêt brutal ne fait perdre aucune action de joueur ; la CI est verte.
+- **Réalisé** : voir « Profondeur… (étape B) » et « Mise en jeu… (étape C) ». Ergonomie : carte à côtes lissées (champ de bruit fractal contouré, `carte-geo.ts`), tableau de bord d'Analyses en panneaux repliables sur PC (≥ 1024 px, onglets sur mobile), fiche de ville en tableau dense avec mini-courbes et analyse de base (`/api/stats/ville`), flotte et société en colonnes. Équilibrage : voir `docs/equilibrage-notes.md`.
+- **Reporté** : magasin (pas de règle distincte de la vente directe), notifications push du navigateur, lien entre le coût des transporteurs PNJ et le carburant, bot d'arbitrage du banc d'essai, redimensionnement libre des panneaux (repli seulement).
 
 **Après la V1**, par ordre d'intérêt probable :
 

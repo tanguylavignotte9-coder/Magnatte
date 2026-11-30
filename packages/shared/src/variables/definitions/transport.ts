@@ -98,7 +98,7 @@ export const VARIABLES_TRANSPORT: readonly VariableDefinition[] = [
     '/unité/km',
     0,
     10,
-    0.06,
+    0.03,
     'Coût d’une unité de charge transportée sur 1 km par avion-cargo.',
   ),
   v(
@@ -131,7 +131,7 @@ export const VARIABLES_TRANSPORT: readonly VariableDefinition[] = [
     '%/jour',
     0,
     100,
-    3,
+    6,
     'Coût d’immobilisation d’une cargaison, en part de sa valeur par jour de trajet.',
   ),
   v(
