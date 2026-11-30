@@ -1,10 +1,15 @@
 import {
   BIENS,
   INDEX_BIENS,
+  type BatimentPublic,
   type CompteInfo,
+  type EntrepotPublic,
   type EtatJoueur,
   type Intention,
   type LieuPublic,
+  type OrdrePublic,
+  type ModeLiaison,
+  type ReglesVehicule,
   type MondePublic,
   type ReglesJeu,
   type FluxPnj,
@@ -19,11 +24,15 @@ import {
   habitants,
   indexTrajet,
   instantDeJeu,
+  positionFile,
+  salaireJour,
   stockCible,
   trajetsDe,
   valeurNette,
   type Action,
+  type Batiment,
   type Carte,
+  type Entrepot,
   type Etat,
   type Marche,
   type Vehicule,
@@ -79,17 +88,23 @@ export class Jeu {
 
   // ---------- Intentions ----------
 
-  /** Vérifie que l'intention porte sur une société ou un véhicule du compte. */
+  /** Vérifie les droits les plus simples (société, véhicule, don admin) ; le moteur revalide tout le reste. */
   private autoriser(compte: CompteInfo, intention: Intention): string | null {
     const etat = this.etat;
-    if ('societe' in intention) {
-      const societe = etat.societes.find((s) => s.id === intention.societe);
-      if (societe?.proprietaire !== compte.id) return 'Cette société ne vous appartient pas.';
-    }
+    const societe = (id: number): boolean =>
+      etat.societes.find((s) => s.id === id)?.proprietaire === compte.id;
+    if ('societe' in intention && !societe(intention.societe))
+      return 'Cette société ne vous appartient pas.';
+    if ('payeur' in intention && !societe(intention.payeur))
+      return 'Cette société ne vous appartient pas.';
+    if ('de' in intention && typeof intention.de === 'number' && !societe(intention.de))
+      return 'Cette société ne vous appartient pas.';
+    if ('vers' in intention && typeof intention.vers === 'number' && !societe(intention.vers))
+      return 'Cette société ne vous appartient pas.';
     if ('vehicule' in intention) {
       const vehicule = etat.vehicules.find((v) => v.id === intention.vehicule);
-      const societe = etat.societes.find((s) => s.id === vehicule?.societe);
-      if (societe?.proprietaire !== compte.id) return 'Ce véhicule ne vous appartient pas.';
+      if (vehicule === undefined || !societe(vehicule.societe))
+        return 'Ce véhicule ne vous appartient pas.';
     }
     if (intention.action === 'donner_argent' && compte.role !== 'admin')
       return 'Action réservée aux administrateurs.';
@@ -97,15 +112,30 @@ export class Jeu {
   }
 
   private versAction(intention: Intention): Action {
-    if (intention.action === 'acheter')
-      return {
-        type: 'acheter',
-        vehicule: intention.vehicule,
-        bien: INDEX_BIENS[intention.bien] as number,
-        quantite: intention.quantite,
-      };
-    const { action, ...reste } = intention;
-    return { type: action, ...reste } as Action;
+    const bien = (id: string): number => INDEX_BIENS[id] as number;
+    switch (intention.action) {
+      case 'acheter':
+        return { ...intention, type: 'acheter', bien: bien(intention.bien) };
+      case 'vendre':
+        return { ...intention, type: 'vendre', bien: bien(intention.bien) };
+      case 'transferer':
+        return { ...intention, type: 'transferer', bien: bien(intention.bien) };
+      case 'construire_batiment':
+        return { ...intention, type: 'construire_batiment', bien: bien(intention.bien) };
+      case 'definir_ordres':
+        return {
+          type: 'definir_ordres',
+          vehicule: intention.vehicule,
+          boucle: intention.boucle,
+          ordres: intention.ordres.map((o) =>
+            o.type === 'acheter' || o.type === 'charger' ? { ...o, bien: bien(o.bien) } : o,
+          ),
+        };
+      default: {
+        const { action, ...reste } = intention;
+        return { type: action, ...reste } as Action;
+      }
+    }
   }
 
   traiter(compte: CompteInfo, intention: Intention): ReponseIntention {
@@ -132,19 +162,32 @@ export class Jeu {
         montant: intention.montant,
       });
     if (intention.action === 'deplacer') this.noterFlux(compte.id, intention.vehicule);
-    const vehicule =
-      'vehicule' in intention
-        ? this.etat.vehicules.find((v) => v.id === intention.vehicule)
-        : undefined;
     const lieu =
-      intention.action === 'acheter' || intention.action === 'vendre' ? vehicule?.lieu : undefined;
+      intention.action === 'acheter' || intention.action === 'vendre'
+        ? this.lieuDeStock(intention.action === 'acheter' ? intention.cible : intention.source)
+        : undefined;
     return { ok: true, message: resultat.message, lieu: lieu ?? null };
+  }
+
+  /** Ville d'un emplacement de stock (pour rafraîchir son marché après une transaction). */
+  private lieuDeStock(e: {
+    type: 'vehicule' | 'entrepot' | 'batiment';
+    id: number;
+  }): number | undefined {
+    const liste: { id: number; lieu: number }[] =
+      e.type === 'vehicule'
+        ? this.etat.vehicules
+        : e.type === 'entrepot'
+          ? this.etat.entrepots
+          : this.etat.batiments;
+    return liste.find((x) => x.id === e.id)?.lieu;
   }
 
   /** Vos propres flux : un camion chargé qui part est compté dans l'historique de son propriétaire seulement. */
   private noterFlux(compte: number, idVehicule: number): void {
     const v = this.etat.vehicules.find((x) => x.id === idVehicule);
-    const destination = v?.ordres[0]?.destination;
+    const ordre = v?.ordres[v.curseur];
+    const destination = ordre?.type === 'aller' ? ordre.destination : undefined;
     if (v?.cargaison == null || destination === undefined) return;
     this.d.historique.noterFluxJoueur(
       compte,
@@ -255,19 +298,37 @@ export class Jeu {
 
   regles(): ReglesJeu {
     const p = this.d.moteur.parametres;
+    const vehicule = (mode: ModeLiaison): ReglesVehicule => ({
+      vitesse: p.vitesse[mode],
+      capacite: p.capacite[mode],
+      locationJour: p.vehicule[mode].locationJour,
+      prixAchat: p.vehicule[mode].prixAchat,
+      entretienJour: p.vehicule[mode].entretienJour,
+      revente: p.vehicule[mode].revente,
+      consoCarburant: p.consoCarburant[mode],
+      chargementJour: mode === 'route' ? null : p.chargementJour[mode],
+    });
     return {
-      vitesseCamion: p.vitesse.route,
-      capaciteCamion: p.capacite.route,
-      locationJour: p.camion.locationJour,
-      prixAchat: p.camion.prixAchat,
-      entretienJour: p.camion.entretienJour,
-      revente: p.camion.revente,
+      vehicules: { route: vehicule('route'), mer: vehicule('mer'), air: vehicule('air') },
+      carburant: p.carburant,
+      ordresMax: p.ordresMax,
+      creationSociete: p.societe.creationCout,
+      fraisSociete: p.societe.fraisJour,
+      entrepotLoyerJour: p.entrepot.loyerJour,
+      entrepotCapacite: p.entrepot.capacite,
+      batiments: ([1, 2, 3] as const).map((n) => ({
+        cout: p.batiment.cout[n],
+        volumeJour: p.batiment.volumeJour[n],
+        revente: p.batiment.revente,
+      })),
       sensibilitePrix: p.sensibilitePrix,
       prixMin: p.prixMin,
       prixMax: p.prixMax,
       volumes: p.biens.map((b) => b.volume),
       prixBase: p.biens.map((b) => b.prixBase),
       paniers: p.biens.map((b) => b.panier),
+      niveaux: p.biens.map((b) => b.niveau),
+      intrants: p.biens.map((b) => b.intrants.map((i) => ({ bien: i.bien, qte: i.qte }))),
     };
   }
 
@@ -295,15 +356,54 @@ export class Jeu {
     const e =
       v.expedition === null ? undefined : this.etat.expeditions.find((x) => x.id === v.expedition);
     const p = this.d.moteur.parametres;
+    const ordreEnCours = v.ordres[v.curseur];
     return {
       id: v.id,
+      mode: v.mode,
       acquisition: v.acquisition,
       lieu: v.lieu,
       cargaison: v.cargaison,
-      destination: v.ordres[0]?.destination ?? null,
+      destination: e === undefined ? null : (e.chemin[e.chemin.length - 1] ?? null),
+      ordres: v.ordres as OrdrePublic[],
+      boucle: v.boucle,
+      curseur: ordreEnCours === undefined ? v.ordres.length : v.curseur,
+      statut: v.statut,
+      message: v.message,
+      fileAttente: positionFile(this.etat, v),
       trajet: e === undefined ? null : { chemin: e.chemin, ticks: e.ticks },
       arriveeMs: e === undefined ? null : this.etat.origineMs + e.arrivee * MS_PAR_TICK,
-      coutJour: v.acquisition === 'location' ? p.camion.locationJour : p.camion.entretienJour,
+      coutJour:
+        v.acquisition === 'location'
+          ? p.vehicule[v.mode].locationJour
+          : p.vehicule[v.mode].entretienJour,
+    };
+  }
+
+  private entrepotPublic(e: Entrepot): EntrepotPublic {
+    const p = this.d.moteur.parametres;
+    return {
+      id: e.id,
+      lieu: e.lieu,
+      quantite: e.quantite,
+      volumeUtilise: arrondi(e.quantite.reduce((t, q, i) => t + q * (p.biens[i]?.volume ?? 0), 0)),
+      capacite: p.entrepot.capacite,
+      loyerJour: p.entrepot.loyerJour,
+    };
+  }
+
+  private batimentPublic(b: Batiment): BatimentPublic {
+    const p = this.d.moteur.parametres;
+    const niveau = (p.biens[b.bien] as { niveau: 1 | 2 | 3 }).niveau;
+    return {
+      id: b.id,
+      lieu: b.lieu,
+      bien: b.bien,
+      entree: b.entree.map((q) => arrondi(q)),
+      sortie: arrondi(b.sortie),
+      sortieMax: p.batiment.stockSortieJours * p.batiment.volumeJour[niveau],
+      volumeJour: p.batiment.volumeJour[niveau],
+      arret: b.arret,
+      salaireJour: salaireJour(this.etat, p, b),
     };
   }
 
@@ -314,12 +414,19 @@ export class Jeu {
       .map((s) => ({
         id: s.id,
         nom: s.nom,
+        offerte: s.offerte,
         tresorerie: s.tresorerie,
         valeurNette: valeurNette(this.etat, p, s),
         historique: s.historique,
         vehicules: this.etat.vehicules
           .filter((v) => v.societe === s.id)
           .map((v) => this.vehiculePublic(v)),
+        entrepots: this.etat.entrepots
+          .filter((e) => e.societe === s.id)
+          .map((e) => this.entrepotPublic(e)),
+        batiments: this.etat.batiments
+          .filter((b) => b.societe === s.id)
+          .map((b) => this.batimentPublic(b)),
       }));
     return { tick: this.etat.tick, instantMs: instantDeJeu(this.etat), societes };
   }

@@ -22,7 +22,12 @@ describe('protocole', () => {
     const message = {
       type: 'intention',
       id: 7,
-      intention: { action: 'acheter', vehicule: 2, bien: 'ble', quantite: 5 },
+      intention: {
+        action: 'acheter',
+        cible: { type: 'vehicule', id: 2 },
+        bien: 'ble',
+        quantite: 5,
+      },
     };
     expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
     expect(parseIntention({ action: 'deplacer', vehicule: 1, destination: 3 })).toEqual({
@@ -34,13 +39,13 @@ describe('protocole', () => {
       null,
       'x',
       { action: 'inconnue' },
-      { action: 'acheter', vehicule: 1, bien: 'inexistant', quantite: 1 },
-      { action: 'acheter', vehicule: 1, bien: 'ble', quantite: 0 },
-      { action: 'acheter', vehicule: 1, bien: 'ble', quantite: 1.5 },
-      { action: 'acheter', vehicule: -1, bien: 'ble', quantite: 1 },
-      { action: 'vendre', vehicule: 1, quantite: '3' },
+      { action: 'acheter', cible: { type: 'vehicule', id: 1 }, bien: 'inexistant', quantite: 1 },
+      { action: 'acheter', cible: { type: 'vehicule', id: 1 }, bien: 'ble', quantite: 0 },
+      { action: 'acheter', cible: { type: 'vehicule', id: 1 }, bien: 'ble', quantite: 1.5 },
+      { action: 'acheter', cible: { type: 'vehicule', id: -1 }, bien: 'ble', quantite: 1 },
+      { action: 'vendre', source: { type: 'vehicule', id: 1 }, bien: 'vetements', quantite: '3' },
       { action: 'deplacer', vehicule: 1 },
-      { action: 'louer_camion', societe: 1, lieu: Number.NaN },
+      { action: 'louer_vehicule', societe: 1, lieu: Number.NaN, mode: 'route' },
       { action: 'donner_argent', societe: 1, montant: -5 },
       { action: 'donner_argent', societe: 1, montant: 1e15 },
     ];

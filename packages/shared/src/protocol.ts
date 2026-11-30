@@ -6,7 +6,7 @@ export const WS_PATH = '/ws';
 /** Chemin du point de santé HTTP. */
 export const HEALTH_PATH = '/sante';
 /** Taille maximale d'un message client, en octets. */
-export const MAX_CLIENT_MESSAGE_BYTES = 1024;
+export const MAX_CLIENT_MESSAGE_BYTES = 4096;
 
 // ---------- Intentions du joueur (client → serveur) ----------
 
@@ -14,14 +14,40 @@ export const MAX_CLIENT_MESSAGE_BYTES = 1024;
  * Ce que le joueur veut faire. Le serveur valide tout (propriété, valeurs) puis le moteur revalide
  * (argent, stock, position) : le client n'a aucune autorité.
  */
+export type EmplacementIntention = { type: 'vehicule' | 'entrepot' | 'batiment'; id: number };
+
+/** Ordre d'un véhicule tel que l'envoie le client (les biens par identifiant). */
+export type OrdreIntention =
+  | { type: 'aller'; destination: number }
+  | { type: 'acheter'; bien: string; quantite: number }
+  | { type: 'vendre'; quantite: number | null }
+  | { type: 'charger'; entrepot: number; bien: string; quantite: number }
+  | { type: 'decharger'; entrepot: number; quantite: number | null };
+
 export type Intention =
-  | { action: 'louer_camion'; societe: number; lieu: number }
-  | { action: 'acheter_camion'; societe: number; lieu: number }
-  | { action: 'rendre_camion'; vehicule: number }
-  | { action: 'revendre_camion'; vehicule: number }
-  | { action: 'acheter'; vehicule: number; bien: string; quantite: number }
-  | { action: 'vendre'; vehicule: number; quantite: number }
+  | { action: 'louer_vehicule'; societe: number; lieu: number; mode: ModeLiaison }
+  | { action: 'acheter_vehicule'; societe: number; lieu: number; mode: ModeLiaison }
+  | { action: 'rendre_vehicule'; vehicule: number }
+  | { action: 'revendre_vehicule'; vehicule: number }
+  | { action: 'acheter'; cible: EmplacementIntention; bien: string; quantite: number }
+  | { action: 'vendre'; source: EmplacementIntention; bien: string; quantite: number | null }
+  | {
+      action: 'transferer';
+      de: EmplacementIntention;
+      vers: EmplacementIntention;
+      bien: string;
+      quantite: number | null;
+    }
   | { action: 'deplacer'; vehicule: number; destination: number }
+  | { action: 'definir_ordres'; vehicule: number; ordres: OrdreIntention[]; boucle: boolean }
+  | { action: 'lancer_ordres'; vehicule: number }
+  | { action: 'arreter_ordres'; vehicule: number }
+  | { action: 'louer_entrepot'; societe: number; lieu: number }
+  | { action: 'rendre_entrepot'; entrepot: number }
+  | { action: 'construire_batiment'; societe: number; lieu: number; bien: string }
+  | { action: 'demolir_batiment'; batiment: number }
+  | { action: 'creer_societe'; nom: string; payeur: number }
+  | { action: 'virer_argent'; de: number; vers: number; montant: number }
   | { action: 'donner_argent'; societe: number; montant: number };
 
 export type ClientMessage =
@@ -36,33 +62,124 @@ const entier = (x: unknown): x is number =>
 const quantite = (x: unknown): x is number =>
   typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 1_000_000;
 
+const bienConnu = (x: unknown): x is string => typeof x === 'string' && x in INDEX_BIENS;
+const mode = (x: unknown): x is ModeLiaison => x === 'route' || x === 'mer' || x === 'air';
+/** Quantité facultative : un entier positif, ou `null` pour « tout ». */
+const quantiteOuTout = (x: unknown): x is number | null => x === null || quantite(x);
+
+function parseEmplacement(x: unknown): EmplacementIntention | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const e = x as Record<string, unknown>;
+  return (e['type'] === 'vehicule' || e['type'] === 'entrepot' || e['type'] === 'batiment') &&
+    entier(e['id'])
+    ? { type: e['type'], id: e['id'] }
+    : null;
+}
+
+function parseOrdre(x: unknown): OrdreIntention | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const o = x as Record<string, unknown>;
+  switch (o['type']) {
+    case 'aller':
+      return entier(o['destination']) ? { type: 'aller', destination: o['destination'] } : null;
+    case 'acheter':
+      return bienConnu(o['bien']) && quantite(o['quantite'])
+        ? { type: 'acheter', bien: o['bien'], quantite: o['quantite'] }
+        : null;
+    case 'vendre':
+      return quantiteOuTout(o['quantite']) ? { type: 'vendre', quantite: o['quantite'] } : null;
+    case 'charger':
+      return entier(o['entrepot']) && bienConnu(o['bien']) && quantite(o['quantite'])
+        ? { type: 'charger', entrepot: o['entrepot'], bien: o['bien'], quantite: o['quantite'] }
+        : null;
+    case 'decharger':
+      return entier(o['entrepot']) && quantiteOuTout(o['quantite'])
+        ? { type: 'decharger', entrepot: o['entrepot'], quantite: o['quantite'] }
+        : null;
+    default:
+      return null;
+  }
+}
+
 /** Valide une intention non fiable. Retourne `null` si elle est invalide. */
 export function parseIntention(data: unknown): Intention | null {
   if (typeof data !== 'object' || data === null) return null;
   const m = data as Record<string, unknown>;
   switch (m['action']) {
-    case 'louer_camion':
-    case 'acheter_camion':
-      return entier(m['societe']) && entier(m['lieu'])
-        ? { action: m['action'], societe: m['societe'], lieu: m['lieu'] }
+    case 'louer_vehicule':
+    case 'acheter_vehicule':
+      return entier(m['societe']) && entier(m['lieu']) && mode(m['mode'])
+        ? { action: m['action'], societe: m['societe'], lieu: m['lieu'], mode: m['mode'] }
         : null;
-    case 'rendre_camion':
-    case 'revendre_camion':
+    case 'rendre_vehicule':
+    case 'revendre_vehicule':
+    case 'lancer_ordres':
+    case 'arreter_ordres':
       return entier(m['vehicule']) ? { action: m['action'], vehicule: m['vehicule'] } : null;
-    case 'acheter':
-      return entier(m['vehicule']) &&
-        typeof m['bien'] === 'string' &&
-        m['bien'] in INDEX_BIENS &&
-        quantite(m['quantite'])
-        ? { action: 'acheter', vehicule: m['vehicule'], bien: m['bien'], quantite: m['quantite'] }
+    case 'acheter': {
+      const cible = parseEmplacement(m['cible']);
+      return cible !== null && bienConnu(m['bien']) && quantite(m['quantite'])
+        ? { action: 'acheter', cible, bien: m['bien'], quantite: m['quantite'] }
         : null;
-    case 'vendre':
-      return entier(m['vehicule']) && quantite(m['quantite'])
-        ? { action: 'vendre', vehicule: m['vehicule'], quantite: m['quantite'] }
+    }
+    case 'vendre': {
+      const source = parseEmplacement(m['source']);
+      return source !== null && bienConnu(m['bien']) && quantiteOuTout(m['quantite'])
+        ? { action: 'vendre', source, bien: m['bien'], quantite: m['quantite'] }
         : null;
+    }
+    case 'transferer': {
+      const de = parseEmplacement(m['de']);
+      const vers = parseEmplacement(m['vers']);
+      return de !== null && vers !== null && bienConnu(m['bien']) && quantiteOuTout(m['quantite'])
+        ? { action: 'transferer', de, vers, bien: m['bien'], quantite: m['quantite'] }
+        : null;
+    }
     case 'deplacer':
       return entier(m['vehicule']) && entier(m['destination'])
         ? { action: 'deplacer', vehicule: m['vehicule'], destination: m['destination'] }
+        : null;
+    case 'definir_ordres': {
+      if (!entier(m['vehicule']) || !Array.isArray(m['ordres']) || m['ordres'].length > 100)
+        return null;
+      const ordres = (m['ordres'] as unknown[]).map(parseOrdre);
+      return ordres.every((o) => o !== null) && typeof m['boucle'] === 'boolean'
+        ? {
+            action: 'definir_ordres',
+            vehicule: m['vehicule'],
+            ordres: ordres as OrdreIntention[],
+            boucle: m['boucle'],
+          }
+        : null;
+    }
+    case 'louer_entrepot':
+      return entier(m['societe']) && entier(m['lieu'])
+        ? { action: 'louer_entrepot', societe: m['societe'], lieu: m['lieu'] }
+        : null;
+    case 'rendre_entrepot':
+      return entier(m['entrepot']) ? { action: 'rendre_entrepot', entrepot: m['entrepot'] } : null;
+    case 'construire_batiment':
+      return entier(m['societe']) && entier(m['lieu']) && bienConnu(m['bien'])
+        ? {
+            action: 'construire_batiment',
+            societe: m['societe'],
+            lieu: m['lieu'],
+            bien: m['bien'],
+          }
+        : null;
+    case 'demolir_batiment':
+      return entier(m['batiment']) ? { action: 'demolir_batiment', batiment: m['batiment'] } : null;
+    case 'creer_societe':
+      return typeof m['nom'] === 'string' && m['nom'].length <= 80 && entier(m['payeur'])
+        ? { action: 'creer_societe', nom: m['nom'], payeur: m['payeur'] }
+        : null;
+    case 'virer_argent':
+      return entier(m['de']) &&
+        entier(m['vers']) &&
+        typeof m['montant'] === 'number' &&
+        m['montant'] > 0 &&
+        m['montant'] <= MONTANT_MAX
+        ? { action: 'virer_argent', de: m['de'], vers: m['vers'], montant: m['montant'] }
         : null;
     case 'donner_argent':
       return entier(m['societe']) &&
@@ -129,15 +246,33 @@ export interface MondePublic {
   routeKm: (number | null)[][];
 }
 
-/** Valeurs de règles utiles au client (lues dans le registre, à jour à chaque tick). */
-export interface ReglesJeu {
-  vitesseCamion: number;
-  capaciteCamion: number;
+/** Règles d'un mode de transport, lues dans le registre. */
+export interface ReglesVehicule {
+  vitesse: number;
+  capacite: number;
   locationJour: number;
   prixAchat: number;
   entretienJour: number;
   /** Fraction du prix d'achat récupérée à la revente. */
   revente: number;
+  /** Carburant consommé par kilomètre. */
+  consoCarburant: number;
+  /** Volume chargeable par jour dans un port ou un aéroport (`null` pour la route). */
+  chargementJour: number | null;
+}
+
+/** Valeurs de règles utiles au client (lues dans le registre, à jour à chaque tick). */
+export interface ReglesJeu {
+  vehicules: Record<ModeLiaison, ReglesVehicule>;
+  /** Indice du bien carburant. */
+  carburant: number;
+  ordresMax: number;
+  creationSociete: number;
+  fraisSociete: number;
+  entrepotLoyerJour: number;
+  entrepotCapacite: number;
+  /** Bâtiments par niveau de bien (1 à 3) : prix de construction, volume par jour, valeur comptable. */
+  batiments: { cout: number; volumeJour: number; revente: number }[];
   sensibilitePrix: number;
   prixMin: number;
   prixMax: number;
@@ -146,6 +281,9 @@ export interface ReglesJeu {
   prixBase: number[];
   /** Panier des ménages par bien (unités par jour pour 1 000 habitants) : poids des indices. */
   paniers: number[];
+  /** Par bien : niveau (1 à 3) et intrants (indice du bien, quantité par unité produite). */
+  niveaux: (1 | 2 | 3)[];
+  intrants: { bien: number; qte: number }[][];
 }
 
 /** Nombre de valeurs par couple (lieu, bien) dans le message `marches` : prix, stock, cible, prix de la veille. */
@@ -157,13 +295,31 @@ export interface TransactionPublique {
   montant: number;
 }
 
+/** Ordre d'un véhicule dans l'état public : les biens par indice. */
+export type OrdrePublic =
+  | { type: 'aller'; destination: number }
+  | { type: 'acheter'; bien: number; quantite: number }
+  | { type: 'vendre'; quantite: number | null }
+  | { type: 'charger'; entrepot: number; bien: number; quantite: number }
+  | { type: 'decharger'; entrepot: number; quantite: number | null };
+
 export interface VehiculePublic {
   id: number;
+  mode: ModeLiaison;
   acquisition: 'location' | 'achat';
   /** Lieu où il se trouve, ou lieu de départ s'il est en route. */
   lieu: number;
   cargaison: { bien: number; quantite: number; cout: number } | null;
+  /** Destination du trajet en cours. */
   destination: number | null;
+  ordres: OrdrePublic[];
+  boucle: boolean;
+  curseur: number;
+  statut: 'arret' | 'ordres' | 'bloque';
+  /** Dernier message sur l'exécution des ordres. */
+  message: string;
+  /** Position dans la file de chargement du port ou de l'aéroport (1 = prochain), `null` s'il n'attend pas. */
+  fileAttente: number | null;
   /** Trajet en cours : lieux traversés et tick d'arrivée à chacun. */
   trajet: { chemin: number[]; ticks: number[] } | null;
   /** Heure d'arrivée prévue (ms depuis l'époque Unix), `null` à l'arrêt. */
@@ -172,13 +328,40 @@ export interface VehiculePublic {
   coutJour: number;
 }
 
+export interface EntrepotPublic {
+  id: number;
+  lieu: number;
+  /** Quantité par bien (indice). */
+  quantite: number[];
+  volumeUtilise: number;
+  capacite: number;
+  loyerJour: number;
+}
+
+export interface BatimentPublic {
+  id: number;
+  lieu: number;
+  bien: number;
+  /** Stock d'intrants par bien (indice). */
+  entree: number[];
+  sortie: number;
+  sortieMax: number;
+  volumeJour: number;
+  arret: 'intrants' | 'sortie_pleine' | null;
+  salaireJour: number;
+}
+
 export interface SocietePublique {
   id: number;
   nom: string;
+  /** Première société du compte : offerte, sans frais. */
+  offerte: boolean;
   tresorerie: number;
   valeurNette: number;
   historique: TransactionPublique[];
   vehicules: VehiculePublic[];
+  entrepots: EntrepotPublic[];
+  batiments: BatimentPublic[];
 }
 
 export interface EtatJoueur {

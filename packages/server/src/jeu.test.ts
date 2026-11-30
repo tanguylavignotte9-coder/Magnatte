@@ -147,7 +147,7 @@ describe('compte et première société', () => {
     const monde = (encore.dernier('monde') as { monde: MondePublic }).monde;
     expect(monde.lieux.length).toBe(s.server.moteur.etat.carte.lieux.length);
     expect(monde.routeKm[0]?.[0]).toBe(0);
-    expect(encore.dernier('regles')?.regles.capaciteCamion).toBeGreaterThan(0);
+    expect(encore.dernier('regles')?.regles.vehicules.route.capacite).toBeGreaterThan(0);
     expect(encore.dernier('marches')?.valeurs.length).toBe(monde.lieux.length * g() * 4);
     // L'admin a aussi sa société.
     expect(s.server.moteur.etat.societes.some((x) => x.nom === 'Société Admin')).toBe(true);
@@ -168,13 +168,15 @@ describe('parcours complet : louer, acheter, se déplacer, vendre', () => {
     const prixA = marche(a).prix;
     const prixB = marche(b).prix;
 
-    expect((await alice.agir({ action: 'louer_camion', societe, lieu: a })).ok).toBe(true);
+    expect(
+      (await alice.agir({ action: 'louer_vehicule', societe, lieu: a, mode: 'route' })).ok,
+    ).toBe(true);
     const camion = alice.etat.societes[0]?.vehicules[0];
     expect(camion).toMatchObject({ lieu: a, acquisition: 'location' });
 
     const achat = await alice.agir({
       action: 'acheter',
-      vehicule: camion?.id as number,
+      cible: { type: 'vehicule', id: camion?.id as number },
       bien: BIEN,
       quantite: 40,
     });
@@ -194,7 +196,14 @@ describe('parcours complet : louer, acheter, se déplacer, vendre', () => {
     expect(enRoute?.arriveeMs).toBeGreaterThan(alice.etat.instantMs);
     const arrivee = enRoute?.trajet?.ticks.at(-1) as number;
     expect(
-      (await alice.agir({ action: 'vendre', vehicule: camion?.id as number, quantite: 1 })).ok,
+      (
+        await alice.agir({
+          action: 'vendre',
+          source: { type: 'vehicule', id: camion?.id as number },
+          bien: 'vetements',
+          quantite: 1,
+        })
+      ).ok,
     ).toBe(false);
 
     // Redémarrage du serveur au milieu du trajet : le camion reprend sa progression.
@@ -223,7 +232,8 @@ describe('parcours complet : louer, acheter, se déplacer, vendre', () => {
     const tresorerieAvantVente = apres.etat.societes[0]?.tresorerie as number;
     const vente = await apres.agir({
       action: 'vendre',
-      vehicule: camion?.id as number,
+      source: { type: 'vehicule', id: camion?.id as number },
+      bien: 'vetements',
       quantite: 40,
     });
     expect(vente.ok).toBe(true);
@@ -243,18 +253,19 @@ describe('autorisation, administration et débit', () => {
     const bob = await nouveauJoueur('Bob');
     const { a } = trajetDeTest();
     const societeAlice = alice.etat.societes[0]?.id as number;
-    expect((await bob.agir({ action: 'louer_camion', societe: societeAlice, lieu: a })).ok).toBe(
-      false,
-    );
-    await alice.agir({ action: 'louer_camion', societe: societeAlice, lieu: a });
+    expect(
+      (await bob.agir({ action: 'louer_vehicule', societe: societeAlice, lieu: a, mode: 'route' }))
+        .ok,
+    ).toBe(false);
+    await alice.agir({ action: 'louer_vehicule', societe: societeAlice, lieu: a, mode: 'route' });
     const camion = alice.etat.societes[0]?.vehicules[0]?.id as number;
     for (const intention of [
-      { action: 'acheter', vehicule: camion, bien: BIEN, quantite: 1 },
+      { action: 'acheter', cible: { type: 'vehicule', id: camion }, bien: BIEN, quantite: 1 },
       { action: 'deplacer', vehicule: camion, destination: a + 1 },
-      { action: 'rendre_camion', vehicule: camion },
+      { action: 'rendre_vehicule', vehicule: camion },
     ] as const) {
       const r = await bob.agir(intention);
-      expect(r).toMatchObject({ ok: false, erreur: 'Ce véhicule ne vous appartient pas.' });
+      expect(r.ok).toBe(false);
     }
     expect(bob.etat.societes[0]?.vehicules).toEqual([]);
     expect(s.server.moteur.etat.vehicules).toHaveLength(1);
@@ -292,7 +303,7 @@ describe('autorisation, administration et débit', () => {
     const max = getNumber(s.server.moteur.registre, 'systeme.intentions_max');
     const reponses: Accuse[] = [];
     for (let i = 0; i < max + 3; i++)
-      reponses.push(await alice.agir({ action: 'rendre_camion', vehicule: 999 }));
+      reponses.push(await alice.agir({ action: 'rendre_vehicule', vehicule: 999 }));
     for (const r of reponses.slice(0, max)) expect(r).toMatchObject({ ok: false });
     expect(reponses.slice(0, max).some((r) => !r.ok && r.erreur.startsWith('Trop'))).toBe(false);
     const derniere = reponses.at(-1);
@@ -305,7 +316,12 @@ describe('autorisation, administration et débit', () => {
       JSON.stringify({
         type: 'intention',
         id: 1,
-        intention: { action: 'acheter', vehicule: 1, bien: 'x', quantite: -3 },
+        intention: {
+          action: 'acheter',
+          cible: { type: 'vehicule', id: 1 },
+          bien: 'x',
+          quantite: -3,
+        },
       }),
     );
     alice.socket.send('{"type":"intention"');
@@ -353,6 +369,9 @@ describe('sauvegarde', () => {
       proprietaire: 1,
       nom: 'X',
       tresorerie: 5,
+      offerte: true,
+      prochaineFacture: 0,
+      deficitDepuis: null,
       historique: [],
     });
     await t.server.close();
@@ -371,9 +390,14 @@ describe('observatoire : véhicules visibles et statistiques', () => {
     const bob = await nouveauJoueur('Bob');
     const { a, b } = trajetDeTest();
     const societe = alice.etat.societes[0]?.id as number;
-    await alice.agir({ action: 'louer_camion', societe, lieu: a });
+    await alice.agir({ action: 'louer_vehicule', societe, lieu: a, mode: 'route' });
     const camion = alice.etat.societes[0]?.vehicules[0]?.id as number;
-    await alice.agir({ action: 'acheter', vehicule: camion, bien: BIEN, quantite: 25 });
+    await alice.agir({
+      action: 'acheter',
+      cible: { type: 'vehicule', id: camion },
+      bien: BIEN,
+      quantite: 25,
+    });
     expect((await alice.agir({ action: 'deplacer', vehicule: camion, destination: b })).ok).toBe(
       true,
     );
@@ -465,9 +489,14 @@ describe('observatoire : véhicules visibles et statistiques', () => {
     const bob = await nouveauJoueur('Bob');
     const { a, b } = trajetDeTest();
     const societe = alice.etat.societes[0]?.id as number;
-    await alice.agir({ action: 'louer_camion', societe, lieu: a });
+    await alice.agir({ action: 'louer_vehicule', societe, lieu: a, mode: 'route' });
     const camion = alice.etat.societes[0]?.vehicules[0]?.id as number;
-    await alice.agir({ action: 'acheter', vehicule: camion, bien: BIEN, quantite: 12 });
+    await alice.agir({
+      action: 'acheter',
+      cible: { type: 'vehicule', id: camion },
+      bien: BIEN,
+      quantite: 12,
+    });
     await alice.agir({ action: 'deplacer', vehicule: camion, destination: b });
     const miens = (
       (await alice.http.appel('GET', `/api/stats/flux?bien=${BIEN}&periode=24h`))
