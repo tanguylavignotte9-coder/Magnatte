@@ -58,6 +58,48 @@ export const MIGRATIONS_BASE: readonly string[] = [
     cree_le INTEGER NOT NULL
   );
   `,
+  `
+  CREATE TABLE hist_marche (
+    tick INTEGER NOT NULL,
+    lieu INTEGER NOT NULL,
+    bien INTEGER NOT NULL,
+    prix REAL NOT NULL,
+    stock REAL NOT NULL,
+    prod REAL NOT NULL,
+    conso REAL NOT NULL,
+    intr REAL NOT NULL,
+    imp REAL NOT NULL,
+    exp REAL NOT NULL,
+    PRIMARY KEY (tick, lieu, bien)
+  ) WITHOUT ROWID;
+  CREATE INDEX hist_marche_bien ON hist_marche (bien, lieu, tick);
+  CREATE TABLE hist_flux (
+    jour INTEGER NOT NULL,
+    origine INTEGER NOT NULL,
+    destination INTEGER NOT NULL,
+    bien INTEGER NOT NULL,
+    quantite REAL NOT NULL,
+    nb INTEGER NOT NULL,
+    PRIMARY KEY (jour, origine, destination, bien)
+  ) WITHOUT ROWID;
+  CREATE TABLE hist_flux_liaison (
+    jour INTEGER NOT NULL,
+    liaison INTEGER NOT NULL,
+    bien INTEGER NOT NULL,
+    quantite REAL NOT NULL,
+    PRIMARY KEY (jour, liaison, bien)
+  ) WITHOUT ROWID;
+  CREATE TABLE hist_flux_joueur (
+    jour INTEGER NOT NULL,
+    compte INTEGER NOT NULL,
+    origine INTEGER NOT NULL,
+    destination INTEGER NOT NULL,
+    bien INTEGER NOT NULL,
+    quantite REAL NOT NULL,
+    nb INTEGER NOT NULL,
+    PRIMARY KEY (jour, compte, origine, destination, bien)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 /** Exécute `fn` dans une transaction : tout est écrit, ou rien. Réentrant. */

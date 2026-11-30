@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { creerMonde, paramsParDefaut, step } from '@magnatte/simulation';
-import { ouvrirBase, migrerBase, transaction, type Base } from './db.js';
+import { MIGRATIONS_BASE, ouvrirBase, migrerBase, transaction, type Base } from './db.js';
 import { creerCopie, listerCopies } from './sauvegardes.js';
 import { chargerDernierSnapshot, compterSnapshots, ecrireSnapshot } from './snapshots.js';
 
@@ -83,14 +83,12 @@ describe('snapshots', () => {
 describe('migrations de la base', () => {
   it('applique les migrations dans l’ordre et refuse une base plus récente', () => {
     const db: Base = ouvrirBase(':memory:');
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(
-      1,
-    );
-    migrerBase(db, [...[''], 'CREATE TABLE ajout (x INTEGER)']);
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(
-      2,
-    );
-    expect(() => migrerBase(db, [''])).toThrow(/plus récente/);
+    const version = (): number =>
+      (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+    expect(version()).toBe(MIGRATIONS_BASE.length);
+    migrerBase(db, [...MIGRATIONS_BASE, 'CREATE TABLE ajout (x INTEGER)']);
+    expect(version()).toBe(MIGRATIONS_BASE.length + 1);
+    expect(() => migrerBase(db, MIGRATIONS_BASE)).toThrow(/plus récente/);
   });
 });
 

@@ -24,6 +24,20 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       }),
     ),
   }),
+  /** 2 → 3 : compteurs cumulés par marché (production, consommation, imports, exports). */
+  2: (brut) => ({
+    ...brut,
+    version: 3,
+    marches: ((brut['marches'] as Record<string, unknown>[] | undefined) ?? []).map((m) => ({
+      ...m,
+      cumProd: 0,
+      cumConso: 0,
+      cumVoulu: 0,
+      cumIntrants: 0,
+      cumImport: 0,
+      cumExport: 0,
+    })),
+  }),
 };
 
 export function serialiser(etat: Etat): string {

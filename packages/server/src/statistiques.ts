@@ -1,0 +1,317 @@
+import {
+  BIENS,
+  PERIODES,
+  decimer,
+  indicePanier,
+  periodeEnTicks,
+  poidsDuGroupe,
+  variationPourcent,
+  volatilite,
+  type BilanLieu,
+  type FluxPaire,
+  type Periode,
+  type ReponseBilans,
+  type ReponseFlux,
+  type ReponseIndices,
+  type ReponseSeries,
+  type SerieMarche,
+} from '@magnatte/shared';
+import { TICKS_PAR_JOUR, estVille, type Etat, type Params } from '@magnatte/simulation';
+import type { Base } from './db.js';
+import { ErreurMetier } from './erreurs.js';
+
+/** Bornes des réponses : la taille d'une réponse ne dépend pas de la durée du jeu. */
+export const MAX_LIEUX_SERIE = 8;
+export const MAX_POINTS_SERIE = 300;
+export const MAX_POINTS_INDICE = 90;
+export const MAX_PAIRES_FLUX = 40;
+
+const arrondi = (x: number, d = 2): number => {
+  const f = 10 ** d;
+  return Math.round(x * f) / f;
+};
+
+export function lirePeriode(valeur: string | null): Periode {
+  if (valeur === null || valeur === '') return '7j';
+  if (!(PERIODES as readonly string[]).includes(valeur))
+    throw new ErreurMetier('Période inconnue : choisissez 24h, 7j, 30j ou tout.');
+  return valeur as Periode;
+}
+
+export function lireBien(valeur: string | null): number {
+  const i = BIENS.findIndex((b) => b.id === valeur);
+  if (i < 0) throw new ErreurMetier('Bien inconnu.');
+  return i;
+}
+
+/** Liste de lieux « 1,4,7 » : au plus `MAX_LIEUX_SERIE`, sans doublon, tous existants. */
+export function lireLieux(valeur: string | null, nbLieux: number): number[] {
+  if (valeur === null || valeur === '') throw new ErreurMetier('Indiquez au moins un lieu.');
+  const ids = valeur.split(',').map((x) => (/^\d{1,4}$/.test(x) ? Number(x) : -1));
+  if (ids.length > MAX_LIEUX_SERIE)
+    throw new ErreurMetier(`Au plus ${MAX_LIEUX_SERIE} lieux à la fois.`);
+  if (ids.some((i) => i < 0 || i >= nbLieux)) throw new ErreurMetier('Lieu inconnu.');
+  return [...new Set(ids)];
+}
+
+/** Premier tick de la fenêtre : tout l'historique si la période est « tout ». */
+const debutFenetre = (etat: Etat, periode: Periode): number => {
+  const ticks = periodeEnTicks(periode);
+  return ticks === null ? 0 : Math.max(0, etat.tick - ticks);
+};
+
+interface LigneSerie {
+  tick: number;
+  prix: number;
+  stock: number;
+  prod: number;
+  conso: number;
+  intr: number;
+  imp: number;
+  exp: number;
+}
+
+/** Séries d'un bien dans plusieurs lieux : les points enregistrés plus un point à l'instant présent. */
+export function series(
+  db: Base,
+  etat: Etat,
+  p: Params,
+  bien: number,
+  lieux: number[],
+  periode: Periode,
+): ReponseSeries {
+  const g = p.biens.length;
+  const debut = debutFenetre(etat, periode);
+  const requete = db.prepare(
+    'SELECT tick, prix, stock, prod, conso, intr, imp, exp FROM hist_marche WHERE bien = ? AND lieu = ? AND tick >= ? ORDER BY tick',
+  );
+  const resultat: SerieMarche[] = lieux.map((lieu) => {
+    const lignes = requete.all(bien, lieu, debut) as unknown as LigneSerie[];
+    const m = etat.marches[lieu * g + bien];
+    if (
+      m !== undefined &&
+      (lignes.length === 0 || (lignes[lignes.length - 1] as LigneSerie).tick < etat.tick)
+    ) {
+      lignes.push({
+        tick: etat.tick,
+        prix: m.prix,
+        stock: m.stock,
+        prod: m.cumProd,
+        conso: m.cumConso,
+        intr: m.cumIntrants,
+        imp: m.cumImport,
+        exp: m.cumExport,
+      });
+    }
+    // Débits par jour de jeu : différence des cumuls entre deux points successifs.
+    const debit = (champ: 'prod' | 'imp' | 'exp' | 'consoTotale'): number[] =>
+      lignes.map((_, i) => {
+        const a = lignes[i === 0 ? 0 : i - 1];
+        const b = lignes[i === 0 ? 1 : i];
+        if (a === undefined || b === undefined || b.tick <= a.tick) return 0;
+        const val = (x: LigneSerie): number =>
+          champ === 'consoTotale' ? x.conso + x.intr : x[champ];
+        return arrondi(((val(b) - val(a)) * TICKS_PAR_JOUR) / (b.tick - a.tick));
+      });
+    const complet = {
+      t: lignes.map((l) => l.tick),
+      prix: lignes.map((l) => arrondi(l.prix)),
+      stock: lignes.map((l) => arrondi(l.stock)),
+      production: debit('prod'),
+      consommation: debit('consoTotale'),
+      imports: debit('imp'),
+      exports: debit('exp'),
+    };
+    const idx = decimer(
+      complet.t.map((_, i) => i),
+      MAX_POINTS_SERIE,
+    );
+    const pick = (a: number[]): number[] => idx.map((i) => a[i] as number);
+    return {
+      lieu,
+      t: pick(complet.t),
+      prix: pick(complet.prix),
+      stock: pick(complet.stock),
+      production: pick(complet.production),
+      consommation: pick(complet.consommation),
+      imports: pick(complet.imports),
+      exports: pick(complet.exports),
+    };
+  });
+  return {
+    bien: BIENS[bien]?.id ?? '',
+    periode,
+    tickCourant: etat.tick,
+    origineMs: etat.origineMs,
+    series: resultat,
+  };
+}
+
+/** Indices (panier, catégories, villes) et variations par bien sur une grille de points de la période. */
+export function indices(db: Base, etat: Etat, p: Params, periode: Periode): ReponseIndices {
+  const g = p.biens.length;
+  const debut = debutFenetre(etat, periode);
+  const ticksBruts = (
+    db
+      .prepare('SELECT DISTINCT tick FROM hist_marche WHERE tick >= ? ORDER BY tick')
+      .all(debut) as unknown as { tick: number }[]
+  ).map((r) => r.tick);
+  const grille = decimer(ticksBruts, MAX_POINTS_INDICE);
+  const vivant = grille[grille.length - 1] !== etat.tick;
+  const nbLieux = etat.carte.lieux.length;
+
+  /** Prix de chaque couple (lieu, bien) à chaque tick de la grille. */
+  const prixAuTick = new Map<number, Float64Array>();
+  const requete = db.prepare('SELECT lieu, bien, prix FROM hist_marche WHERE tick = ?');
+  for (const tick of grille) {
+    const tableau = new Float64Array(nbLieux * g);
+    for (const r of requete.all(tick) as unknown as { lieu: number; bien: number; prix: number }[])
+      tableau[r.lieu * g + r.bien] = r.prix;
+    prixAuTick.set(tick, tableau);
+  }
+  if (vivant)
+    prixAuTick.set(
+      etat.tick,
+      Float64Array.from(etat.marches, (m) => m.prix),
+    );
+  const ticks = vivant ? [...grille, etat.tick] : grille;
+
+  const prixBase = p.biens.map((b) => b.prixBase);
+  const paniers = p.biens.map((b) => b.panier);
+  const villes = etat.carte.lieux.filter(estVille).map((l) => l.id);
+  const niveaux = [1, 2, 3] as const;
+  const poidsNiveau = niveaux.map((n) => poidsDuGroupe(paniers, (b) => p.biens[b]?.niveau === n));
+
+  const prixDe = (tick: number, lieu: number): Float64Array =>
+    (prixAuTick.get(tick) as Float64Array).subarray(lieu * g, (lieu + 1) * g);
+  const panierNational = ticks.map((t) => {
+    // Prix moyen national de chaque bien, puis indice pondéré par le panier des ménages.
+    const moyen = new Float64Array(g);
+    for (const v of villes)
+      prixDe(t, v).forEach((x, b) => (moyen[b] = (moyen[b] as number) + x / villes.length));
+    return arrondi(indicePanier(moyen, prixBase, paniers));
+  });
+  const categories = niveaux.map((niveau, k) => ({
+    niveau,
+    serie: ticks.map((t) => {
+      const moyen = new Float64Array(g);
+      for (let l = 0; l < nbLieux; l++)
+        prixDe(t, l).forEach((x, b) => (moyen[b] = (moyen[b] as number) + x / nbLieux));
+      return arrondi(indicePanier(moyen, prixBase, poidsNiveau[k] as number[]));
+    }),
+  }));
+  const parVille = villes.map((lieu) => ({
+    lieu,
+    serie: ticks.map((t) => arrondi(indicePanier(prixDe(t, lieu), prixBase, paniers))),
+  }));
+  const parBien = p.biens.map((b, i) => {
+    const moyenne = ticks.map((t) => {
+      let s = 0;
+      for (let l = 0; l < nbLieux; l++)
+        s += (prixAuTick.get(t) as Float64Array)[l * g + i] as number;
+      return s / nbLieux;
+    });
+    return {
+      bien: BIENS[i]?.id ?? b.id,
+      variation: arrondi(variationPourcent(moyenne)),
+      volatilite: arrondi(volatilite(moyenne)),
+    };
+  });
+  return {
+    periode,
+    tickCourant: etat.tick,
+    origineMs: etat.origineMs,
+    t: ticks,
+    panier: panierNational,
+    categories,
+    villes: parVille,
+    biens: parBien,
+  };
+}
+
+/** Totaux sur la période : production, consommation, imports, exports par lieu (cumuls actuels moins cumuls au début). */
+function totaux(db: Base, etat: Etat, p: Params, bien: number, debut: number) {
+  const g = p.biens.length;
+  const premier = db
+    .prepare('SELECT min(tick) AS tick FROM hist_marche WHERE tick >= ?')
+    .get(debut) as {
+    tick: number | null;
+  };
+  // Toute la partie : les cumuls partent de zéro au tick 0.
+  const tickDebut = debut === 0 ? 0 : (premier.tick ?? etat.tick);
+  const anciens = new Map<number, LigneSerie>();
+  for (const r of db
+    .prepare(
+      'SELECT lieu, tick, prix, stock, prod, conso, intr, imp, exp FROM hist_marche WHERE tick = ? AND bien = ?',
+    )
+    .all(tickDebut, bien) as unknown as (LigneSerie & { lieu: number })[])
+    anciens.set(r.lieu, r);
+  const lieux: BilanLieu[] = etat.carte.lieux.map((l) => {
+    const m = etat.marches[l.id * g + bien];
+    const a = anciens.get(l.id);
+    return {
+      lieu: l.id,
+      production: arrondi((m?.cumProd ?? 0) - (a?.prod ?? 0)),
+      consommation: arrondi(
+        (m?.cumConso ?? 0) + (m?.cumIntrants ?? 0) - (a?.conso ?? 0) - (a?.intr ?? 0),
+      ),
+      imports: arrondi((m?.cumImport ?? 0) - (a?.imp ?? 0)),
+      exports: arrondi((m?.cumExport ?? 0) - (a?.exp ?? 0)),
+      stock: arrondi(m?.stock ?? 0),
+    };
+  });
+  return { lieux, jours: arrondi(Math.max(0, etat.tick - tickDebut) / TICKS_PAR_JOUR, 2) };
+}
+
+export function bilans(
+  db: Base,
+  etat: Etat,
+  p: Params,
+  bien: number,
+  periode: Periode,
+): ReponseBilans {
+  const { lieux, jours } = totaux(db, etat, p, bien, debutFenetre(etat, periode));
+  return { bien: BIENS[bien]?.id ?? '', periode, jours, lieux };
+}
+
+/** Flux des transporteurs simulés, plus les flux du joueur lui-même (jamais ceux des autres joueurs). */
+export function flux(
+  db: Base,
+  etat: Etat,
+  p: Params,
+  bien: number,
+  periode: Periode,
+  compte: number,
+): ReponseFlux {
+  const debut = debutFenetre(etat, periode);
+  const jour = Math.floor(debut / TICKS_PAR_JOUR);
+  const paires = db
+    .prepare(
+      `SELECT origine, destination, sum(quantite) AS quantite, sum(nb) AS expeditions FROM hist_flux
+       WHERE bien = ? AND jour >= ? GROUP BY origine, destination ORDER BY quantite DESC LIMIT ?`,
+    )
+    .all(bien, jour, MAX_PAIRES_FLUX) as unknown as FluxPaire[];
+  const liaisons = db
+    .prepare(
+      'SELECT liaison, sum(quantite) AS quantite FROM hist_flux_liaison WHERE bien = ? AND jour >= ? GROUP BY liaison ORDER BY quantite DESC',
+    )
+    .all(bien, jour) as unknown as { liaison: number; quantite: number }[];
+  const miens = db
+    .prepare(
+      `SELECT origine, destination, sum(quantite) AS quantite, sum(nb) AS expeditions FROM hist_flux_joueur
+       WHERE compte = ? AND bien = ? AND jour >= ? GROUP BY origine, destination ORDER BY quantite DESC LIMIT ?`,
+    )
+    .all(compte, bien, jour, MAX_PAIRES_FLUX) as unknown as FluxPaire[];
+  const t = totaux(db, etat, p, bien, debut);
+  const prod = t.lieux.reduce((s, l) => s + l.production, 0);
+  const imp = t.lieux.reduce((s, l) => s + l.imports, 0);
+  return {
+    bien: BIENS[bien]?.id ?? '',
+    periode,
+    jours: t.jours,
+    paires: paires.map((x) => ({ ...x, quantite: arrondi(x.quantite) })),
+    liaisons: liaisons.map((x) => ({ liaison: x.liaison, quantite: arrondi(x.quantite) })),
+    miens: miens.map((x) => ({ ...x, quantite: arrondi(x.quantite) })),
+    partImports: prod + imp > 0 ? arrondi((imp / (prod + imp)) * 100, 1) : 0,
+  };
+}

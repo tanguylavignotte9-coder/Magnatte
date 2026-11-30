@@ -16,7 +16,9 @@ import {
   type VariableValues,
 } from '@magnatte/shared';
 import { habitants } from '@magnatte/simulation';
+import type { Historique } from './historique.js';
 import type { Jeu } from './jeu.js';
+import * as stats from './statistiques.js';
 import type { Comptes } from './comptes.js';
 import type { Base } from './db.js';
 import { ErreurMetier } from './erreurs.js';
@@ -53,6 +55,8 @@ export interface DependancesApi {
   codeInit: CodeInitialisation;
   moteur: Moteur;
   jeu: Jeu;
+  historique: Historique;
+  limiteStats: Limiteur;
   dossierPresets: string;
   maintenant: () => number;
   log: SortieLog;
@@ -227,6 +231,73 @@ export function creerApi(
       methode: 'GET',
       motif: /^\/api\/admin\/societes$/,
       gestionnaire: async () => Promise.resolve(d.jeu.societesAdmin()),
+    },
+    // ---------- Statistiques (lecture seule) ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/stats\/series$/,
+      gestionnaire: async (c) => {
+        limiterStats(c);
+        const lieux = stats.lireLieux(c.parametres.get('lieux'), d.moteur.etat.carte.lieux.length);
+        return Promise.resolve(
+          stats.series(
+            d.db,
+            d.moteur.etat,
+            d.moteur.parametres,
+            stats.lireBien(c.parametres.get('bien')),
+            lieux,
+            stats.lirePeriode(c.parametres.get('periode')),
+          ),
+        );
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/stats\/indices$/,
+      gestionnaire: async (c) => {
+        limiterStats(c);
+        return Promise.resolve(
+          stats.indices(
+            d.db,
+            d.moteur.etat,
+            d.moteur.parametres,
+            stats.lirePeriode(c.parametres.get('periode')),
+          ),
+        );
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/stats\/bilans$/,
+      gestionnaire: async (c) => {
+        limiterStats(c);
+        return Promise.resolve(
+          stats.bilans(
+            d.db,
+            d.moteur.etat,
+            d.moteur.parametres,
+            stats.lireBien(c.parametres.get('bien')),
+            stats.lirePeriode(c.parametres.get('periode')),
+          ),
+        );
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/stats\/flux$/,
+      gestionnaire: async (c) => {
+        const compte = limiterStats(c);
+        return Promise.resolve(
+          stats.flux(
+            d.db,
+            d.moteur.etat,
+            d.moteur.parametres,
+            stats.lireBien(c.parametres.get('bien')),
+            stats.lirePeriode(c.parametres.get('periode')),
+            compte.id,
+          ),
+        );
+      },
     },
     // ---------- Admin : variables ----------
     {
@@ -440,12 +511,25 @@ export function creerApi(
           throw new ErreurMetier('La graine ne peut pas dépasser 2 147 483 647.');
         }
         const nouvelle = d.moteur.nouvellePartie(graine, nomActeur(c));
+        d.historique.vider(nomActeur(c), d.maintenant());
+        d.historique.echantillonner(d.moteur.etat, d.moteur.parametres);
         d.jeu.assurerSocietes();
         d.log.info(`Nouvelle partie démarrée par ${nomActeur(c)} (graine ${nouvelle}).`);
         return Promise.resolve(d.moteur.etatServeur(d.joueursConnectes()));
       },
     },
   ];
+
+  /** Session valide et débit des requêtes de statistiques limité par joueur. */
+  function limiterStats(c: Contexte): CompteInfo {
+    const compte = exiger(c);
+    const cle = `stats:${compte.id}`;
+    const attente = d.limiteStats.attente(cle);
+    if (attente > 0)
+      throw new ErreurMetier(`Trop de requêtes : patientez ${Math.ceil(attente / 1000)} s.`, 429);
+    d.limiteStats.enregistrer(cle);
+    return compte;
+  }
 
   function exiger(c: Contexte): CompteInfo {
     if (c.compte === null) throw new ErreurMetier('Connexion requise.', 401);

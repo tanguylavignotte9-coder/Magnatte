@@ -57,6 +57,17 @@ export interface Marche {
   demJour: number;
   satJour: number;
   refJour: number;
+  /**
+   * Compteurs cumulés depuis la création du monde (unités), lus par l'historique du serveur : production
+   * locale, consommation des ménages (obtenue et voulue), intrants consommés, importations et
+   * exportations du reste du monde.
+   */
+  cumProd: number;
+  cumConso: number;
+  cumVoulu: number;
+  cumIntrants: number;
+  cumImport: number;
+  cumExport: number;
   /** Bilan de la veille. */
   satHier: number;
   couvHier: number;

@@ -28,6 +28,7 @@ import {
   origineAutorisee,
 } from './http-utils.js';
 import { CodeInitialisation } from './initialisation.js';
+import { Historique } from './historique.js';
 import { Jeu } from './jeu.js';
 import { consoleServeur, type SortieLog } from './journalisation.js';
 import { Limiteur } from './limiteur.js';
@@ -127,6 +128,18 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     () => lire('systeme.intentions_fenetre') * 1000,
     now,
   );
+  const limiteStats = new Limiteur(
+    () => lire('systeme.stats_max'),
+    () => lire('systeme.stats_fenetre') * 1000,
+    now,
+  );
+  const historique = new Historique(db, {
+    periode: () => lire('systeme.historique_periode'),
+    seuilJours: () => lire('systeme.historique_seuil_jours'),
+    retentionJours: () => lire('systeme.historique_retention_jours'),
+  });
+  historique.reprendre(moteur.etat);
+  if (historique.compter() === 0) historique.echantillonner(moteur.etat, moteur.parametres);
   const jeu = new Jeu({
     moteur,
     db,
@@ -134,6 +147,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     comptes: () => comptes.lister(),
     nomCompte: (id) => comptes.trouver(id)?.nom ?? null,
     limiteIntentions,
+    historique,
   });
   jeu.assurerSocietes();
 
@@ -151,6 +165,8 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     codeInit,
     moteur,
     jeu,
+    historique,
+    limiteStats,
     dossierPresets: options.presetsDir,
     maintenant: now,
     log,
@@ -252,6 +268,8 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       send(ws, { type: 'regles', regles: jeu.regles() });
       send(ws, { type: 'marches', tick: moteur.etat.tick, valeurs: jeu.valeursMarches() });
       send(ws, { type: 'joueur', joueur: jeu.etatJoueur(compte.id) });
+      send(ws, { type: 'vehicules', tick: moteur.etat.tick, vehicules: jeu.vehiculesVisibles() });
+      send(ws, { type: 'flux', tick: moteur.etat.tick, liaisons: jeu.fluxPnj() });
     } catch (erreur) {
       log.erreur(`Envoi de l’état initial impossible : ${String(erreur)}`);
     }
@@ -287,8 +305,30 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
   };
 
   // À chaque tick, chaque joueur reçoit son état ; à chaque calcul économique, tout le monde reçoit les marchés.
+  let dernierVehicules = '';
+  let dernierFlux = '';
   moteur.surTick = (): void => {
+    try {
+      historique.apresTick(moteur.etat, moteur.parametres);
+    } catch (erreur) {
+      log.erreur(`Historique : échantillon impossible : ${String(erreur)}`);
+    }
     if (sockets.size === 0) return;
+    // Véhicules et flux : envoyés à tous seulement quand ils changent (le client interpole entre-temps).
+    const vehicules = jeu.vehiculesVisibles();
+    const jsonVehicules = JSON.stringify(vehicules);
+    if (jsonVehicules !== dernierVehicules) {
+      dernierVehicules = jsonVehicules;
+      const message: ServerMessage = { type: 'vehicules', tick: moteur.etat.tick, vehicules };
+      for (const client of sockets.keys()) send(client, message);
+    }
+    const flux = jeu.fluxPnj();
+    const jsonFlux = JSON.stringify(flux);
+    if (jsonFlux !== dernierFlux) {
+      dernierFlux = jsonFlux;
+      const message: ServerMessage = { type: 'flux', tick: moteur.etat.tick, liaisons: flux };
+      for (const client of sockets.keys()) send(client, message);
+    }
     const aJour = new Set<number>();
     for (const id of sockets.values()) {
       if (aJour.has(id)) continue;

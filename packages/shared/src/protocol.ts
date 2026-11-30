@@ -144,6 +144,8 @@ export interface ReglesJeu {
   /** Par bien : volume et prix de base. */
   volumes: number[];
   prixBase: number[];
+  /** Panier des ménages par bien (unités par jour pour 1 000 habitants) : poids des indices. */
+  paniers: number[];
 }
 
 /** Nombre de valeurs par couple (lieu, bien) dans le message `marches` : prix, stock, cible, prix de la veille. */
@@ -186,6 +188,25 @@ export interface EtatJoueur {
   societes: SocietePublique[];
 }
 
+/**
+ * Ce que tous les joueurs savent d'un véhicule en mouvement : son identité, sa société et son propriétaire,
+ * et le tronçon qu'il parcourt (de `a` vers `b`, entre les ticks `t0` et `t1`). Jamais la cargaison, les
+ * ordres, la destination finale, la trésorerie ni le prix d'achat.
+ */
+export interface VehiculeVisible {
+  id: number;
+  societe: number;
+  nomSociete: string;
+  proprietaire: string;
+  a: number;
+  b: number;
+  t0: number;
+  t1: number;
+}
+
+/** Transporteurs simulés en route : par liaison (indice), nombre d'expéditions de a vers b puis de b vers a. */
+export type FluxPnj = [liaison: number, ab: number, ba: number][];
+
 export type ServerMessage =
   | { type: 'pong' }
   | ({ type: 'heure'; horodatage: number } & ParisTime)
@@ -196,6 +217,9 @@ export type ServerMessage =
   /** Un seul lieu (après une transaction) : mêmes champs, bien par bien. */
   | { type: 'marche'; lieu: number; valeurs: number[] }
   | { type: 'joueur'; joueur: EtatJoueur }
+  /** Tous les véhicules en mouvement (envoyé seulement quand la liste change). */
+  | { type: 'vehicules'; tick: number; vehicules: VehiculeVisible[] }
+  | { type: 'flux'; tick: number; liaisons: FluxPnj }
   | { type: 'accuse'; id: number; ok: true; message: string }
   | { type: 'accuse'; id: number; ok: false; erreur: string };
 
@@ -212,6 +236,8 @@ const TYPES_SERVEUR = new Set([
   'marches',
   'marche',
   'joueur',
+  'vehicules',
+  'flux',
   'accuse',
 ]);
 
@@ -249,6 +275,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     joueur: 'joueur',
     marches: 'valeurs',
     marche: 'valeurs',
+    vehicules: 'vehicules',
+    flux: 'liaisons',
   };
   const champ = exige[type] as string;
   return typeof msg[champ] === 'object' && msg[champ] !== null ? (msg as ServerMessage) : null;

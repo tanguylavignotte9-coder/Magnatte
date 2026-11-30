@@ -5,7 +5,7 @@ import { createRng, nextInt, nextRange, seedToState, shuffle } from './rng.js';
 import { genererCarte } from './worldgen.js';
 import { AUCUNE_ARRIVEE, type Carte, type Etat, type Lieu, type Producteur } from './types.js';
 
-export const VERSION_SCHEMA = 2;
+export const VERSION_SCHEMA = 3;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';

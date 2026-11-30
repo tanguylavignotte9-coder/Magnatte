@@ -81,7 +81,7 @@ describe('snapshot, reprise et migration', () => {
     expect(() => migrer({ version: 1 }, {}, 3)).toThrow(/aucune migration/);
     expect(() => migrer({ version: 9 }, migrations, 3)).toThrow(/plus récente/);
     expect(() => migrer({}, migrations, 3)).toThrow(/version/);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1']);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2']);
   });
 
   it('migre un snapshot du schéma 1 vers l’état des joueurs', () => {
@@ -178,5 +178,22 @@ describe('règles de prix et d’expédition', () => {
       expect(m.prix).toBeLessThanOrEqual(p2.biens[i % p2.biens.length].prixBase * 2 * (1 + 1e-9));
     }
     expect(stockCible(e.marches[0], p2)).toBeGreaterThan(0);
+  });
+});
+
+describe('compteurs cumulés par marché', () => {
+  it('somment exactement les bilans du monde', () => {
+    const etat = avancer(creerMonde(2, p, ORIGINE), p, 3 * 1440);
+    const g = p.biens.length;
+    for (let b = 0; b < g; b++) {
+      const marches = etat.marches.filter((_, i) => i % g === b);
+      const somme = (champ: 'cumProd' | 'cumImport' | 'cumExport' | 'cumConso' | 'cumIntrants') =>
+        marches.reduce((t, m) => t + m[champ], 0);
+      expect(somme('cumProd')).toBeCloseTo(etat.bilan.produit[b] as number, 6);
+      expect(somme('cumImport')).toBeCloseTo(etat.bilan.importe[b] as number, 6);
+      expect(somme('cumExport')).toBeCloseTo(etat.bilan.exporte[b] as number, 6);
+      expect(somme('cumConso')).toBeCloseTo(etat.bilan.consommeMenages[b] as number, 6);
+      expect(somme('cumIntrants')).toBeCloseTo(etat.bilan.consommeIntrants[b] as number, 6);
+    }
   });
 });

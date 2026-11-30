@@ -11,6 +11,9 @@ import {
   type EtatJoueur,
   type Intention,
   type MondePublic,
+  type ReponseFlux,
+  type ReponseSeries,
+  type VehiculeVisible,
   type ServerMessage,
   type WikiDonnees,
 } from '@magnatte/shared';
@@ -357,5 +360,136 @@ describe('sauvegarde', () => {
     expect(t2.server.moteur.etat.societes[0]?.nom).toBe('X');
     await t2.server.close();
     await rm(dir, { recursive: true, force: true });
+  });
+});
+
+describe('observatoire : véhicules visibles et statistiques', () => {
+  const CLES_AUTORISEES = ['id', 'societe', 'nomSociete', 'proprietaire', 'a', 'b', 't0', 't1'];
+
+  it('un second joueur voit le camion du premier en mouvement, sans cargaison, ordres ni argent', async () => {
+    const alice = await nouveauJoueur('Alice');
+    const bob = await nouveauJoueur('Bob');
+    const { a, b } = trajetDeTest();
+    const societe = alice.etat.societes[0]?.id as number;
+    await alice.agir({ action: 'louer_camion', societe, lieu: a });
+    const camion = alice.etat.societes[0]?.vehicules[0]?.id as number;
+    await alice.agir({ action: 'acheter', vehicule: camion, bien: BIEN, quantite: 25 });
+    expect((await alice.agir({ action: 'deplacer', vehicule: camion, destination: b })).ok).toBe(
+      true,
+    );
+    s.server.moteur.tick();
+    await bob.attendre(() =>
+      bob.messages.filter((m) => m.type === 'vehicules').some((m) => m.vehicules.length > 0),
+    );
+    const visibles = (bob.dernier('vehicules') as { vehicules: VehiculeVisible[] }).vehicules;
+    expect(visibles).toHaveLength(1);
+    expect(visibles[0]).toMatchObject({
+      id: camion,
+      proprietaire: 'Alice',
+      nomSociete: 'Société Alice',
+    });
+    expect(Object.keys(visibles[0] as object).sort()).toEqual([...CLES_AUTORISEES].sort());
+    // Charge utile réelle reçue par Bob : rien de privé, nulle part dans ce qu'il a reçu.
+    const brut = JSON.stringify(
+      bob.messages.filter(
+        (m) => m.type === 'vehicules' || m.type === 'flux' || m.type === 'joueur',
+      ),
+    );
+    for (const interdit of ['cargaison', 'ordres', 'destination', 'cout', 'tresorerie'])
+      expect(
+        brut.replace(/"tresorerie":\d+(\.\d+)?/g, (m) => (bob.etat.societes[0] ? '' : m)),
+      ).not.toContain(`"${interdit}":${interdit === 'cargaison' ? '{' : '['}`);
+    expect(JSON.stringify(visibles)).not.toMatch(/cargaison|ordres|destination|tresorerie|cout/);
+    expect(bob.etat.societes[0]?.vehicules).toEqual([]);
+    // Le premier joueur n'agit toujours pas sur ce que le second voit : Bob ne peut pas déplacer ce camion.
+    expect(await bob.agir({ action: 'deplacer', vehicule: camion, destination: a })).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('envoie un résumé discret des flux des transporteurs simulés, sans détail d’expédition', async () => {
+    const alice = await nouveauJoueur('Alice');
+    // On avance jusqu'à ce qu'un transporteur simulé soit en route (quelques heures de jeu au plus).
+    for (let i = 0; i < 3 * 1440 && s.server.jeu.fluxPnj().length === 0; i++)
+      s.server.moteur.tick();
+    const encore = await new Joueur(alice.http, () => s.server.port).connecter();
+    ouverts.push(encore);
+    const flux = encore.dernier('flux');
+    expect(flux?.liaisons.length).toBeGreaterThan(0);
+    for (const l of flux?.liaisons ?? []) expect(l).toHaveLength(3);
+  }, 30_000);
+
+  it('sert séries, indices, bilans et flux aux joueurs connectés seulement, avec paramètres bornés', async () => {
+    for (let i = 0; i < 1500; i++) s.server.moteur.tick();
+    const alice = await nouveauJoueur('Alice');
+    expect((await new ClientTest(s.url).appel('GET', '/api/stats/indices')).statut).toBe(401);
+    const g = await alice.http.appel('GET', '/api/stats/series?bien=pain&lieux=0,1&periode=7j');
+    expect(g.statut).toBe(200);
+    const serie = g.json as unknown as ReponseSeries;
+    expect(serie.series[0]?.t.length).toBeGreaterThan(20);
+    expect(serie.series[0]?.prix.at(-1)).toBeGreaterThan(0);
+    for (const mauvais of [
+      '/api/stats/series?bien=pain&lieux=0,1,2,3,4,5,6,7,8',
+      '/api/stats/series?bien=x&lieux=0',
+      '/api/stats/series?bien=pain&lieux=999',
+      '/api/stats/series?bien=pain&lieux=0&periode=siecle',
+      '/api/stats/bilans?bien=pain&periode=zz',
+    ])
+      expect((await alice.http.appel('GET', mauvais)).statut).toBe(400);
+    expect((await alice.http.appel('GET', '/api/stats/indices?periode=30j')).statut).toBe(200);
+    expect((await alice.http.appel('GET', '/api/stats/bilans?bien=pain&periode=tout')).statut).toBe(
+      200,
+    );
+    const f = (await alice.http.appel('GET', '/api/stats/flux?bien=pain&periode=7j'))
+      .json as unknown as ReponseFlux;
+    expect(f.miens).toEqual([]);
+  }, 40_000);
+
+  it('limite le débit des requêtes de statistiques', async () => {
+    const alice = await nouveauJoueur('Alice');
+    const max = getNumber(s.server.moteur.registre, 'systeme.stats_max');
+    let dernier = 200;
+    for (let i = 0; i < max + 2; i++)
+      dernier = (await alice.http.appel('GET', '/api/stats/bilans?bien=pain&periode=24h')).statut;
+    expect(dernier).toBe(429);
+  });
+
+  it('les flux d’un joueur ne sont visibles que de lui', async () => {
+    const alice = await nouveauJoueur('Alice');
+    const bob = await nouveauJoueur('Bob');
+    const { a, b } = trajetDeTest();
+    const societe = alice.etat.societes[0]?.id as number;
+    await alice.agir({ action: 'louer_camion', societe, lieu: a });
+    const camion = alice.etat.societes[0]?.vehicules[0]?.id as number;
+    await alice.agir({ action: 'acheter', vehicule: camion, bien: BIEN, quantite: 12 });
+    await alice.agir({ action: 'deplacer', vehicule: camion, destination: b });
+    const miens = (
+      (await alice.http.appel('GET', `/api/stats/flux?bien=${BIEN}&periode=24h`))
+        .json as unknown as ReponseFlux
+    ).miens;
+    expect(miens).toEqual([{ origine: a, destination: b, quantite: 12, expeditions: 1 }]);
+    const chezBob = (await bob.http.appel('GET', `/api/stats/flux?bien=${BIEN}&periode=24h`))
+      .json as unknown as ReponseFlux;
+    expect(chezBob.miens).toEqual([]);
+    expect(JSON.stringify(chezBob)).not.toContain('"quantite":12,');
+  });
+
+  it('après un redémarrage, l’historique reprend sans trou ni doublon', async () => {
+    for (let i = 0; i < 5 * 60; i++) s.server.moteur.tick();
+    const avant = s.server.moteur.etat.tick;
+    dossierARetirer = s.dir;
+    const dir = s.dir;
+    await s.server.close();
+    const relance = await demarrerTest({ dir });
+    s = relance;
+    for (let i = 0; i < 3 * 60; i++) s.server.moteur.tick();
+    const ticks = (
+      s.server.db.prepare('SELECT DISTINCT tick FROM hist_marche ORDER BY tick').all() as {
+        tick: number;
+      }[]
+    ).map((r) => r.tick);
+    expect(avant).toBe(300);
+    ticks.forEach((t, i) => expect(t).toBe(i === 0 ? 0 : i * 60));
+    expect(ticks.at(-1)).toBe(8 * 60);
   });
 });

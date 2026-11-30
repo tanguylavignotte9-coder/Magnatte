@@ -1,3 +1,4 @@
+import type { Periode } from './stats.js';
 import type { Category, VariableType, VariableValue } from './variables/types.js';
 
 /** Types échangés entre le serveur et le navigateur par l'API HTTP (JSON). */
@@ -111,4 +112,79 @@ export interface SocieteAdmin {
   tresorerie: number;
   valeurNette: number;
   nbVehicules: number;
+}
+
+// ---------- Statistiques et historique (lecture seule, joueurs connectés) ----------
+
+/** Série d'un bien dans un lieu : les flux sont en unités par jour de jeu, les autres valeurs à l'instant `t`. */
+export interface SerieMarche {
+  lieu: number;
+  /** Ticks de jeu des échantillons (heure = origineMs + tick × 60 000). */
+  t: number[];
+  prix: number[];
+  stock: number[];
+  production: number[];
+  consommation: number[];
+  imports: number[];
+  exports: number[];
+}
+
+export interface ReponseSeries {
+  bien: string;
+  periode: Periode;
+  tickCourant: number;
+  origineMs: number;
+  series: SerieMarche[];
+}
+
+export interface ReponseIndices {
+  periode: Periode;
+  tickCourant: number;
+  origineMs: number;
+  /** Ticks des points des indices. */
+  t: number[];
+  /** Indice du panier des ménages sur tout le monde, base 100 = prix de base. */
+  panier: number[];
+  categories: { niveau: 1 | 2 | 3; serie: number[] }[];
+  villes: { lieu: number; serie: number[] }[];
+  /** Variation du prix moyen national et volatilité de chaque bien sur la période. */
+  biens: { bien: string; variation: number; volatilite: number }[];
+}
+
+export interface BilanLieu {
+  lieu: number;
+  production: number;
+  consommation: number;
+  imports: number;
+  exports: number;
+  stock: number;
+}
+
+export interface ReponseBilans {
+  bien: string;
+  periode: Periode;
+  /** Durée réellement couverte, en jours de jeu. */
+  jours: number;
+  lieux: BilanLieu[];
+}
+
+export interface FluxPaire {
+  origine: number;
+  destination: number;
+  quantite: number;
+  expeditions: number;
+}
+
+export interface ReponseFlux {
+  bien: string;
+  periode: Periode;
+  jours: number;
+  /** Courants des transporteurs simulés entre villes, du plus fort au plus faible. */
+  paires: FluxPaire[];
+  /** Volumes par liaison (indice de la liste des liaisons du monde). */
+  liaisons: { liaison: number; quantite: number }[];
+  /** Vos propres flux : seulement ceux de vos camions. */
+  miens: FluxPaire[];
+  /** Part des importations du reste du monde dans l'approvisionnement (production + imports), en %. */
+  partImports: number;
 }

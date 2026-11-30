@@ -5,3 +5,4 @@ export * from './protocol.js';
 export * from './api.js';
 export * from './marche.js';
 export * from './wiki/index.js';
+export * from './stats.js';

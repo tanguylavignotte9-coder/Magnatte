@@ -22,6 +22,8 @@ function consommation(s: Etat, p: Params, dt: number): void {
       m.demJour += voulu;
       m.refJour += reference;
       m.satJour += obtenu;
+      m.cumConso += obtenu;
+      m.cumVoulu += voulu;
       s.bilan.consommeMenages[b] = s.bilan.consommeMenages[b] + obtenu;
     }
   }
@@ -50,11 +52,13 @@ function production(s: Etat, p: Params, dt: number): void {
       const m = s.marches[f.lieu * g + i.bien];
       const pris = produit * i.qte;
       m.stock -= pris;
+      m.cumIntrants += pris;
       cout += pris * m.prix;
       s.bilan.consommeIntrants[i.bien] = s.bilan.consommeIntrants[i.bien] + pris;
     }
     sortie.stock += produit;
     sortie.offAcc += produit;
+    sortie.cumProd += produit;
     s.bilan.produit[f.bien] = s.bilan.produit[f.bien] + produit;
     f.revenuJour += produit * sortie.prix;
     f.coutJour += cout;
@@ -81,10 +85,12 @@ function marches(s: Etat, p: Params, dt: number): void {
     if (couverture < p.seuilImport) {
       const importe = p.debitImport * cible * dt * (1 - couverture / p.seuilImport);
       m.stock += importe;
+      m.cumImport += importe;
       s.bilan.importe[b] = s.bilan.importe[b] + importe;
     } else if (couverture > p.seuilExport) {
       const exporte = (m.stock - p.seuilExport * cible) * pasExport;
       m.stock -= exporte;
+      m.cumExport += exporte;
       s.bilan.exporte[b] = s.bilan.exporte[b] + exporte;
     }
     m.prix += alphaPrix * (prixCible(m.stock, cible, bien.prixBase, p) - m.prix);

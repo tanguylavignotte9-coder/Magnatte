@@ -7,9 +7,11 @@ import {
   type LieuPublic,
   type MondePublic,
   type ReglesJeu,
+  type FluxPnj,
   type SocieteAdmin,
   type SocietePublique,
   type VehiculePublic,
+  type VehiculeVisible,
 } from '@magnatte/shared';
 import {
   creerSociete,
@@ -28,6 +30,7 @@ import {
 } from '@magnatte/simulation';
 import type { Base } from './db.js';
 import { journaliser } from './journal.js';
+import type { Historique } from './historique.js';
 import type { Limiteur } from './limiteur.js';
 import type { Moteur } from './moteur.js';
 
@@ -48,6 +51,7 @@ export interface DependancesJeu {
   comptes: () => CompteInfo[];
   nomCompte: (id: number) => string | null;
   limiteIntentions: Limiteur;
+  historique: Historique;
 }
 
 /**
@@ -127,6 +131,7 @@ export class Jeu {
         societe: intention.societe,
         montant: intention.montant,
       });
+    if (intention.action === 'deplacer') this.noterFlux(compte.id, intention.vehicule);
     const vehicule =
       'vehicule' in intention
         ? this.etat.vehicules.find((v) => v.id === intention.vehicule)
@@ -134,6 +139,77 @@ export class Jeu {
     const lieu =
       intention.action === 'acheter' || intention.action === 'vendre' ? vehicule?.lieu : undefined;
     return { ok: true, message: resultat.message, lieu: lieu ?? null };
+  }
+
+  /** Vos propres flux : un camion chargé qui part est compté dans l'historique de son propriétaire seulement. */
+  private noterFlux(compte: number, idVehicule: number): void {
+    const v = this.etat.vehicules.find((x) => x.id === idVehicule);
+    const destination = v?.ordres[0]?.destination;
+    if (v?.cargaison == null || destination === undefined) return;
+    this.d.historique.noterFluxJoueur(
+      compte,
+      this.etat.tick,
+      v.lieu,
+      destination,
+      v.cargaison.bien,
+      v.cargaison.quantite,
+    );
+  }
+
+  // ---------- Véhicules et flux visibles de tous ----------
+
+  /** Tronçon en cours d'une expédition, ou `null` si elle est arrivée. */
+  private troncon(e: Etat['expeditions'][number]): { i: number } | null {
+    const tick = this.etat.tick;
+    for (let i = 0; i + 1 < e.chemin.length; i++)
+      if (tick < (e.ticks[i + 1] as number)) return { i };
+    return null;
+  }
+
+  /** Véhicules en mouvement de tous les joueurs : position (tronçon) et propriétaire, rien d'autre. */
+  vehiculesVisibles(): VehiculeVisible[] {
+    const noms = new Map<number, string>();
+    const out: VehiculeVisible[] = [];
+    for (const v of this.etat.vehicules) {
+      const e =
+        v.expedition === null
+          ? undefined
+          : this.etat.expeditions.find((x) => x.id === v.expedition);
+      const societe = this.etat.societes.find((s) => s.id === v.societe);
+      const seg = e === undefined ? null : this.troncon(e);
+      if (e === undefined || seg === null || societe === undefined) continue;
+      if (!noms.has(societe.proprietaire))
+        noms.set(societe.proprietaire, this.d.nomCompte(societe.proprietaire) ?? '?');
+      out.push({
+        id: v.id,
+        societe: societe.id,
+        nomSociete: societe.nom,
+        proprietaire: noms.get(societe.proprietaire) as string,
+        a: e.chemin[seg.i] as number,
+        b: e.chemin[seg.i + 1] as number,
+        t0: e.ticks[seg.i] as number,
+        t1: e.ticks[seg.i + 1] as number,
+      });
+    }
+    return out;
+  }
+
+  /** Résumé des transporteurs simulés en route, par liaison : jamais le détail des expéditions. */
+  fluxPnj(): FluxPnj {
+    const liaisons = this.etat.carte.liaisons;
+    const compte = new Map<number, [number, number]>();
+    for (const e of this.etat.expeditions) {
+      if (e.vehicule !== null) continue;
+      const seg = this.troncon(e);
+      if (seg === null) continue;
+      const id = e.liaisons[seg.i] as number;
+      const l = liaisons[id];
+      if (l === undefined) continue;
+      const c = compte.get(id) ?? [0, 0];
+      c[e.chemin[seg.i] === l.a ? 0 : 1] += 1;
+      compte.set(id, c);
+    }
+    return [...compte].map(([id, [ab, ba]]) => [id, ab, ba]);
   }
 
   // ---------- Données publiques ----------
@@ -191,6 +267,7 @@ export class Jeu {
       prixMax: p.prixMax,
       volumes: p.biens.map((b) => b.volume),
       prixBase: p.biens.map((b) => b.prixBase),
+      paniers: p.biens.map((b) => b.panier),
     };
   }
 
