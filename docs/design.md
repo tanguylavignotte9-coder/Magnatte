@@ -404,6 +404,16 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
 - train, congestion et aléas de transport ;
 - événements climatiques et politiques.
 
+## V2 – chantiers en discussion (brouillon)
+
+La V1 est terminée. La V2 rend le monde plus vivant et plus réaliste. Rien ici n'est encore décidé : ce sont les propositions discutées avant le prochain prompt.
+
+1. **Rythme d'une minute.** Tout le monde décide à la minute (prix, transporteurs et producteurs simulés), mais sans synchronisation : chaque acteur a sa propre phase dans la période (déduite de son identifiant), donc à chaque minute quelque chose bouge quelque part. Les périodes globales (calcul de l'économie toutes les 30 minutes, affectation des transporteurs toutes les 120 minutes) disparaissent au profit de décisions par acteur. Un profil de demande horaire (jour/nuit) peut s'y ajouter plus tard.
+2. **Échelle des stocks.** Les stocks sont trop petits : un camion déplace le prix d'une ville entière. On multiplie l'échelle du monde (populations, capacités de production, donc stocks et flux) d'un facteur d'environ 10, sans toucher aux capacités des véhicules ni à la couverture en jours. Le lissage de la demande (moyenne sur environ 2 jours) est remplacé par une référence structurelle (habitants, capacités installées) pour que le stock cible ne dépende plus d'une mémoire cachée.
+3. **Entreprises et personnes simulées.** Chaque producteur et transporteur simulé devient une entreprise fictive avec un nom, un propriétaire (une personne fictive), une trésorerie, des sites et une flotte, et apparaît dans un **annuaire des entreprises** (joueurs compris). Les entreprises peuvent faire faillite et d'autres se créer.
+4. **Interface.** Sociétés, entrepôts et production quittent le menu « Plus » pour une application dédiée (« Entreprises ») avec l'annuaire.
+5. **Croissance des villes.** La production d'une ville existe parce que des entreprises y sont réellement installées. La population devient un état qui évolue lentement selon la satisfaction des besoins ; des entreprises s'installent quand la demande n'est pas couverte. Départ simple, avec freins (plafonds, vitesses limitées, coupe-circuit en variable) contre l'emballement et l'effondrement.
+
 ## Risques et décisions
 
 Le risque principal n'est pas technique : c'est une économie émergente qui part en vrille ou s'ennuie, et un projet amateur qui s'essouffle avant d'être jouable.
