@@ -1,0 +1,8 @@
+{
+  "niveaux": {
+    "1": { "libelle": "Extraction", "lieux": ["site"], "description": "Mine, ferme, puits ou scierie : produit une matière première sur un site de ressources qui la fournit." },
+    "2": { "libelle": "Usine intermédiaire", "lieux": ["ville", "grande_ville"], "description": "Transforme des matières premières en biens intermédiaires." },
+    "3": { "libelle": "Usine d’assemblage", "lieux": ["grande_ville", "megalopole"], "description": "Assemble des biens intermédiaires en biens finis." }
+  },
+  "magasin": "Reporté : il n’apporte pas de règle distincte de la vente directe au marché depuis un entrepôt ou un véhicule."
+}
