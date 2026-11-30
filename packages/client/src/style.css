@@ -1,0 +1,87 @@
+:root {
+  color-scheme: light dark;
+  --fond: #f4f1ea;
+  --carte: #ffffff;
+  --texte: #14213d;
+  --discret: #5c677d;
+  --ok: #2a9d4b;
+  --attente: #e09f1f;
+  --erreur: #c0392b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #0d1321;
+    --carte: #1d2740;
+    --texte: #f0ebd8;
+    --discret: #9aa5b8;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--fond);
+  color: var(--texte);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+.carte {
+  width: 100%;
+  max-width: 28rem;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: var(--carte);
+  box-shadow: 0 2px 16px rgb(0 0 0 / 15%);
+  text-align: center;
+}
+h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.8rem, 8vw, 2.4rem);
+}
+h2 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--discret);
+}
+.connexion {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-weight: 600;
+}
+.pastille {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--attente);
+}
+.connexion[data-etat='connecte'] .pastille {
+  background: var(--ok);
+}
+.connexion[data-etat='deconnecte'] .pastille {
+  background: var(--erreur);
+}
+.heure {
+  margin: 0;
+  font-size: clamp(2.4rem, 14vw, 3.5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.date {
+  margin: 0.25rem 0 0;
+  color: var(--discret);
+}
+.date::first-letter {
+  text-transform: uppercase;
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.outils/
+*.db
+*.db-journal
+*.sqlite
+*.bak
+.env
+.env.*
+.DS_Store

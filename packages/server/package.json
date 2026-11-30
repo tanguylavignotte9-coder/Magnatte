@@ -1,0 +1,13 @@
+{
+  "name": "@magnatte/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@magnatte/shared": "0.1.0",
+    "ws": "^8.23.1"
+  }
+}
