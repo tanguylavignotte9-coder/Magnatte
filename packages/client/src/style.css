@@ -719,42 +719,6 @@ body.jeu-actif {
   justify-content: flex-start;
   margin-top: 0.25rem;
 }
-.marche-liste {
-  display: grid;
-  gap: 0.35rem;
-  margin-top: 0.5rem;
-}
-.marche-ligne {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: 'nom prix' 'actions actions';
-  gap: 0.3rem 0.75rem;
-  align-items: center;
-  padding: 0.5rem 0.7rem;
-  border: 1px solid var(--bord);
-  border-radius: 0.6rem;
-  background: var(--carte);
-}
-.marche-nom {
-  grid-area: nom;
-  display: grid;
-}
-.marche-prix {
-  grid-area: prix;
-  display: grid;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.marche-actions {
-  grid-area: actions;
-  display: flex;
-  gap: 0.4rem;
-  justify-content: flex-end;
-}
-.marche-actions button {
-  flex: 1;
-  min-width: 5rem;
-}
 .fleche {
   font-weight: 700;
 }
@@ -1479,5 +1443,225 @@ th[aria-sort='descending'] .tri::after {
   .tb-corps button {
     min-height: 0;
     padding: 0.15rem 0.5rem;
+  }
+}
+
+/* ===== Fiche de lieu dense ===== */
+.fiche-grille {
+  display: grid;
+  gap: 0.5rem;
+}
+.fiche-colonne {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+}
+.fiche-section {
+  border: 1px solid var(--bord);
+  border-radius: 0.6rem;
+  background: var(--carte);
+}
+.fiche-section > summary {
+  padding: 0.5rem 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fiche-corps {
+  padding: 0 0.75rem 0.6rem;
+  max-height: 70vh;
+  overflow: auto;
+}
+.fiche-outils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.3rem;
+}
+.fiche-outils input {
+  flex: 1;
+  min-width: 8rem;
+}
+.fiche-outils button {
+  min-height: 0;
+  padding: 0.25rem 0.5rem;
+}
+.table-fiche {
+  max-height: 60vh;
+  overflow: auto;
+}
+.tableau-fiche {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.tableau-fiche th,
+.tableau-fiche td {
+  padding: 0.12rem 0.3rem;
+  border-bottom: 1px solid var(--bord);
+  text-align: left;
+  white-space: nowrap;
+}
+.tableau-fiche thead th {
+  position: sticky;
+  top: 0;
+  background: var(--carte);
+}
+.tableau-fiche .num {
+  text-align: right;
+}
+.tableau-fiche tbody th {
+  font-weight: 600;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tableau-fiche .tri {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+}
+.col-actions button {
+  min-height: 0;
+  padding: 0.05rem 0.4rem;
+  margin-left: 0.15rem;
+}
+.mini-courbe {
+  width: 3.6rem;
+  height: 1.1rem;
+  fill: none;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+.mini-courbe.haut {
+  stroke: var(--hausse);
+}
+.mini-courbe.bas {
+  stroke: var(--baisse);
+}
+.analyse-ville p {
+  margin: 0.2rem 0;
+  font-size: 0.85rem;
+}
+@media (max-width: 40rem) {
+  .col-courbe {
+    display: none;
+  }
+}
+@media (min-width: 64rem) {
+  .carte-panneau.ouvert {
+    flex: 0 0 min(56rem, 66%);
+    overflow: auto;
+  }
+  .fiche {
+    padding: 0.5rem 0.75rem;
+  }
+  .fiche-grille {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .fiche-section > summary {
+    pointer-events: none;
+    padding: 0.3rem 0.6rem;
+  }
+  .fiche-section > summary::marker {
+    content: '';
+  }
+  .table-fiche {
+    max-height: calc(100vh - 15rem);
+  }
+  .fiche-corps {
+    max-height: calc(100vh - 12rem);
+  }
+}
+@media (min-width: 64rem) {
+  .fiche-outils {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .fiche-outils input {
+    flex: 0 1 9rem;
+    min-width: 0;
+    min-height: 0;
+    padding: 0.2rem 0.5rem;
+  }
+  .fiche-corps > .aide {
+    display: none;
+  }
+  .fiche-entete {
+    align-items: center;
+  }
+  .fiche-entete h2 {
+    display: inline;
+    margin-right: 0.6rem;
+  }
+  .fiche-entete .aide {
+    display: inline;
+  }
+  .fiche-entete .fermer {
+    min-height: 0;
+    padding: 0.1rem 0.6rem;
+  }
+  .tableau-fiche {
+    font-size: 0.78rem;
+  }
+  .tableau-fiche th,
+  .tableau-fiche td {
+    padding: 0 0.3rem;
+    line-height: 1.15;
+  }
+  .col-actions button {
+    font-size: 0.7rem;
+    line-height: 1.2;
+    padding: 0 0.35rem;
+  }
+  .table-fiche {
+    max-height: calc(100vh - 12.5rem);
+  }
+}
+@media (min-width: 64rem) {
+  .fiche-section > summary {
+    display: none;
+  }
+  .fiche-corps {
+    padding-top: 0.4rem;
+  }
+  .fiche-outils {
+    margin-bottom: 0.2rem;
+  }
+  .tableau-fiche {
+    font-size: 0.75rem;
+  }
+  .tableau-fiche th,
+  .tableau-fiche td {
+    line-height: 1.05;
+  }
+  .table-fiche {
+    max-height: calc(100vh - 10.5rem);
+  }
+}
+
+/* Flotte et société : sur PC, les cartes se rangent en colonnes au lieu d'une pile étroite. */
+@media (min-width: 64rem) {
+  .vue:has(> .cartes),
+  .vue:has(.vehicule-carte) {
+    max-width: 90rem;
+  }
+  .vue .cartes {
+    grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+    align-items: start;
+  }
+  .vue:has(.chiffres) {
+    max-width: 70rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem 1.5rem;
+    align-content: start;
+  }
+  .vue:has(.chiffres) > h2,
+  .vue:has(.chiffres) > .chiffres {
+    grid-column: 1 / -1;
   }
 }

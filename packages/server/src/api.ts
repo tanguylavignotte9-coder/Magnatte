@@ -253,6 +253,24 @@ export function creerApi(
     },
     {
       methode: 'GET',
+      motif: /^\/api\/stats\/ville$/,
+      gestionnaire: async (c) => {
+        limiterStats(c);
+        const lieu = stats.lireLieux(c.parametres.get('lieu'), d.moteur.etat.carte.lieux.length);
+        if (lieu === 'tous' || lieu.length !== 1) throw new ErreurMetier('Indiquez un seul lieu.');
+        return Promise.resolve(
+          stats.ville(
+            d.db,
+            d.moteur.etat,
+            d.moteur.parametres,
+            lieu[0] as number,
+            stats.lirePeriode(c.parametres.get('periode')),
+          ),
+        );
+      },
+    },
+    {
+      methode: 'GET',
       motif: /^\/api\/stats\/indices$/,
       gestionnaire: async (c) => {
         limiterStats(c);

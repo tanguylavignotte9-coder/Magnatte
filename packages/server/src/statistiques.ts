@@ -14,6 +14,7 @@ import {
   type ReponseFlux,
   type ReponseIndices,
   type ReponseSeries,
+  type ReponseVille,
   type SerieMarche,
 } from '@magnatte/shared';
 import { TICKS_PAR_JOUR, estVille, type Etat, type Params } from '@magnatte/simulation';
@@ -25,6 +26,7 @@ export const MAX_LIEUX_SERIE = 8;
 export const MAX_POINTS_SERIE = 300;
 export const MAX_POINTS_INDICE = 90;
 export const MAX_PAIRES_FLUX = 40;
+export const MAX_POINTS_VILLE = 24;
 
 const arrondi = (x: number, d = 2): number => {
   const f = 10 ** d;
@@ -396,5 +398,52 @@ function seriesTotales(
         exports: pick(complet.exports),
       },
     ],
+  };
+}
+
+/** Fiche d'un lieu : pour chaque bien, une mini-courbe de prix et les bilans de la période. */
+export function ville(
+  db: Base,
+  etat: Etat,
+  p: Params,
+  lieu: number,
+  periode: Periode,
+): ReponseVille {
+  const g = p.biens.length;
+  const debut = debutFenetre(etat, periode);
+  const lignes = db
+    .prepare(
+      'SELECT bien, tick, prix, prod, conso, intr, imp, exp FROM hist_marche WHERE lieu = ? AND tick >= ? ORDER BY tick',
+    )
+    .all(lieu, debut) as unknown as (LigneSerie & { bien: number })[];
+  const parBien = new Map<number, (LigneSerie & { bien: number })[]>();
+  for (const l of lignes) parBien.set(l.bien, [...(parBien.get(l.bien) ?? []), l]);
+  const premierTick = lignes[0]?.tick ?? etat.tick;
+  const jours = arrondi(Math.max(0, etat.tick - (debut === 0 ? 0 : premierTick)) / TICKS_PAR_JOUR);
+  return {
+    lieu,
+    periode,
+    jours,
+    biens: BIENS.map((b, bien) => {
+      const l = parBien.get(bien) ?? [];
+      const m = etat.marches[lieu * g + bien];
+      const ancien = l[0];
+      const prix = l.map((x) => arrondi(x.prix));
+      if (m !== undefined) prix.push(arrondi(m.prix));
+      const idx = decimer(
+        prix.map((_, i) => i),
+        MAX_POINTS_VILLE,
+      );
+      return {
+        bien: b.id,
+        prix: idx.map((i) => prix[i] as number),
+        production: arrondi((m?.cumProd ?? 0) - (ancien?.prod ?? 0)),
+        consommation: arrondi(
+          (m?.cumConso ?? 0) + (m?.cumIntrants ?? 0) - (ancien?.conso ?? 0) - (ancien?.intr ?? 0),
+        ),
+        imports: arrondi((m?.cumImport ?? 0) - (ancien?.imp ?? 0)),
+        exports: arrondi((m?.cumExport ?? 0) - (ancien?.exp ?? 0)),
+      };
+    }),
   };
 }

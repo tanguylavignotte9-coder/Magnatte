@@ -4,6 +4,7 @@ import type {
   ReponseFlux,
   ReponseIndices,
   ReponseSeries,
+  ReponseVille,
 } from '@magnatte/shared';
 import { lire } from '../api.js';
 
@@ -34,3 +35,5 @@ export const bilans = (bien: string, periode: Periode): Promise<ReponseBilans> =
   demander(`/api/stats/bilans?bien=${bien}&periode=${periode}`);
 export const flux = (bien: string, periode: Periode): Promise<ReponseFlux> =>
   demander(`/api/stats/flux?bien=${bien}&periode=${periode}`);
+export const ville = (lieu: number, periode: Periode): Promise<ReponseVille> =>
+  demander(`/api/stats/ville?lieu=${lieu}&periode=${periode}`);

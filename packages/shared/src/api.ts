@@ -168,6 +168,21 @@ export interface ReponseBilans {
   lieux: BilanLieu[];
 }
 
+/** Historique d'un lieu pour tous les biens : mini-courbe de prix et bilans sur la période (fiche de ville). */
+export interface ReponseVille {
+  lieu: number;
+  periode: Periode;
+  jours: number;
+  biens: {
+    bien: string;
+    prix: number[];
+    production: number;
+    consommation: number;
+    imports: number;
+    exports: number;
+  }[];
+}
+
 export interface FluxPaire {
   origine: number;
   destination: number;
