@@ -26,3 +26,7 @@ Une session de simulation (moins de 15 minutes de temps réel, banc d'essai de q
 
 - Régler depuis l'admin avec de l'argent illimité : `transport.marge_min`, `transport.flotte_*`, `economie.volatilite_demande`.
 - Ajouter des chocs d'offre régionaux (design : « chocs de demande et d'offre régionaux ») si le monde paraît trop calme.
+
+## Joueurs (prompt 4)
+
+Aucune session de simulation n'a été menée au prompt 4. Les variables ajoutées (capital de départ 20 000, location d'un camion 250 par jour, achat 15 000, entretien 40 par jour, revente 60 %) sont posées à l'œil : un camion chargé de biens de valeur (vêtements, électroménager) rapporte quelques centaines à quelques milliers d'euros par trajet, un camion chargé de matières premières (blé) peu. À régler depuis l'admin avec de l'argent illimité : `transport.camion_*`, `societes.capital_depart`, et, pour la pression des joueurs sur les prix, `economie.sensibilite_prix` (l'impact d'une transaction suit la même courbe).

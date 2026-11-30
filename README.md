@@ -2,6 +2,10 @@
 
 Jeu navigateur (PC et mobile) d'économie simulée en temps réel. Conception : [`docs/design.md`](docs/design.md). Règles du projet : [`CLAUDE.md`](CLAUDE.md).
 
+## Jouer
+
+Une fois connecté, le jeu propose cinq onglets (barre du bas sur mobile) : **Carte**, **Marchés** (comparateur de prix), **Camions**, **Société** et **Wiki**. Parcours type : louer un camion dans une ville, y acheter un bien (fiche de la ville), envoyer le camion vers une autre ville, y vendre. L'administrateur peut se donner de l'argent depuis l'onglet Société, et voit la liste des sociétés dans l'administration.
+
 ## Lancer le jeu (Windows)
 
 1. Double-cliquez sur **`Magnatte-Jeu.exe`** (à la racine du projet).
