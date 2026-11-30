@@ -157,7 +157,7 @@ Les valeurs sont des ordres de grandeur à calibrer par simulation : l'important
 - **Coûts réels** : carburant (un bien acheté sur le marché), salaire du conducteur, amortissement du véhicule.
 - **Goulots physiques** : un port ou un aéroport charge un volume limité par jour, donc des files, et une raison de choisir un autre port.
 - **Entrepôts** : stockage par ville avec un loyer, pour attendre le bon prix.
-- **Visibilité** : le joueur voit ses véhicules bouger sur la carte, pas ceux des autres, seulement leurs effets sur les prix.
+- **Visibilité** : le joueur voit ses véhicules bouger sur la carte, de façon marquée. Il voit aussi les flux des transporteurs PNJ, de façon discrète (ambiance et information sur les grands courants d'échange). Il ne voit pas les véhicules des autres joueurs, seulement leurs effets sur les prix.
 - **Pas d'aléas en V1** : ni panne, ni vol, ni douane.
 
 ## Entreprises et production
@@ -303,7 +303,7 @@ Le point clé est le test de simulation : avec une économie émergente, une mod
 
 ## Roadmap des prompts
 
-La roadmap tient en 6 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
+La roadmap tient en 7 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
 
 Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), code et tests par étapes, push direct sur `main`, CI verte, relecture. Aucune étape d'approbation : Claude Code décide, note ses choix et te les rend dans son compte rendu. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
 
@@ -328,12 +328,17 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 - **Vérification** : un joueur réalise un profit réel de A vers B sur mobile ; changer une variable dans l'admin change la valeur affichée dans le wiki.
 - **Réalisé** : voir « Joueurs, véhicules et transactions (prompt 4) ». Valeurs par défaut des nouvelles variables (capital 20 000, location d'un camion 250 par jour, achat 15 000, entretien 40 par jour) posées à l'œil, sans session de simulation : à régler depuis l'admin avec de l'argent illimité.
 
-### Prompt 5 – Profondeur
+### Prompt 5 – Observatoire, carte et interface diégétique
+
+- **Contenu** : interface diégétique renforcée (le joueur utilise une application de négoce : terminal de marché, tableau de bord, vocabulaire et habillage de l'application) ; outils d'analyse manuels : historique des prix par ville et par bien en graphiques, indices de prix (panier, par catégorie, par ville), bilans d'import et d'export du reste du monde, flux de marchandises entre villes, offre, demande, production et stock par bien, classements de villes ; carte plus crédible (continents, côtes, océan, relief léger, routes, mers et lignes aériennes lisibles) ; affichage des flux PNJ discrets en plus des camions du joueur.
+- **Vérification** : sur mobile, le joueur ouvre un bien, voit son prix sur 30 jours dans plusieurs villes, l'indice du panier, les flux d'import et d'export, et repère une opportunité sans passer par le comparateur ; la carte montre deux masses terrestres, l'océan et les flux.
+
+### Prompt 6 – Profondeur
 
 - **Contenu** : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien consommé par les véhicules ; les avions-cargos PNJ restent inutilisés tant que `transport.cout_km_air`, `transport.valeur_temps` et `transport.vitesse_air` ne sont pas réglés (voir `docs/equilibrage-notes.md`) ; pages de wiki correspondantes.
 - **Vérification** : une chaîne complète du minerai au produit fini est rentable ; chaque mode de transport gagne dans au moins un cas.
 
-### Prompt 6 – Équilibrage et mise en jeu
+### Prompt 7 – Équilibrage et mise en jeu
 
 - **Contenu** : chocs d'offre régionaux si le monde paraît trop calme ; passe d'équilibrage par l'admin, guidée par le banc d'essai et par ton argent illimité de joueur admin ; notifications, classement par valeur nette, accueil des nouveaux joueurs ; limitation de débit, test de restauration des sauvegardes, redémarrage automatique du serveur.
 - **Vérification** : 20 joueurs pendant 2 semaines, sans reset ni effondrement de l'économie.
@@ -375,5 +380,5 @@ Le risque principal n'est pas technique : c'est une économie émergente qui par
 - **Langage** : TypeScript retenu (un seul langage pour la simulation, le serveur et le client), le plus adapté au développement avec Claude Code.
 - **Fin de partie** : bac à sable sans fin.
 - **Langue** : français exclusivement.
-- **Roadmap** : 6 prompts, sans planning.
+- **Roadmap** : 7 prompts, sans planning (le prompt 5 « Observatoire » a été ajouté après le premier jeu jouable).
 - **Simulation et équilibrage** : 15 minutes maximum par session de simulation, équilibrage grossier.

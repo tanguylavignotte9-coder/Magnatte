@@ -20,7 +20,7 @@ Une session de simulation (moins de 15 minutes de temps réel, banc d'essai de q
 - **Biens les plus volatils** : ciment, électronique, médicaments (les petits marchés). Variables : `economie.sensibilite_prix`, `economie.vitesse_prix`.
 - **Biens importés** : médicaments et verre (jusqu'à 20 à 25 % de leur consommation). Signe d'un producteur trop petit ou mal placé pour ce bien ; voir `production.marge_capacite` et les recettes.
 - Quelques producteurs (4 à 7 sur 55) atteignent leur plafond ou plancher de capacité : normal, mais à surveiller si la proportion augmente.
-- Les coûts de transport ne consomment pas de carburant (le carburant est consommé seulement par les ménages) : à relier aux véhicules au prompt 5.
+- Les coûts de transport ne consomment pas de carburant (le carburant est consommé seulement par les ménages) : à relier aux véhicules au prompt 6.
 
 ## Pistes
 
