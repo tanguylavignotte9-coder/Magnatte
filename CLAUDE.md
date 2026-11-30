@@ -8,7 +8,7 @@ Magnatte est un jeu navigateur (PC et mobile) d'économie simulée en temps rée
 
 1. **Budget de simulation : 15 minutes maximum par session de simulation.** Voir la section dédiée plus bas. Cette règle prime sur le désir d'un équilibrage parfait.
 2. **Reste dans le périmètre du prompt en cours.** Ne construis pas à l'avance des fonctions des prompts suivants. Si tu vois un besoin hors périmètre, note-le dans ta réponse finale.
-3. **Commence chaque prompt par un plan court** (fichiers, étapes, vérification) et attends la validation de l'utilisateur avant de coder en profondeur.
+3. **Aucune étape d'approbation.** Ne demande pas de validation de plan, n'utilise pas le mode plan, ne pose pas de question avant de coder. Si un point est ambigu, choisis l'option la plus raisonnable, applique-la et note ce choix dans le compte rendu final. Tu ne t'arrêtes que si quelque chose est réellement bloquant.
 4. **Tout le texte visible par le joueur est en français**, sans exception (interface, wiki, messages d'erreur, admin).
 
 ## Budget de simulation et d'équilibrage
@@ -64,11 +64,13 @@ L'utilisateur paie chaque prompt cher. Les longues sessions de simulation sont i
 
 - Jeu par navigateur, graphismes basiques, interface 100 % française, responsive.
 - **Deux exécutables Windows** à la racine du projet : un **lanceur du jeu** (télécharge les dépendances manquantes, démarre le serveur, ouvre le navigateur sur le jeu) et un **lanceur du tunnel** (crée le tunnel Cloudflare gratuit et affiche l'adresse aléatoire à partager). Un clic chacun, aucune étape manuelle.
-- Le tunnel est gratuit, sans compte ni nom de domaine : l'adresse change à chaque lancement.
+- Les lanceurs sont écrits en **Go** (dossier `launchers/`), générés par `npm run build:launchers`, et s'appuient sur le code source du dépôt à côté d'eux. Le reste du projet est en TypeScript.
+- Le port par défaut est 3000 (variable d'environnement `MAGNATTE_PORT`) ; le serveur écoute sur `127.0.0.1`.
+- Le tunnel est gratuit, sans compte ni nom de domaine : l'adresse change à chaque lancement. Les WebSockets y passent (vérifié).
 
 ## Flux de travail Git
 
-- **Tout est poussé directement sur `main`, sans branche ni pull request.**
+- **Tout est poussé directement sur `main`, sans branche ni pull request.** Si l'environnement de session t'a créé ou imposé une branche, ne t'y arrête pas : à la fin, pousse sur `main` (`git push origin HEAD:main`) et vérifie que `main` contient bien ton travail avant de répondre. La CI ne tourne que sur `main`.
 - Commits petits et fréquents, messages clairs en français. Ne pousse que si les tests passent.
 - Ne jamais committer `node_modules`, fichiers de base de données, sauvegardes ni secrets.
 

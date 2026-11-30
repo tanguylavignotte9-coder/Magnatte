@@ -185,7 +185,7 @@ Le navigateur n'envoie que des ordres ; le serveur les valide, la simulation les
 
 | Couche | Choix proposé | Raison |
 | --- | --- | --- |
-| Langage | TypeScript partout | Un seul langage à relire, bien maîtrisé par Claude Code |
+| Langage | TypeScript partout, sauf les lanceurs Windows en Go | Un seul langage à relire pour le jeu ; Go produit de petits `.exe` autonomes |
 | Simulation | Paquet pur partagé dans un monorepo | Testable sans serveur, rejouable avec une graine |
 | Serveur | Node.js, WebSocket pour le temps réel | Suffisant pour 20 joueurs et 360 marchés |
 | Base de données | SQLite en mode journal | Un fichier, sauvegarde simple, aucun service à installer |
@@ -196,7 +196,7 @@ Le navigateur n'envoie que des ordres ; le serveur les valide, la simulation les
 
 Le serveur tourne sur un PC personnel, exposé à Internet uniquement par un tunnel Cloudflare sortant : aucun port ouvert sur la box, aucune IP publique à gérer.
 
-- **Tunnel** : `cloudflared` relie le serveur local à Internet par le tunnel gratuit de Cloudflare, sans compte ni nom de domaine. L'adresse est aléatoire et change à chaque lancement : il faut donc repartager le lien aux joueurs. Les WebSockets passent par le tunnel ; à vérifier dès le prompt 1.
+- **Tunnel** : `cloudflared` relie le serveur local à Internet par le tunnel gratuit de Cloudflare, sans compte ni nom de domaine. L'adresse est aléatoire et change à chaque lancement : il faut donc repartager le lien aux joueurs. Les WebSockets passent par le tunnel (vérifié au prompt 1).
 - **Accès sur invitation** : seuls les proches invités se connectent. Les comptes sont gérés par le jeu et créés depuis la page admin, sans dépendre de Cloudflare Access.
 - **Serveur autoritaire** : le client n'envoie que des intentions (acheter, partir, construire). Le serveur valide tout, donc aucune triche possible côté navigateur.
 - **Protection de base** : limitation de débit par compte, mots de passe hachés, aucune donnée personnelle hors e-mail et pseudo.
@@ -208,6 +208,8 @@ Le serveur tourne sur un PC personnel, exposé à Internet uniquement par un tun
 - **Lanceur du jeu** : un clic télécharge les dépendances manquantes, démarre le serveur et ouvre le navigateur sur le jeu.
 - **Lanceur du tunnel** : un second exécutable crée le tunnel Cloudflare gratuit et affiche l'adresse à partager.
 
+Les lanceurs sont écrits en Go, s'appuient sur le code source du dépôt à côté d'eux, utilisent le port 3000 par défaut (`MAGNATTE_PORT` pour le changer), et ne sont pas signés : Windows peut afficher un avertissement au premier lancement.
+
 ## Workflow de développement avec l'IA
 
 Le dépôt GitHub est la source de vérité : le code, ce design doc exporté en Markdown, et un fichier `CLAUDE.md` qui donne à Claude Code les règles du projet. Chaque prompt de la roadmap suit la même boucle courte.
@@ -216,7 +218,7 @@ Le dépôt GitHub est la source de vérité : le code, ce design doc exporté en
 2. Claude Code lit `CLAUDE.md` et le design doc, écrit le code et les tests, puis pousse directement sur `main`.
 3. La CI GitHub Actions lance lint, tests unitaires et le test de simulation (métriques de stabilité).
 4. Tu relis le résultat et tu joues.
-5. Un script sur le PC serveur récupère `main`, migre la base et redémarre le service.
+5. Pour mettre à jour le PC serveur, tu récupères `main` (`git pull`) et tu relances le lanceur du jeu, qui reconstruit ce qui a changé.
 
 **Règles du projet pour `CLAUDE.md`**
 
@@ -231,9 +233,9 @@ Le point clé est le test de simulation : avec une économie émergente, une mod
 
 La roadmap tient en 6 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
 
-Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), plan court validé par toi, code et tests par étapes, push direct sur `main`, CI verte, relecture. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
+Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), code et tests par étapes, push direct sur `main`, CI verte, relecture. Aucune étape d'approbation : Claude Code décide, note ses choix et te les rend dans son compte rendu. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
 
-### Prompt 1 – Fondations et lanceurs
+### Prompt 1 – Fondations et lanceurs (fait, vérifié sous Windows)
 
 - **Contenu** : monorepo TypeScript (simulation, serveur, client, partagé), lint, tests, CI GitHub Actions, `CLAUDE.md` ; registre de variables sérialisées (champs, validation, presets) ; serveur et client minimaux avec WebSocket ; deux exécutables Windows, le lanceur du jeu (dépendances, serveur, navigateur) et le lanceur du tunnel Cloudflare gratuit.
 - **Vérification** : un double-clic ouvre le jeu dans ton navigateur ; le lanceur du tunnel donne une adresse que deux proches ouvrent sur mobile ; la CI est verte.
