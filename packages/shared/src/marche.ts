@@ -1,5 +1,5 @@
 /**
- * Formation du prix local et impact d'une transaction. Formules partagées entre le moteur et le client
+ * Formation du prix local (fonction directe du stock) et impact d'une transaction. Formules partagées entre le moteur et le client
  * (le client les utilise pour prévisualiser une transaction ; le moteur reste seul juge du résultat).
  */
 
@@ -7,7 +7,6 @@ export type SensTransaction = 'achat' | 'vente';
 
 export interface EntreeMarche {
   stock: number;
-  prix: number;
   /** Stock cible du marché (couverture cible × flux de référence). */
   cible: number;
   prixBase: number;
@@ -43,17 +42,16 @@ export function prixSelonStock(
 export const arrondiCentime = (x: number): number => Math.round(x * 100) / 100;
 
 /**
- * Impact immédiat d'une transaction sur le prix : le prix local suit la courbe stock → prix de la
- * formation des prix, ancrée sur le prix courant (`prix × cible(stock après) / cible(stock avant)`), et
- * la transaction est payée au prix moyen entre le prix avant et le prix après. L'achat puis la revente
- * de la même quantité se font donc au même prix moyen : aucun gain possible sur un seul marché.
+ * Impact d'une transaction. Le prix local est une fonction directe du stock : la transaction ne change que
+ * le stock, le prix suit la même courbe. Elle est payée (ou encaissée) au prix moyen entre le prix avant et
+ * le prix après (méthode des trapèzes le long de la courbe). L'achat puis la revente de la même quantité se
+ * font donc au même prix moyen : aucun gain possible sur un seul marché.
  */
 export function devisTransaction(e: EntreeMarche, quantite: number, sens: SensTransaction): Devis {
   const stockApres = sens === 'achat' ? Math.max(0, e.stock - quantite) : e.stock + quantite;
   const sur = (stock: number): number =>
     prixSelonStock(stock, e.cible, e.prixBase, e.sensibilite, e.prixMin, e.prixMax);
-  const brut = e.prix * (sur(stockApres) / sur(e.stock));
-  const prixApres = Math.min(e.prixBase * e.prixMax, Math.max(e.prixBase * e.prixMin, brut));
-  const prixMoyen = (e.prix + prixApres) / 2;
+  const prixApres = sur(stockApres);
+  const prixMoyen = (sur(e.stock) + prixApres) / 2;
   return { total: arrondiCentime(prixMoyen * quantite), prixMoyen, prixApres, stockApres };
 }

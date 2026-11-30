@@ -62,6 +62,25 @@ export function withValues(registry: Registry, values: Record<string, unknown>):
   return next;
 }
 
+/**
+ * Comme `withValues`, mais une variable inconnue (disparue du registre depuis l'écriture du preset) est
+ * ignorée au lieu de faire échouer le chargement ; la liste des identifiants ignorés est rendue pour être
+ * signalée. Une valeur hors bornes d'une variable connue reste refusée.
+ */
+export function withValuesTolerant(
+  registry: Registry,
+  values: Record<string, unknown>,
+): { registre: Registry; ignorees: string[] } {
+  const connues = new Set(registry.definitions.map((d) => d.id));
+  const retenues: Record<string, unknown> = {};
+  const ignorees: string[] = [];
+  for (const [id, valeur] of Object.entries(values)) {
+    if (connues.has(id)) retenues[id] = valeur;
+    else ignorees.push(id);
+  }
+  return { registre: withValues(registry, retenues), ignorees };
+}
+
 export function isDefault(registry: Registry, id: string): boolean {
   return getValue(registry, id) === findDefinition(registry, id).defaultValue;
 }

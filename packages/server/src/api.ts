@@ -477,10 +477,16 @@ export function creerApi(
       gestionnaire: async (c) => {
         const nom = champTexte(await c.corps(), 'nom', 80);
         const valeurs = await valeursPreset(nom);
-        d.moteur.definirRegistre(
-          appliquerValeursPreset(d.db, registre(), nom, valeurs, nomActeur(c), d.maintenant()),
+        const { registre: suivant, ignorees } = appliquerValeursPreset(
+          d.db,
+          registre(),
+          nom,
+          valeurs,
+          nomActeur(c),
+          d.maintenant(),
         );
-        return listeVariables();
+        d.moteur.definirRegistre(suivant);
+        return { variables: listeVariables(), ignorees };
       },
     },
     {

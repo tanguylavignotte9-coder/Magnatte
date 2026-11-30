@@ -17,9 +17,13 @@ export const onglet: Onglet = (conteneur) => {
 
   const agir = (chemin: string, corps: Record<string, unknown>, ok: string): void => {
     message.textContent = '';
-    envoyer<unknown>(chemin, corps)
-      .then(() => {
-        message.textContent = ok;
+    envoyer<{ ignorees?: string[] } | null>(chemin, corps)
+      .then((reponse) => {
+        const ignorees = reponse?.ignorees ?? [];
+        message.textContent =
+          ignorees.length === 0
+            ? ok
+            : `${ok} Attention : ${ignorees.length} variable(s) du preset n’existent plus et ont été ignorées : ${ignorees.join(', ')}.`;
         recharger();
       })
       .catch((e: unknown) => {

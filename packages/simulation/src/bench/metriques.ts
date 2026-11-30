@@ -45,6 +45,32 @@ export interface Collecteur {
   arbitrageParBienJour: number[];
   utilisationFlotte: Record<string, number>;
   expeditionsEnVol: number;
+  /** Oscillation des prix, échantillonnée à l'heure : dernier prix, dernier sens, inversions, mouvements, amplitude cumulée. */
+  prixHoraire: Float64Array;
+  sensHoraire: Int8Array;
+  inversions: Int32Array;
+  mouvements: Int32Array;
+  amplitudeCumulee: Float64Array;
+  echantillonsHoraires: number;
+}
+
+/** Variation horaire (en log) en dessous de laquelle un mouvement de prix est ignoré dans la mesure d'oscillation. */
+export const MOUVEMENT_MIN_OSCILLATION = 0.001;
+
+/** À appeler une fois par heure de jeu : compte les inversions de sens du prix et son amplitude, par marché. */
+export function echantillonnerOscillation(c: Collecteur, etat: Etat): void {
+  c.echantillonsHoraires++;
+  for (let i = 0; i < etat.marches.length; i++) {
+    const prix = etat.marches[i].prix;
+    const delta = Math.log(prix / c.prixHoraire[i]);
+    c.prixHoraire[i] = prix;
+    c.amplitudeCumulee[i] += Math.abs(delta);
+    if (Math.abs(delta) < MOUVEMENT_MIN_OSCILLATION) continue;
+    const sens = delta > 0 ? 1 : -1;
+    if (c.sensHoraire[i] !== 0 && c.sensHoraire[i] !== sens) c.inversions[i]++;
+    c.sensHoraire[i] = sens;
+    c.mouvements[i]++;
+  }
 }
 
 export function creerCollecteur(
@@ -85,6 +111,12 @@ export function creerCollecteur(
     arbitrageParBienJour: [],
     utilisationFlotte: { route: 0, mer: 0, air: 0 },
     expeditionsEnVol: 0,
+    prixHoraire: Float64Array.from(etat.marches, (m) => m.prix),
+    sensHoraire: new Int8Array(n),
+    inversions: new Int32Array(n),
+    mouvements: new Int32Array(n),
+    amplitudeCumulee: new Float64Array(n),
+    echantillonsHoraires: 0,
   };
 }
 
@@ -185,6 +217,12 @@ export interface MetriquesGraine {
     partExplosives: number;
   };
   volatilite: { moyenne: number; parBien: { id: string; valeur: number }[] };
+  /**
+   * Oscillation horaire des prix, par marché : taux d'inversions de sens × amplitude moyenne d'une variation
+   * horaire (en log). Une marche aléatoire donne environ la moitié de l'amplitude ; un prix qui oscille
+   * en dents de scie donne un taux proche de 1.
+   */
+  oscillation: { moyenne: number; p95: number; pire: { id: string; valeur: number } };
   resteDuMonde: {
     partImports: number;
     partExports: number;
@@ -209,6 +247,23 @@ function centile(valeurs: number[], q: number): number {
   if (valeurs.length === 0) return 0;
   const tri = [...valeurs].sort((a, b) => a - b);
   return tri[Math.min(tri.length - 1, Math.floor(q * tri.length))];
+}
+
+function oscillation(c: Collecteur, etat: Etat, p: Params): MetriquesGraine['oscillation'] {
+  const g = p.biens.length;
+  const scores = etat.marches.map((_, i) => {
+    const taux = c.mouvements[i] > 1 ? c.inversions[i] / (c.mouvements[i] - 1) : 0;
+    return taux * (c.amplitudeCumulee[i] / Math.max(1, c.echantillonsHoraires));
+  });
+  const pire = scores.reduce((m, x, i) => (x > scores[m] ? i : m), 0);
+  return {
+    moyenne: scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0,
+    p95: centile(scores, 0.95),
+    pire: {
+      id: `${etat.carte.lieux[Math.floor(pire / g)]?.nom ?? '?'} / ${p.biens[pire % g]?.id ?? '?'}`,
+      valeur: scores[pire] ?? 0,
+    },
+  };
 }
 
 export function calculerMetriques(
@@ -268,6 +323,7 @@ export function calculerMetriques(
         }))
         .sort((a, b) => b.valeur - a.valeur),
     },
+    oscillation: oscillation(c, etat, p),
     resteDuMonde: {
       partImports: consomme > 0 ? somme(bilan.importe) / consomme : 0,
       partExports: somme(bilan.produit) > 0 ? somme(bilan.exporte) / somme(bilan.produit) : 0,

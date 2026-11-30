@@ -11,6 +11,8 @@ export interface Criteres {
   resteDuMondeMax: number;
   volatiliteMax: number;
   saturationMax: number;
+  /** 95e centile de l'oscillation horaire des prix (voir `MetriquesGraine.oscillation`). */
+  oscillationP95Max: number;
 }
 
 export const CRITERES: Criteres = {
@@ -23,6 +25,7 @@ export const CRITERES: Criteres = {
   resteDuMondeMax: 0.1,
   volatiliteMax: 0.15,
   saturationMax: 0.05,
+  oscillationP95Max: 0.02,
 };
 
 export interface Verdict {
@@ -70,6 +73,11 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
       libelle: 'Volatilité raisonnable',
       ok: m.volatilite.moyenne <= c.volatiliteMax,
       valeur: `variation moyenne ${pct(m.volatilite.moyenne)} par jour`,
+    },
+    {
+      libelle: 'Pas d’oscillation excessive des prix',
+      ok: m.oscillation.p95 <= c.oscillationP95Max,
+      valeur: `95e centile ${pct(m.oscillation.p95)} (pire : ${m.oscillation.pire.id}, ${pct(m.oscillation.pire.valeur)})`,
     },
     {
       libelle: 'Peu de prix collés aux bornes',

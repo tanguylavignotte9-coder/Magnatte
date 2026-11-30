@@ -1,9 +1,10 @@
 import { facteurChoc, tirerChocs } from './chocs.js';
+import { estSaPhase } from './phases.js';
 import { nextGauss } from './rng.js';
 import { habitants, estVille } from './init.js';
 import { prixCible, stockCible } from './marche.js';
 import type { Params } from './params.js';
-import type { Etat } from './types.js';
+import { TICKS_PAR_JOUR, type Etat } from './types.js';
 
 /** Consommation des ménages : chaque ville consomme son panier, la demande baisse quand le prix monte. */
 function consommation(s: Etat, p: Params, dt: number): void {
@@ -19,7 +20,6 @@ function consommation(s: Etat, p: Params, dt: number): void {
       const voulu = reference * Math.pow(m.prix / bien.prixBase, -bien.elasticite);
       const obtenu = Math.min(m.stock, voulu);
       m.stock -= obtenu;
-      m.demAcc += voulu;
       m.demJour += voulu;
       m.refJour += reference;
       m.satJour += obtenu;
@@ -46,7 +46,6 @@ function production(s: Etat, p: Params, dt: number): void {
     for (const i of bien.intrants) {
       const m = s.marches[f.lieu * g + i.bien];
       const besoin = voulu * i.qte;
-      m.demAcc += besoin;
       ratio = Math.min(ratio, m.stock / besoin);
     }
     const produit = voulu * ratio;
@@ -60,7 +59,6 @@ function production(s: Etat, p: Params, dt: number): void {
       s.bilan.consommeIntrants[i.bien] = s.bilan.consommeIntrants[i.bien] + pris;
     }
     sortie.stock += produit;
-    sortie.offAcc += produit;
     sortie.cumProd += produit;
     s.bilan.produit[f.bien] = s.bilan.produit[f.bien] + produit;
     f.revenuJour += produit * sortie.prix;
@@ -68,20 +66,41 @@ function production(s: Etat, p: Params, dt: number): void {
   }
 }
 
-/** Prix, moyennes mobiles et reste du monde pour chaque marché. */
+/**
+ * Flux de référence structurels de chaque marché : habitants × panier, plus la demande d'intrants des sites
+ * de production présents (capacité installée × recette) ; côté offre, la capacité installée des sites présents.
+ * Aucun lissage : la référence réagit tout de suite à l'installation, au changement de capacité ou à la
+ * disparition d'un site.
+ */
+export function recalculerReferences(s: Etat, p: Params): void {
+  const g = p.biens.length;
+  for (const l of s.carte.lieux) {
+    const pop = habitants(l, p);
+    for (let b = 0; b < g; b++) {
+      const m = s.marches[l.id * g + b];
+      m.demande = pop * p.biens[b].panier;
+      m.offre = 0;
+    }
+  }
+  const ajouterSite = (lieu: number, bien: number, volumeJour: number): void => {
+    s.marches[lieu * g + bien].offre += volumeJour;
+    for (const i of p.biens[bien].intrants)
+      s.marches[lieu * g + i.bien].demande += volumeJour * i.qte;
+  };
+  for (const f of s.producteurs)
+    ajouterSite(f.lieu, f.bien, f.capacite * p.biens[f.bien].rendement);
+  for (const b of s.batiments)
+    ajouterSite(b.lieu, b.bien, p.batiment.volumeJour[p.biens[b.bien].niveau]);
+}
+
+/** Reste du monde et prix pour chaque marché : le prix est une fonction directe du stock local. */
 function marches(s: Etat, p: Params, dt: number): void {
   const g = p.biens.length;
-  const alphaPrix = 1 - Math.exp(-p.vitessePrix * dt);
-  const alphaFlux = 1 - Math.exp(-p.lissageDemande * dt);
   const pasExport = Math.min(1, p.debitExport * dt);
   for (let i = 0; i < s.marches.length; i++) {
     const m = s.marches[i];
     const b = i % g;
     const bien = p.biens[b];
-    m.demande += alphaFlux * (m.demAcc / dt - m.demande);
-    m.offre += alphaFlux * (m.offAcc / dt - m.offre);
-    m.demAcc = 0;
-    m.offAcc = 0;
     const cible = stockCible(m, p);
     // Reste du monde : importe en pénurie extrême, rachète l'excédent.
     const couverture = m.stock / cible;
@@ -96,7 +115,7 @@ function marches(s: Etat, p: Params, dt: number): void {
       m.cumExport += exporte;
       s.bilan.exporte[b] = s.bilan.exporte[b] + exporte;
     }
-    m.prix += alphaPrix * (prixCible(m.stock, cible, bien.prixBase, p) - m.prix);
+    m.prix = prixCible(m.stock, cible, bien.prixBase, p);
   }
 }
 
@@ -112,7 +131,26 @@ function changementDeJour(s: Etat, p: Params): void {
     m.refJour = 0;
     m.choc = Math.max(0.2, 1 + p.volatiliteDemande * nextGauss(s));
   }
-  for (const f of s.producteurs) {
+}
+
+/** Un pas d'économie : un tick (une minute de jeu), consommation, production, marchés et prix. */
+export function pasEconomie(s: Etat, p: Params): void {
+  const dt = 1 / TICKS_PAR_JOUR;
+  const jour = Math.floor(s.tick / TICKS_PAR_JOUR);
+  if (jour !== s.jour) {
+    changementDeJour(s, p);
+    s.jour = jour;
+  }
+  recalculerReferences(s, p);
+  consommation(s, p, dt);
+  production(s, p, dt);
+  marches(s, p, dt);
+}
+
+/** Décision d'investissement d'un site : à sa phase, selon la marge lissée de la période écoulée. */
+export function decisionsProducteurs(s: Etat, p: Params): void {
+  s.producteurs.forEach((f, index) => {
+    if (!estSaPhase(s.tick, index, p.periodeDecisionProducteur)) return;
     if (f.revenuJour > 0) {
       const marge = (f.revenuJour - f.coutJour) / f.revenuJour;
       f.marge += p.lissageMarge * (marge - f.marge);
@@ -130,18 +168,5 @@ function changementDeJour(s: Etat, p: Params): void {
     }
     f.revenuJour = 0;
     f.coutJour = 0;
-  }
-}
-
-/** Un pas d'économie : appelé toutes les `periodeCalcul` minutes. */
-export function pasEconomie(s: Etat, p: Params): void {
-  const dt = p.periodeCalcul / 1440;
-  const jour = Math.floor(s.tick / 1440);
-  if (jour !== s.jour) {
-    changementDeJour(s, p);
-    s.jour = jour;
-  }
-  consommation(s, p, dt);
-  production(s, p, dt);
-  marches(s, p, dt);
+  });
 }

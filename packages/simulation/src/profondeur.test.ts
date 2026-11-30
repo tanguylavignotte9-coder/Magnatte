@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INDEX_BIENS } from '@magnatte/shared';
 import { appliquerCommande, type Action, type ResultatCommande } from './commandes.js';
-import { creerMonde, estVille } from './init.js';
+import { creerMonde, estVille, VERSION_SCHEMA } from './init.js';
 import { verifierInvariants } from './invariants.js';
 import { paramsParDefaut } from './params.js';
 import { indexTrajet, trajetsDe } from './routes.js';
@@ -670,7 +670,7 @@ describe('snapshot', () => {
     );
     brut['version'] = 3;
     const etat = deserialiser(JSON.stringify(brut));
-    expect(etat.version).toBe(4);
+    expect(etat.version).toBe(VERSION_SCHEMA);
     expect(etat.vehicules[0].mode).toBe('route');
     expect(etat.societes[0].offerte).toBe(true);
     expect(etat.entrepots).toEqual([]);

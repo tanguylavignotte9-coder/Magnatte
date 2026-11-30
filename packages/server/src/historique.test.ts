@@ -126,7 +126,7 @@ describe('historique : reprise et nouvelle partie', () => {
 describe('historique : flux et statistiques', () => {
   it('agrège les flux des transporteurs simulés, sans jamais y mêler les véhicules des joueurs', () => {
     const etat = creerMonde(1, p, 0);
-    avancer(etat, 2 * TICKS_PAR_JOUR);
+    avancer(etat, 6 * TICKS_PAR_JOUR);
     const total = db.prepare('SELECT sum(quantite) AS q, sum(nb) AS n FROM hist_flux').get() as {
       q: number;
       n: number;

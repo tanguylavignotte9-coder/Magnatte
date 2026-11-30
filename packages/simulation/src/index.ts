@@ -4,7 +4,7 @@ export * from './params.js';
 export * from './worldgen.js';
 export * from './routes.js';
 export { creerMonde, habitants, estVille, productionStructurelle, VERSION_SCHEMA } from './init.js';
-export { stockCible, prixCible } from './marche.js';
+export { stockCible, prixCible, stockPourPrix, fixerPrix } from './marche.js';
 export { step, avancer, cloner } from './step.js';
 export * from './commandes.js';
 export {

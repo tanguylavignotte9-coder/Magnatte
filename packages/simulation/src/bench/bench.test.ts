@@ -17,7 +17,7 @@ describe('banc d’essai', () => {
     });
     expect(r.budgetAtteint).toBe(false);
     expect(r.graines[0].jours).toBe(5);
-    expect(evaluer(r.graines[0])).toHaveLength(8);
+    expect(evaluer(r.graines[0])).toHaveLength(9);
     const md = rapportMarkdown(r, 5, 'aujourd’hui');
     expect(md).toContain('# Rapport du banc d’essai Magnatte');
     expect(md).toContain('Graine 1');

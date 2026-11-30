@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INDEX_BIENS } from '@magnatte/shared';
-import { creerMonde, notifier, paramsParDefaut } from '@magnatte/simulation';
+import { creerMonde, fixerPrix, notifier, paramsParDefaut } from '@magnatte/simulation';
 import { ouvrirBase } from './db.js';
 import { Notifications } from './notifications.js';
 
@@ -47,7 +47,7 @@ describe('notifications et alertes', () => {
     n.creerAlerte(1, BLE, lieu, 'bas', prix * 0.5, etat.carte.lieux.length);
     expect(() => n.creerAlerte(1, BLE, lieu, 'bas', 1, etat.carte.lieux.length)).toThrow(/limite/);
     expect(n.integrer(etat, p).size).toBe(0);
-    (etat.marches[lieu * g + BLE] as { prix: number }).prix = prix * 1.6;
+    fixerPrix(etat, p, lieu, BLE, (prix / (p.biens[BLE] as { prixBase: number }).prixBase) * 1.6);
     expect([...n.integrer(etat, p)]).toEqual([1]);
     expect(n.integrer(etat, p).size).toBe(0); // déclenchée une fois
     const alerte = n.alertes(1).find((a) => a.sens === 'haut');

@@ -170,13 +170,13 @@ export const VARIABLES_TRANSPORT: readonly VariableDefinition[] = [
   v(
     'Transport',
     'transport.periode_dispatch',
-    'Période d’affectation des transporteurs',
+    'Période de décision du répartiteur (par bien)',
     'duree',
     'min',
     1,
     1440,
     120,
-    'Les transporteurs simulés cherchent de nouvelles expéditions toutes les N minutes.',
+    'Ancien répartiteur central : chaque bien cherche de nouvelles expéditions toutes les N minutes, à un moment décalé selon le bien.',
   ),
   v(
     'Transport',

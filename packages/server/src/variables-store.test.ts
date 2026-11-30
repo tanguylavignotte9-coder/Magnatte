@@ -21,8 +21,8 @@ describe('variables enregistrées', () => {
     const db = ouvrirBase(':memory:');
     let r = createRegistry(defs);
     r = modifierVariable(db, r, 'economie.prix_max', 7, 'admin', 1000);
-    r = modifierVariable(db, r, 'economie.vitesse_prix', 5, 'admin', 1001);
-    reinitialiserVariable(db, r, 'economie.vitesse_prix', 'admin', 1002);
+    r = modifierVariable(db, r, 'economie.sensibilite_prix', 5, 'admin', 1001);
+    reinitialiserVariable(db, r, 'economie.sensibilite_prix', 'admin', 1002);
     expect(db.prepare('SELECT count(*) AS n FROM variables').get()).toEqual({ n: 1 });
     const rechargee = chargerRegistre(db, defs);
     expect(rechargee.values['economie.prix_max']).toBe(7);
@@ -77,8 +77,19 @@ describe('variables enregistrées', () => {
     ).toThrow();
     expect(db.prepare('SELECT count(*) AS n FROM variables').get()).toEqual({ n: 0 });
     const ok = appliquerValeursPreset(db, r, 'bon', { 'economie.prix_max': 9 }, 'admin', 2);
-    expect(ok.values['economie.prix_max']).toBe(9);
+    expect(ok.registre.values['economie.prix_max']).toBe(9);
+    expect(ok.ignorees).toEqual([]);
     expect(lireHistorique(db, defs, {})[0]?.origine).toBe('preset « bon »');
+    const avecDisparue = appliquerValeursPreset(
+      db,
+      ok.registre,
+      'ancien',
+      { 'economie.vitesse_prix': 5, 'economie.prix_max': 4 },
+      'admin',
+      3,
+    );
+    expect(avecDisparue.ignorees).toEqual(['economie.vitesse_prix']);
+    expect(avecDisparue.registre.values['economie.prix_max']).toBe(4);
   });
 
   it('ignore au chargement une valeur devenue invalide sans bloquer le démarrage', () => {

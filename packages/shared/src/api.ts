@@ -20,6 +20,12 @@ export interface SessionInfo {
   compte: CompteInfo | null;
 }
 
+/** Réponse au chargement d'un preset : variables après application, et variables du preset disparues du registre (ignorées). */
+export interface ChargementPreset {
+  variables: VariableInfo[];
+  ignorees: string[];
+}
+
 export interface VariableInfo {
   id: string;
   libelle: string;

@@ -5,6 +5,7 @@ import {
   calculerMetriques,
   collecterJour,
   creerCollecteur,
+  echantillonnerOscillation,
   type MetriquesGraine,
   type SeuilsMesure,
 } from './metriques.js';
@@ -48,7 +49,10 @@ export function lancerBanc(p: Params, o: OptionsBanc): ResultatBanc {
     let complete = true;
     for (let jour = 1; jour <= o.jours; jour++) {
       // Le bilan de la journée est calculé par le moteur au changement de jour (tick multiple de 1440).
-      for (let t = 0; t < 1440; t++) step(etat, p);
+      for (let t = 0; t < 1440; t++) {
+        step(etat, p);
+        if (t % 60 === 59) echantillonnerOscillation(collecteur, etat);
+      }
       collecterJour(collecteur, etat, p);
       if (o.maintenant() - debut >= o.budgetMs) {
         budgetAtteint = true;

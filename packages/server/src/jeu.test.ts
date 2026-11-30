@@ -17,7 +17,7 @@ import {
   type ServerMessage,
   type WikiDonnees,
 } from '@magnatte/shared';
-import { estVille, indexTrajet, trajetsDe, type Marche } from '@magnatte/simulation';
+import { estVille, fixerPrix, indexTrajet, trajetsDe, type Marche } from '@magnatte/simulation';
 import { lireJournal } from './journal.js';
 import { ClientTest, demarrerTest, type ServeurTest } from './testing.js';
 import { rawDataToString } from './ws-data.js';
@@ -162,9 +162,9 @@ describe('parcours complet : louer, acheter, se déplacer, vendre', () => {
     const societe = alice.etat.societes[0]?.id as number;
 
     // Écart de prix voulu (on teste la mécanique, pas l'équilibrage).
-    const prixBase = p.biens[INDEX_BIENS[BIEN] as number]?.prixBase as number;
-    marche(a).prix = prixBase * 0.8;
-    marche(b).prix = prixBase * 1.4;
+    const bien = INDEX_BIENS[BIEN] as number;
+    fixerPrix(s.server.moteur.etat, p, a, bien, 0.8);
+    fixerPrix(s.server.moteur.etat, p, b, bien, 1.4);
     const prixA = marche(a).prix;
     const prixB = marche(b).prix;
 

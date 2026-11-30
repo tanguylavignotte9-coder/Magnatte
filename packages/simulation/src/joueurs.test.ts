@@ -7,6 +7,7 @@ import {
   type ResultatCommande,
 } from './commandes.js';
 import { creerMonde, estVille } from './init.js';
+import { fixerPrix } from './marche.js';
 import { verifierInvariants } from './invariants.js';
 import { paramsParDefaut } from './params.js';
 import { indexTrajet, trajetsDe } from './routes.js';
@@ -334,8 +335,8 @@ describe('déplacement', () => {
     const d = decor();
     const id = camionLoue(d);
     // Écart de prix artificiel entre A (bas) et B (haut), pour tester la mécanique et non l'équilibrage.
-    marche(d.s, d.a).prix = p.biens[BIEN].prixBase * 0.8;
-    marche(d.s, d.b).prix = p.biens[BIEN].prixBase * 1.4;
+    fixerPrix(d.s, p, d.a, BIEN, 0.8);
+    fixerPrix(d.s, p, d.b, BIEN, 1.4);
     const prixB = marche(d.s, d.b).prix;
     reussi(
       agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 40 }),

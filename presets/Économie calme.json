@@ -3,7 +3,6 @@
   "name": "Économie calme",
   "values": {
     "economie.volatilite_demande": 5,
-    "economie.sensibilite_prix": 0.35,
-    "economie.vitesse_prix": 2
+    "economie.sensibilite_prix": 4
   }
 }

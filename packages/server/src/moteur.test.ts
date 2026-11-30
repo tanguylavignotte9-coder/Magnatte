@@ -84,16 +84,16 @@ describe('moteur serveur', () => {
       writable: true,
     });
     moteur['parametresPour'] = moteur.registre;
-    // Un tick qui utilise `biens` échoue : on force l'échéance de calcul économique.
-    moteur.etat.tick = reel.periodeCalcul - 1;
+    // Un tick qui utilise `biens` échoue : le calcul économique a lieu à chaque tick.
+    const avant = moteur.etat.tick;
     moteur.tick();
     expect(moteur.erreursTick).toBe(1);
-    expect(moteur.etat.tick).toBe(reel.periodeCalcul);
+    expect(moteur.etat.tick).toBe(avant + 1);
     expect(lireJournal(moteur['db']).some((e) => e.type === 'erreur_tick')).toBe(true);
     // Le serveur continue avec les bons paramètres au tick suivant.
     moteur['params'] = reel;
     moteur.tick();
-    expect(moteur.etat.tick).toBe(reel.periodeCalcul + 1);
+    expect(moteur.etat.tick).toBe(avant + 2);
     expect(moteur.invariants()).toEqual([]);
   });
 

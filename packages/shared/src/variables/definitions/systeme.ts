@@ -55,6 +55,17 @@ export const VARIABLES_SYSTEME: readonly VariableDefinition[] = [
   },
   v(
     'Système',
+    'systeme.diffusion_marches',
+    'Période d’envoi des marchés aux clients',
+    'duree',
+    'min',
+    1,
+    60,
+    1,
+    'Les prix et stocks de tous les marchés sont envoyés aux clients connectés toutes les N minutes de jeu (les prix, eux, sont recalculés à chaque minute).',
+  ),
+  v(
+    'Système',
     'systeme.snapshots_conserves',
     'Snapshots conservés',
     'entier',

@@ -1,11 +1,12 @@
 import { BIENS, type TypeVille } from '@magnatte/shared';
+import { recalculerReferences } from './economie.js';
 import { nouveauMarche, stockCible } from './marche.js';
 import type { Params } from './params.js';
 import { createRng, nextInt, nextRange, seedToState, shuffle } from './rng.js';
 import { genererCarte } from './worldgen.js';
 import { AUCUNE_ARRIVEE, type Carte, type Etat, type Lieu, type Producteur } from './types.js';
 
-export const VERSION_SCHEMA = 4;
+export const VERSION_SCHEMA = 5;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';
@@ -79,27 +80,13 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     choisis.forEach((l, i) => ajouter(l.id, bien, poids[i] / somme));
   });
 
-  // Marchés : stock initial = stock cible, prix de base.
+  // Marchés : stock initial = stock cible (référence structurelle), prix de base.
   const marches = [];
-  const bilanInitial = new Array<number>(g).fill(0);
-  for (const l of carte.lieux) {
-    for (let b = 0; b < g; b++) {
-      const bien = p.biens[b];
-      let demande = habitants(l, p) * bien.panier;
-      for (const prod of producteurs) {
-        if (prod.lieu !== l.id) continue;
-        const recette = p.biens[prod.bien].intrants.find((i) => i.bien === b);
-        if (recette !== undefined) demande += productionPrevue[l.id * g + prod.bien] * recette.qte;
-      }
-      const offre = productionPrevue[l.id * g + b];
-      const m = nouveauMarche(bien.prixBase, 0, demande, offre);
-      m.stock = stockCible(m, p);
-      bilanInitial[b] = bilanInitial[b] + m.stock;
-      marches.push(m);
-    }
+  for (let i = 0; i < carte.lieux.length; i++) {
+    for (let b = 0; b < g; b++) marches.push(nouveauMarche(p.biens[b].prixBase, 0, 0, 0));
   }
   const zeros = (): number[] => new Array<number>(g).fill(0);
-  return {
+  const etat: Etat = {
     version: VERSION_SCHEMA,
     graine,
     tick: 0,
@@ -128,7 +115,7 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     flotteEnRoute: { route: 0, mer: 0, air: 0 },
     chargeLiaisons: new Array<number>(carte.liaisons.length).fill(0),
     bilan: {
-      initial: bilanInitial,
+      initial: zeros(),
       produit: zeros(),
       importe: zeros(),
       exporte: zeros(),
@@ -137,4 +124,11 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     },
     compteurs: { expeditionsCreees: 0, refusFlotte: 0, refusLiaison: 0 },
   };
+  recalculerReferences(etat, p);
+  for (let i = 0; i < etat.marches.length; i++) {
+    const m = etat.marches[i];
+    m.stock = stockCible(m, p);
+    etat.bilan.initial[i % g] = etat.bilan.initial[i % g] + m.stock;
+  }
+  return etat;
 }

@@ -4,6 +4,13 @@ import type { Etat } from './types.js';
 
 const MS_PAR_TICK = 60_000;
 
+/**
+ * Facteur d'échelle des stocks appliqué par la migration 4 → 5 (stocks multipliés, flux inchangés) : c'est
+ * la nouvelle couverture par défaut (40 jours) rapportée à l'ancienne (6 jours). Valeur historique de migration,
+ * pas une variable de jeu.
+ */
+export const ECHELLE_STOCKS_MIGRATION = 40 / 6;
+
 /** Une migration transforme un snapshot de la version N en version N+1. */
 export type Migration = (brut: Record<string, unknown>) => Record<string, unknown>;
 
@@ -69,6 +76,31 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
     prochainIdBatiment: 1,
     prochainIdEvenement: 1,
   }),
+  /**
+   * 4 → 5 : rythme d'une minute et prix directs. Les marchés existants sont conservés, leur stock est mis à
+   * l'échelle (la quantité totale ajoutée est portée au bilan initial pour conserver l'invariant) ; les
+   * accumulateurs de moyennes lissées disparaissent (la référence est désormais structurelle).
+   */
+  4: (brut) => {
+    const k = ECHELLE_STOCKS_MIGRATION;
+    const marches = (brut['marches'] as Record<string, number>[] | undefined) ?? [];
+    const bilan = (brut['bilan'] ?? {}) as Record<string, number[]>;
+    const initial = [...(bilan['initial'] ?? [])];
+    const g = Math.max(1, initial.length);
+    const nouveaux = marches.map((m, i) => {
+      const reste = { ...m } as Record<string, number>;
+      delete reste['demAcc'];
+      delete reste['offAcc'];
+      initial[i % g] = (initial[i % g] ?? 0) + (reste['stock'] ?? 0) * (k - 1);
+      return { ...reste, stock: (reste['stock'] ?? 0) * k };
+    });
+    return {
+      ...brut,
+      version: 5,
+      marches: nouveaux,
+      ...(brut['bilan'] === undefined ? {} : { bilan: { ...bilan, initial } }),
+    };
+  },
 };
 
 export function serialiser(etat: Etat): string {

@@ -4,6 +4,17 @@ import { variable as v } from './aide.js';
 export const VARIABLES_PRODUCTION: readonly VariableDefinition[] = [
   v(
     'Production',
+    'production.periode_decision',
+    'Période de décision des producteurs',
+    'duree',
+    'min',
+    10,
+    10080,
+    1440,
+    'Chaque site de production simulé décide d’investir ou de réduire sa capacité une fois par période, à un moment qui lui est propre (décalage calculé depuis son identifiant).',
+  ),
+  v(
+    'Production',
     'production.marge_capacite',
     'Marge de capacité initiale',
     'nombre',

@@ -44,13 +44,10 @@ export interface Carte {
 export interface Marche {
   stock: number;
   prix: number;
-  /** Demande de référence lissée, en unités par jour (ménages et intrants). */
+  /** Demande structurelle, en unités par jour : habitants × panier, plus les intrants des sites présents (recalculée à chaque tick). */
   demande: number;
-  /** Offre locale lissée, en unités par jour. */
+  /** Offre structurelle, en unités par jour : capacité installée des sites présents (recalculée à chaque tick). */
   offre: number;
-  /** Demande cumulée depuis le dernier recalcul des moyennes (unités). */
-  demAcc: number;
-  offAcc: number;
   /** Multiplicateur de demande du jour. */
   choc: number;
   /** Cumuls de la journée : demande exprimée, demande satisfaite, demande de référence. */

@@ -420,7 +420,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       aJour.add(id);
       envoyerJoueur(id);
     }
-    if (moteur.etat.tick % moteur.parametres.periodeCalcul === 0) {
+    if (moteur.etat.tick % Math.max(1, Math.round(lire('systeme.diffusion_marches'))) === 0) {
       const message: ServerMessage = {
         type: 'marches',
         tick: moteur.etat.tick,

@@ -129,7 +129,7 @@ export function livrerExpeditions(s: Etat, p: Params): void {
  * d'origine le moins cher (transport compris), si l'écart de prix dépasse la marge minimale.
  * Une expédition ne comble qu'une part du déficit, avec délai de trajet : il reste des écarts à exploiter.
  */
-export function affecterTransporteurs(s: Etat, p: Params): void {
+export function affecterTransporteurs(s: Etat, p: Params, b: number): void {
   const g = p.biens.length;
   const lieux = s.carte.lieux.length;
   const couts = coutsTrajets(s.carte, p);
@@ -141,66 +141,64 @@ export function affecterTransporteurs(s: Etat, p: Params): void {
   const deficit = new Float64Array(lieux);
   const couverture = new Float64Array(lieux);
 
-  for (let b = 0; b < g; b++) {
-    const bien = p.biens[b];
-    const destinations: number[] = [];
-    for (let l = 0; l < lieux; l++) {
-      const m = s.marches[l * g + b];
-      const cible = stockCible(m, p);
-      surplus[l] = m.stock - p.reserveOrigine * cible;
-      deficit[l] = cible - m.stock - enRoute[l * g + b];
-      couverture[l] = (m.stock + enRoute[l * g + b]) / cible;
-      if (deficit[l] > 0.05 * cible) destinations.push(l);
-    }
-    destinations.sort((a, c) => couverture[a] - couverture[c]);
+  const bien = p.biens[b];
+  const destinations: number[] = [];
+  for (let l = 0; l < lieux; l++) {
+    const m = s.marches[l * g + b];
+    const cible = stockCible(m, p);
+    surplus[l] = m.stock - p.reserveOrigine * cible;
+    deficit[l] = cible - m.stock - enRoute[l * g + b];
+    couverture[l] = (m.stock + enRoute[l * g + b]) / cible;
+    if (deficit[l] > 0.05 * cible) destinations.push(l);
+  }
+  destinations.sort((a, c) => couverture[a] - couverture[c]);
 
-    for (const d of destinations) {
-      const prixD = s.marches[d * g + b].prix;
-      let origine = -1;
-      let mode: Mode = 'route';
-      let meilleur = Infinity;
-      for (let o = 0; o < lieux; o++) {
-        if (o === d || surplus[o] <= 0) continue;
-        const prixO = s.marches[o * g + b].prix;
-        for (const m of MODES) {
-          const idx = indexTrajet(lieux, o, d, m);
-          const temps = couts.temps[idx];
-          if (Number.isNaN(temps)) continue;
-          const rendu =
-            prixO + bien.volume * couts.cout[idx] + p.valeurTemps * prixO * (temps / 1440);
-          if (rendu < meilleur) {
-            meilleur = rendu;
-            origine = o;
-            mode = m;
-          }
+  for (const d of destinations) {
+    const prixD = s.marches[d * g + b].prix;
+    let origine = -1;
+    let mode: Mode = 'route';
+    let meilleur = Infinity;
+    for (let o = 0; o < lieux; o++) {
+      if (o === d || surplus[o] <= 0) continue;
+      const prixO = s.marches[o * g + b].prix;
+      for (const m of MODES) {
+        const idx = indexTrajet(lieux, o, d, m);
+        const temps = couts.temps[idx];
+        if (Number.isNaN(temps)) continue;
+        const rendu =
+          prixO + bien.volume * couts.cout[idx] + p.valeurTemps * prixO * (temps / 1440);
+        if (rendu < meilleur) {
+          meilleur = rendu;
+          origine = o;
+          mode = m;
         }
       }
-      if (origine < 0 || prixD < meilleur * (1 + p.margeMin)) continue;
-
-      let quantite = Math.min(deficit[d] * p.partComblee, surplus[origine]);
-      const capaciteVehicule = p.capacite[mode];
-      // Véhicules mutualisés : une expédition occupe la fraction de véhicule correspondant à sa charge.
-      let vehicules = (quantite * bien.volume) / capaciteVehicule;
-      const disponibles = p.flotte[mode] - s.flotteEnRoute[mode];
-      if (disponibles <= 1e-9) {
-        s.compteurs.refusFlotte++;
-        continue;
-      }
-      if (vehicules > disponibles) {
-        vehicules = disponibles;
-        quantite = Math.min(quantite, (vehicules * capaciteVehicule) / bien.volume);
-      }
-      if (quantite * bien.volume < p.lotMin) continue;
-      const expedition = creerExpedition(s, p, {
-        proprietaire: PROPRIETAIRE_PNJ,
-        origine,
-        destination: d,
-        bien: b,
-        quantite,
-        mode,
-        vehicules,
-      });
-      if (expedition !== null) surplus[origine] = surplus[origine] - expedition.quantite;
     }
+    if (origine < 0 || prixD < meilleur * (1 + p.margeMin)) continue;
+
+    let quantite = Math.min(deficit[d] * p.partComblee, surplus[origine]);
+    const capaciteVehicule = p.capacite[mode];
+    // Véhicules mutualisés : une expédition occupe la fraction de véhicule correspondant à sa charge.
+    let vehicules = (quantite * bien.volume) / capaciteVehicule;
+    const disponibles = p.flotte[mode] - s.flotteEnRoute[mode];
+    if (disponibles <= 1e-9) {
+      s.compteurs.refusFlotte++;
+      continue;
+    }
+    if (vehicules > disponibles) {
+      vehicules = disponibles;
+      quantite = Math.min(quantite, (vehicules * capaciteVehicule) / bien.volume);
+    }
+    if (quantite * bien.volume < p.lotMin) continue;
+    const expedition = creerExpedition(s, p, {
+      proprietaire: PROPRIETAIRE_PNJ,
+      origine,
+      destination: d,
+      bien: b,
+      quantite,
+      mode,
+      vehicules,
+    });
+    if (expedition !== null) surplus[origine] = surplus[origine] - expedition.quantite;
   }
 }

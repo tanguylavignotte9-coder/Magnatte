@@ -68,11 +68,11 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Le stock cible couvre {{economie.jours_couverture}} de consommation. Quand le stock est égal à la cible, le prix est celui de base. Le prix cible vaut le prix de base multiplié par le rapport stock sur cible, élevé à la puissance moins {{economie.sensibilite_prix}}."
+          "texte": "Le stock cible couvre {{economie.jours_couverture}} du flux de référence du marché : les habitants et leur panier, plus les intrants consommés et la production des sites installés sur place. Quand le stock est égal à la cible, le prix est celui de base. Le prix vaut le prix de base multiplié par le rapport stock sur cible, élevé à la puissance moins {{economie.sensibilite_prix}}."
         },
         {
           "type": "paragraphe",
-          "texte": "Le prix n’atteint pas son prix cible d’un coup : sa vitesse de réaction est de {{economie.vitesse_prix}}, en proportion de l’écart restant. Il reste de plus toujours compris entre {{economie.prix_min}} et {{economie.prix_max}}."
+          "texte": "Le prix n’est pas lissé dans le temps : il est recalculé à chaque minute de jeu à partir du stock local, et c’est le stock qui amortit les à-coups. Un achat ou une vente ne modifie que le stock, et le prix s’y adapte aussitôt ; une grosse quantité se paie au prix moyen le long de la courbe. Le prix reste toujours compris entre {{economie.prix_min}} et {{economie.prix_max}} fois le prix de base."
         },
         {
           "type": "paragraphe",

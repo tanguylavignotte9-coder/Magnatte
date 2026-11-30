@@ -205,7 +205,6 @@ function entreeMarche(s: Etat, p: Params, lieu: number, bien: number) {
     m,
     entree: {
       stock: m.stock,
-      prix: m.prix,
       cible: stockCible(m, p),
       prixBase: (p.biens[bien] as { prixBase: number }).prixBase,
       sensibilite: p.sensibilitePrix,

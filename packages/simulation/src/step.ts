@@ -1,4 +1,5 @@
-import { pasEconomie } from './economie.js';
+import { decisionsProducteurs, pasEconomie } from './economie.js';
+import { estSaPhase } from './phases.js';
 import type { Params } from './params.js';
 import { facturerBatiments, facturerEntrepots, produireBatiments } from './actifs.js';
 import { executerOrdres } from './ordres.js';
@@ -7,7 +8,7 @@ import { affecterTransporteurs, livrerExpeditions } from './transport.js';
 import type { Etat } from './types.js';
 
 /**
- * Avance le monde d'un tick (1 minute de jeu). Fonction déterministe de (état, paramètres) :
+ * Avance le monde d'un tick (1 minute de jeu) : consommation, production, marchés et prix sont recalculés à chaque tick ; les décisions discrètes sont étalées (voir `phases.ts`). Fonction déterministe de (état, paramètres) :
  * l'aléatoire vient de `etat.rng`, le temps de `etat.tick`. Pour des raisons de performance,
  * l'état est modifié en place (1 an de jeu = 525 600 appels) ; copier d'abord avec `cloner` pour conserver l'ancien.
  */
@@ -21,8 +22,12 @@ export function step(etat: Etat, params: Params): Etat {
   facturerEntrepots(etat, params);
   facturerBatiments(etat, params);
   verifierFaillites(etat, params);
-  if (etat.tick % params.periodeCalcul === 0) pasEconomie(etat, params);
-  if (etat.tick % params.periodeDispatch === 0) affecterTransporteurs(etat, params);
+  pasEconomie(etat, params);
+  decisionsProducteurs(etat, params);
+  for (let bien = 0; bien < params.biens.length; bien++) {
+    if (estSaPhase(etat.tick, bien, params.periodeDispatch))
+      affecterTransporteurs(etat, params, bien);
+  }
   return etat;
 }
 

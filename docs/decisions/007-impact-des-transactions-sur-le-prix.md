@@ -1,14 +1,15 @@
-# 007 – Impact d'une transaction sur le prix
+# 007 – Impact d'une transaction sur le prix (mise à jour : prix directs)
 
-**Problème.** Si le prix ne bouge qu'au recalcul économique (toutes les 30 minutes), un joueur pourrait acheter une quantité illimitée au même prix.
+**Problème.** Un joueur ne doit pas pouvoir acheter une quantité illimitée au même prix.
 
-**Choix.** Le prix suit la courbe de la formation des prix, ancrée sur le prix courant : prix après = prix × cible(stock après) / cible(stock avant), avec cible(stock) = prix de base × (stock / stock cible)^(−sensibilité), borné. La transaction est payée au prix moyen entre le prix avant et le prix après (méthode des trapèzes).
+**Choix (prompt 7).** Le prix local est une fonction directe du stock : prix = prix de base × (stock / stock cible)^(−sensibilité), borné par le plancher et le plafond. Plus de lissage dans le temps. Une transaction ne modifie que le stock (et l'argent) ; le prix suit la même courbe aussitôt. Elle est payée au **prix moyen le long de la courbe** : (prix(stock avant) + prix(stock après)) / 2, méthode des trapèzes.
+
+**Ce qui est simplifié par rapport à la première version.** Le prix n'est plus « ancré sur le prix courant » avec un rapport cible(après) / cible(avant) : il n'existe plus de prix courant distinct du prix de la courbe, donc plus d'ancrage ni de retour progressif vers une cible (`economie.vitesse_prix` disparaît).
 
 **Pourquoi.**
 
-- Cohérent avec la formation des prix existante : même courbe, mêmes bornes, mêmes variables, aucune variable nouvelle.
 - Symétrique : acheter puis vendre la même quantité au même endroit se fait au même prix moyen et ramène le prix au point de départ (aucune pompe à profit sur un seul marché).
-- Simple et partagée : la formule vit dans `packages/shared/src/marche.ts` ; le client l'utilise pour prévisualiser, le moteur seul décide.
-- Une transaction ne touche pas aux moyennes lissées de demande et d'offre : le monde réagit par le stock et le prix, comme pour tout apport de marchandise.
+- Simple et partagée : la formule vit dans `packages/shared/src/marche.ts` ; le client prévisualise, le moteur seul décide.
+- Cohérente avec le reste du monde : arrivages, production, consommation et transactions déplacent tous le stock, et c'est le stock qui amortit.
 
-**Limites.** Le prix est ancré sur le prix courant, pas sur le prix cible : après une transaction, le prix retourne vers la cible à la vitesse habituelle (`economie.vitesse_prix`). Les gros volumes sur un petit marché font monter ou baisser le prix jusqu'aux bornes.
+**Limites.** Les gros volumes sur un petit marché font monter ou baisser le prix jusqu'aux bornes ; la méthode des trapèzes sous-estime légèrement le coût d'un très gros achat (courbe convexe). Voir `docs/decisions/015`.

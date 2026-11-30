@@ -31,17 +31,14 @@ export interface ParamsBien {
 
 /** Variables compilées pour le moteur : lues une fois, accès rapide. Les pourcentages sont des fractions. */
 export interface Params {
-  periodeCalcul: number;
   joursCouverture: number;
   sensibilitePrix: number;
-  vitessePrix: number;
   prixMin: number;
   prixMax: number;
   seuilImport: number;
   debitImport: number;
   seuilExport: number;
   debitExport: number;
-  lissageDemande: number;
   volatiliteDemande: number;
   stockCibleMin: number;
   poidsOffre: number;
@@ -55,6 +52,8 @@ export interface Params {
   capaciteMin: number;
   stockMax: number;
   lissageMarge: number;
+  /** Période de décision d'un site de production simulé (ticks). */
+  periodeDecisionProducteur: number;
   vitesse: Record<Mode, number>;
   capacite: Record<Mode, number>;
   coutKm: Record<Mode, number>;
@@ -126,17 +125,14 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
   const niveauSalaire = (niveau: 1 | 2 | 3): number => pct(`production.salaire_niveau${niveau}`);
 
   return {
-    periodeCalcul: Math.max(1, Math.round(n('economie.periode_calcul'))),
     joursCouverture: n('economie.jours_couverture'),
     sensibilitePrix: n('economie.sensibilite_prix'),
-    vitessePrix: n('economie.vitesse_prix'),
     prixMin: n('economie.prix_min'),
     prixMax: n('economie.prix_max'),
     seuilImport: n('economie.seuil_import'),
     debitImport: n('economie.debit_import'),
     seuilExport: n('economie.seuil_export'),
     debitExport: n('economie.debit_export'),
-    lissageDemande: n('economie.lissage_demande'),
     volatiliteDemande: pct('economie.volatilite_demande'),
     stockCibleMin: n('economie.stock_cible_min'),
     poidsOffre: pct('economie.poids_offre'),
@@ -154,6 +150,7 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
     capaciteMin: n('production.capacite_min'),
     stockMax: n('production.stock_max'),
     lissageMarge: pct('production.lissage_marge'),
+    periodeDecisionProducteur: Math.max(1, Math.round(n('production.periode_decision'))),
     vitesse: parMode('transport.vitesse'),
     capacite: parMode('transport.capacite'),
     coutKm: parMode('transport.cout_km'),

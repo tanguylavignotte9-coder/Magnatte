@@ -5,7 +5,7 @@ import {
   createRegistry,
   defaultValues,
   setValue,
-  withValues,
+  withValuesTolerant,
   type DifferenceValeur,
   type HistoriqueEntree,
   type Registry,
@@ -132,15 +132,12 @@ export function appliquerValeursPreset(
   valeurs: Record<string, unknown>,
   auteur: string,
   maintenantMs: number,
-): Registry {
-  return appliquer(
-    db,
-    registre,
-    withValues(registre, valeurs),
-    auteur,
-    `preset « ${nomPreset} »`,
-    maintenantMs,
-  );
+): { registre: Registry; ignorees: string[] } {
+  const { registre: suivant, ignorees } = withValuesTolerant(registre, valeurs);
+  return {
+    registre: appliquer(db, registre, suivant, auteur, `preset « ${nomPreset} »`, maintenantMs),
+    ignorees,
+  };
 }
 
 export interface FiltreHistorique {

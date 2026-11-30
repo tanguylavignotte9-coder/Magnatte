@@ -3,7 +3,6 @@
   "name": "Économie tendue",
   "values": {
     "economie.volatilite_demande": 20,
-    "economie.sensibilite_prix": 0.8,
-    "economie.vitesse_prix": 6
+    "economie.sensibilite_prix": 9
   }
 }

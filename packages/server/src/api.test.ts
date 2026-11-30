@@ -449,7 +449,7 @@ describe('variables, presets et actions admin', () => {
         '/api/admin/presets/comparer?a=%C3%89conomie%20calme&b=%C3%89conomie%20tendue',
       )
     ).json as unknown as DifferencePreset[];
-    expect(usine.length).toBe(3);
+    expect(usine.length).toBe(2);
     expect(
       (await admin.appel('POST', '/api/admin/presets/charger', { nom: 'Mon essai' })).statut,
     ).toBe(200);

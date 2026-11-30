@@ -57,7 +57,7 @@ describe('snapshot, reprise et migration', () => {
   });
 
   it('saute les ticks manqués : l’horloge est recalée, les expéditions gardent leur progression', () => {
-    const etat = avancer(creerMonde(2, p, ORIGINE), p, 2 * 1440);
+    const etat = avancer(creerMonde(2, p, ORIGINE), p, 6 * 1440);
     expect(etat.expeditions.length).toBeGreaterThan(0);
     const restants = etat.expeditions.map((e) => e.arrivee - etat.tick);
     const tick = etat.tick;
@@ -81,7 +81,7 @@ describe('snapshot, reprise et migration', () => {
     expect(() => migrer({ version: 1 }, {}, 3)).toThrow(/aucune migration/);
     expect(() => migrer({ version: 9 }, migrations, 3)).toThrow(/plus récente/);
     expect(() => migrer({}, migrations, 3)).toThrow(/version/);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3']);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4']);
   });
 
   it('migre un snapshot du schéma 1 vers l’état des joueurs', () => {

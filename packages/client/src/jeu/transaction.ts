@@ -1,8 +1,18 @@
-import { BIENS, devisTransaction, type EntreeMarche, type SensTransaction } from '@magnatte/shared';
+import {
+  BIENS,
+  devisTransaction,
+  prixSelonStock,
+  type EntreeMarche,
+  type SensTransaction,
+} from '@magnatte/shared';
 import { h } from '../dom.js';
 import type { Jeu, VehiculeAvecSociete } from './etat.js';
 import { ecartPourcent, euros, quantite } from './format.js';
 import { notifier } from './notifications.js';
+
+/** Prix local du moment : fonction directe du stock. */
+const prixActuel = (e: EntreeMarche): number =>
+  prixSelonStock(e.stock, e.cible, e.prixBase, e.sensibilite, e.prixMin, e.prixMax);
 
 /** Entrée de la formule d'impact pour un marché local (même formule que le serveur). */
 export function entreeMarche(jeu: Jeu, lieu: number, bien: number): EntreeMarche | null {
@@ -11,7 +21,6 @@ export function entreeMarche(jeu: Jeu, lieu: number, bien: number): EntreeMarche
   if (m === null || regles === null) return null;
   return {
     stock: m.stock,
-    prix: m.prix,
     cible: m.cible,
     prixBase: regles.prixBase[bien] ?? 0,
     sensibilite: regles.sensibilitePrix,
@@ -132,7 +141,7 @@ export function ouvrirTransaction(
       ['Prix moyen', `${euros(devis.prixMoyen)} l’unité`],
       [
         'Prix local ensuite',
-        `${euros(devis.prixApres)} (${ecartPourcent(devis.prixApres / entree.prix)})`,
+        `${euros(devis.prixApres)} (${ecartPourcent(devis.prixApres / prixActuel(entree))})`,
       ],
     ];
     if (sens === 'vente' && v.cargaison !== null && v.cargaison.quantite > 0) {
