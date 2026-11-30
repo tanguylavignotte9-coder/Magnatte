@@ -64,3 +64,24 @@ export function fixerPrix(s: Etat, p: Params, lieu: number, bien: number, ratio:
   m.prix = prixCible(m.stock, cible, p.biens[bien].prixBase, p);
   s.bilan.initial[bien] = s.bilan.initial[bien] + (m.stock - avant);
 }
+
+/**
+ * Impact d'un camion plein sur le prix d'un marché moyen : variation relative du prix quand un camion de ce
+ * bien est acheté en entier, pour le marché médian (selon le stock cible) parmi les marchés actifs (flux de
+ * référence au-dessus du plancher). Critère de l'échelle des stocks : de 1 à 3 %.
+ */
+export function impactCamionMedian(s: Etat, p: Params): number {
+  const g = p.biens.length;
+  const impacts = s.marches
+    .map((m, i) => ({ m, b: p.biens[i % g] }))
+    .filter(({ m }) => Math.max(m.demande, p.poidsOffre * m.offre) > p.stockCibleMin)
+    .map(({ m, b }) => {
+      const cible = stockCible(m, p);
+      const apres = prixCible(m.stock - p.capacite.route / b.volume, cible, b.prixBase, p);
+      return { cible, impact: apres / prixCible(m.stock, cible, b.prixBase, p) - 1 };
+    })
+    .sort((a, b) => a.cible - b.cible);
+  return impacts.length === 0
+    ? 0
+    : (impacts[Math.floor(impacts.length / 2)] as { impact: number }).impact;
+}

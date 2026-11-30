@@ -1,7 +1,7 @@
-import { stockCible } from '../marche.js';
+import { impactCamionMedian, stockCible } from '../marche.js';
 import type { Params } from '../params.js';
 import { coutsTrajets, indexTrajet } from '../routes.js';
-import { MODES, type Etat } from '../types.js';
+import { MODES, type Etat, type Mode } from '../types.js';
 
 /** Seuils de lecture des métriques (outil de mesure, pas des règles de jeu). */
 export interface SeuilsMesure {
@@ -23,6 +23,11 @@ export const SEUILS_MESURE: SeuilsMesure = {
 };
 
 export interface Collecteur {
+  /** Impact d'un camion plein sur le marché médian, mesuré à la création du monde (marchés à l'équilibre). */
+  impactCamionDepart: number;
+  /** Entreprises simulées de production et négociants au départ. */
+  entreprisesDepart: number;
+  negociantsDepart: number;
   seuils: SeuilsMesure;
   jours: number;
   serieFamine: Int32Array;
@@ -88,7 +93,13 @@ export function creerCollecteur(
         ? 1
         : 0;
   });
+  const simulees = (secteur: boolean): number =>
+    etat.societes.filter((x) => x.genre === 'simule' && (x.secteur === 'transport') === secteur)
+      .length;
   return {
+    impactCamionDepart: impactCamionMedian(etat, p),
+    entreprisesDepart: simulees(false),
+    negociantsDepart: simulees(true),
     seuils,
     jours: 0,
     serieFamine: new Int32Array(n),
@@ -235,6 +246,29 @@ export interface MetriquesGraine {
     utilisationFlotte: Record<string, number>;
     enVolMoyen: number;
   };
+  /** Entreprises simulées de production et négociants-transporteurs. */
+  entreprises: {
+    depart: number;
+    fin: number;
+    faillites: number;
+    creations: number;
+    /** Faillites rapportées au nombre d'entreprises ayant existé (départ + créations). */
+    partFaillites: number;
+  };
+  negociants: {
+    actifs: boolean;
+    depart: number;
+    fin: number;
+    faillites: number;
+    creations: number;
+    flotte: Record<Mode, number>;
+    flotteNominale: Record<Mode, number>;
+    voyages: number;
+    ordresBloques: number;
+    /** Rentabilité médiane : (trésorerie + prélèvements + valeur de revente des véhicules − capital) / capital. */
+    rentabiliteMediane: number;
+  };
+  impactCamion: number;
   production: {
     capaciteRelativeMoyenne: number;
     auPlafond: number;
@@ -247,6 +281,61 @@ function centile(valeurs: number[], q: number): number {
   if (valeurs.length === 0) return 0;
   const tri = [...valeurs].sort((a, b) => a - b);
   return tri[Math.min(tri.length - 1, Math.floor(q * tri.length))];
+}
+
+function mediane(valeurs: number[]): number {
+  if (valeurs.length === 0) return 0;
+  const tri = [...valeurs].sort((a, b) => a - b);
+  return tri[Math.floor(tri.length / 2)];
+}
+
+/** Entreprises de production et négociants : effectifs, faillites, créations, flottes, rentabilité médiane. */
+function statsEntreprises(
+  c: Collecteur,
+  etat: Etat,
+  p: Params,
+): Pick<MetriquesGraine, 'entreprises' | 'negociants'> {
+  const actives = (transport: boolean): Etat['societes'] =>
+    etat.societes.filter(
+      (x) =>
+        x.genre === 'simule' && x.etat === 'active' && (x.secteur === 'transport') === transport,
+    );
+  const negociants = actives(true);
+  const flotte: Record<Mode, number> = { route: 0, mer: 0, air: 0 };
+  for (const v of etat.vehicules) {
+    if (negociants.some((x) => x.id === v.societe)) flotte[v.mode]++;
+  }
+  const rentabilites = negociants
+    .filter((x) => x.capital > 0)
+    .map((x) => {
+      const revente = etat.vehicules
+        .filter((v) => v.societe === x.id)
+        .reduce((t, v) => t + p.vehicule[v.mode].prixAchat * p.vehicule[v.mode].revente, 0);
+      return (x.tresorerie + x.prelevements + revente - x.capital) / x.capital;
+    });
+  const k = etat.compteurs;
+  const existees = c.entreprisesDepart + k.creationsEntreprises;
+  return {
+    entreprises: {
+      depart: c.entreprisesDepart,
+      fin: actives(false).length,
+      faillites: k.faillitesEntreprises,
+      creations: k.creationsEntreprises,
+      partFaillites: existees > 0 ? k.faillitesEntreprises / existees : 0,
+    },
+    negociants: {
+      actifs: p.negociants.actifs,
+      depart: c.negociantsDepart,
+      fin: negociants.length,
+      faillites: k.faillitesNegociants,
+      creations: k.creationsNegociants,
+      flotte,
+      flotteNominale: { route: p.flotte.route, mer: p.flotte.mer, air: p.flotte.air },
+      voyages: k.voyagesNegociants,
+      ordresBloques: k.ordresBloquesNegociants,
+      rentabiliteMediane: mediane(rentabilites),
+    },
+  };
 }
 
 function oscillation(c: Collecteur, etat: Etat, p: Params): MetriquesGraine['oscillation'] {
@@ -344,6 +433,8 @@ export function calculerMetriques(
       utilisationFlotte: Object.fromEntries(MODES.map((m) => [m, c.utilisationFlotte[m] / jours])),
       enVolMoyen: c.expeditionsEnVol / jours,
     },
+    ...statsEntreprises(c, etat, p),
+    impactCamion: c.impactCamionDepart,
     production: {
       capaciteRelativeMoyenne: prodRel.length > 0 ? somme(prodRel) / prodRel.length : 1,
       auPlafond: prodRel.filter((x) => x >= p.capaciteMax * 0.99).length,

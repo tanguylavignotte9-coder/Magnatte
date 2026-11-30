@@ -1,8 +1,9 @@
 // Banc d'essai : simule le monde de façon accélérée et écrit un rapport Markdown dans rapports/.
-// Usage : npm run bench -- --graines 1,2,3 --jours 365 --budget 15
+// Usage : npm run bench -- --graines 1,2,3 --jours 90 --budget 15
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lancerBanc, paramsParDefaut, rapportMarkdown } from '@magnatte/simulation';
+import { VARIABLE_DEFINITIONS, createRegistry, setValue } from '@magnatte/shared';
+import { compilerParams, lancerBanc, rapportMarkdown } from '@magnatte/simulation';
 
 function option(nom: string, defaut: string): string {
   const i = process.argv.indexOf(`--${nom}`);
@@ -10,12 +11,12 @@ function option(nom: string, defaut: string): string {
 }
 
 const graines = option('graines', '1,2,3').split(',').map(Number);
-const jours = Number(option('jours', '365'));
+const jours = Number(option('jours', '90'));
 const budgetMinutes = Number(option('budget', '15'));
 const dossier = option('sortie', 'rapports');
 if (graines.some((g) => !Number.isInteger(g)) || !(jours > 0) || !(budgetMinutes > 0)) {
   console.error(
-    'Paramètres invalides. Exemple : npm run bench -- --graines 1,2,3 --jours 365 --budget 15',
+    'Paramètres invalides. Exemple : npm run bench -- --graines 1,2,3 --jours 90 --budget 15',
   );
   process.exit(1);
 }
@@ -23,7 +24,15 @@ if (graines.some((g) => !Number.isInteger(g)) || !(jours > 0) || !(budgetMinutes
 console.log(
   `Banc d'essai : graines ${graines.join(', ')}, ${jours} jours, budget ${budgetMinutes} min`,
 );
-const resultat = lancerBanc(paramsParDefaut(), {
+// Variables modifiées pour cette exécution : --var identifiant=valeur (répétable), sans toucher au registre du jeu.
+let registre = createRegistry(VARIABLE_DEFINITIONS);
+process.argv.forEach((a, i) => {
+  if (a !== '--var') return;
+  const [id, valeur] = (process.argv[i + 1] ?? '').split('=');
+  registre = setValue(registre, id ?? '', Number(valeur));
+  console.log(`  variable ${id} = ${valeur}`);
+});
+const resultat = lancerBanc(compilerParams(registre.values), {
   graines,
   jours,
   budgetMs: budgetMinutes * 60_000,

@@ -9,7 +9,16 @@ export interface Criteres {
   arbitrageP95Max: number;
   opportunitesMin: number;
   resteDuMondeMax: number;
+  volatiliteMin: number;
   volatiliteMax: number;
+  faillitesMax: number;
+  /** Fourchette de l'impact d'un camion plein sur le prix du marché médian. */
+  impactCamionMin: number;
+  impactCamionMax: number;
+  /** Flotte des négociants : écart maximal à la flotte nominale. */
+  flotteEcartMax: number;
+  /** Ordres bloqués rapportés aux voyages décidés. */
+  refusNegociantsMax: number;
   saturationMax: number;
   /** 95e centile de l'oscillation horaire des prix (voir `MetriquesGraine.oscillation`). */
   oscillationP95Max: number;
@@ -22,8 +31,14 @@ export const CRITERES: Criteres = {
   // Plus grand écart net entre deux lieux : les bornes de prix (0,2× à 5×) autorisent jusqu'à +2 400 %, 300 % reste loin d'un emballement.
   arbitrageP95Max: 3,
   opportunitesMin: 0.05,
-  resteDuMondeMax: 0.1,
-  volatiliteMax: 0.15,
+  resteDuMondeMax: 0.05,
+  volatiliteMin: 0.01,
+  volatiliteMax: 0.06,
+  faillitesMax: 0.2,
+  impactCamionMin: 0.01,
+  impactCamionMax: 0.03,
+  flotteEcartMax: 0.3,
+  refusNegociantsMax: 0.1,
   saturationMax: 0.05,
   oscillationP95Max: 0.02,
 };
@@ -70,8 +85,8 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
       valeur: `importations = ${pct(m.resteDuMonde.partImports)} de la consommation`,
     },
     {
-      libelle: 'Volatilité raisonnable',
-      ok: m.volatilite.moyenne <= c.volatiliteMax,
+      libelle: 'Volatilité quotidienne entre 1 et 6 %',
+      ok: m.volatilite.moyenne >= c.volatiliteMin && m.volatilite.moyenne <= c.volatiliteMax,
       valeur: `variation moyenne ${pct(m.volatilite.moyenne)} par jour`,
     },
     {
@@ -79,6 +94,36 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
       ok: m.oscillation.p95 <= c.oscillationP95Max,
       valeur: `95e centile ${pct(m.oscillation.p95)} (pire : ${m.oscillation.pire.id}, ${pct(m.oscillation.pire.valeur)})`,
     },
+    {
+      libelle: 'Un camion plein déplace le prix de 1 à 3 %',
+      ok: m.impactCamion >= c.impactCamionMin && m.impactCamion <= c.impactCamionMax,
+      valeur: `${pct(m.impactCamion)} sur le marché médian`,
+    },
+    {
+      libelle: 'Pas de vague de faillites d’entreprises simulées',
+      ok: m.entreprises.partFaillites < c.faillitesMax,
+      valeur: `${m.entreprises.faillites} faillite(s), ${m.entreprises.creations} fondation(s), ${pct(m.entreprises.partFaillites)} des entreprises`,
+    },
+    ...(m.negociants.actifs
+      ? [
+          {
+            libelle: 'Flotte des négociants stable',
+            ok: (['route', 'mer', 'air'] as const).every(
+              (mode) =>
+                Math.abs(m.negociants.flotte[mode] - m.negociants.flotteNominale[mode]) <=
+                c.flotteEcartMax * Math.max(1, m.negociants.flotteNominale[mode]),
+            ),
+            valeur: `camions ${m.negociants.flotte.route}/${m.negociants.flotteNominale.route}, cargos ${m.negociants.flotte.mer}/${m.negociants.flotteNominale.mer}, avions ${m.negociants.flotte.air}/${m.negociants.flotteNominale.air}`,
+          },
+          {
+            libelle: 'Refus d’expédition simulés bas',
+            ok:
+              m.negociants.voyages > 0 &&
+              m.negociants.ordresBloques <= c.refusNegociantsMax * m.negociants.voyages,
+            valeur: `${m.negociants.ordresBloques} ordre(s) bloqué(s) pour ${m.negociants.voyages} voyage(s)`,
+          },
+        ]
+      : []),
     {
       libelle: 'Peu de prix collés aux bornes',
       ok: m.prix.saturationHaute + m.prix.saturationBasse <= c.saturationMax,
@@ -124,6 +169,15 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
     );
     l.push(
       `- Transport : ${m.transport.expeditions} expéditions, ${m.transport.enVolMoyen.toFixed(0)} en route en moyenne ; utilisation de la flotte : camions ${pct(m.transport.utilisationFlotte['route'] ?? 0)}, cargos ${pct(m.transport.utilisationFlotte['mer'] ?? 0)}, avions ${pct(m.transport.utilisationFlotte['air'] ?? 0)} ; refus faute de véhicule : ${m.transport.refusFlotte}, faute de capacité de liaison : ${m.transport.refusLiaison}`,
+    );
+    l.push(
+      `- Entreprises simulées de production : ${m.entreprises.depart} au départ, ${m.entreprises.fin} à la fin, ${m.entreprises.faillites} faillite(s), ${m.entreprises.creations} fondation(s)`,
+    );
+    l.push(
+      `- Négociants (${m.negociants.actifs ? 'actifs' : 'ancien répartiteur central actif'}) : ${m.negociants.depart} au départ, ${m.negociants.fin} à la fin, ${m.negociants.faillites} faillite(s), ${m.negociants.creations} fondation(s) ; flotte ${m.negociants.flotte.route} camions, ${m.negociants.flotte.mer} cargos, ${m.negociants.flotte.air} avions ; rentabilité médiane ${pct(m.negociants.rentabiliteMediane)} du capital ; ${m.negociants.voyages} voyages décidés`,
+    );
+    l.push(
+      `- Oscillation horaire des prix : moyenne ${pct(m.oscillation.moyenne)}, 95e centile ${pct(m.oscillation.p95)} ; impact d'un camion plein : ${pct(m.impactCamion)}`,
     );
     l.push(
       `- Producteurs : capacité moyenne ${nombre(m.production.capaciteRelativeMoyenne)} × l’initiale ; ${m.production.auPlafond}/${m.production.producteurs} au plafond, ${m.production.auPlancher}/${m.production.producteurs} au plancher`,

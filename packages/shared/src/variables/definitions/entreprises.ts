@@ -101,7 +101,7 @@ export const VARIABLES_ENTREPRISES: readonly VariableDefinition[] = [
     '%',
     0,
     100,
-    30,
+    40,
     'Marge locale (prix de vente moins coût des intrants et des salaires) au-dessus de laquelle un emplacement attire une nouvelle entreprise simulée.',
   ),
   v(
@@ -123,7 +123,7 @@ export const VARIABLES_ENTREPRISES: readonly VariableDefinition[] = [
     '%/jour',
     0,
     100,
-    5,
+    2,
     'Chaque jour, probabilité qu’un emplacement éligible rentable accueille une nouvelle entreprise simulée (0 désactive les fondations).',
   ),
   v(
