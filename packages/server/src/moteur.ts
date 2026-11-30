@@ -1,0 +1,306 @@
+import { randomInt } from 'node:crypto';
+import { statSync } from 'node:fs';
+import {
+  cloner,
+  compilerParams,
+  creerMonde,
+  horlogeDeJeu,
+  reprendre,
+  step,
+  verifierInvariants,
+  type Etat,
+  type Params,
+} from '@magnatte/simulation';
+import { getNumber, type EtatServeur, type Registry, type VariableValues } from '@magnatte/shared';
+import { ecrireMeta, lireMeta, transaction, type Base } from './db.js';
+import { journaliser, purgerJournal } from './journal.js';
+import type { SortieLog } from './journalisation.js';
+import { creerCopie, listerCopies } from './sauvegardes.js';
+import {
+  chargerDernierSnapshot,
+  compterSnapshots,
+  dernierSnapshot,
+  ecrireSnapshot,
+  supprimerSnapshots,
+  type InfoSnapshot,
+} from './snapshots.js';
+
+export interface OptionsMoteur {
+  db: Base;
+  /** Fichier de la base (pour en mesurer la taille) ; `null` en mémoire. */
+  fichierBase: string | null;
+  dossierCopies: string;
+  registre: Registry;
+  /** Horloge réelle injectée (ms depuis l'époque Unix). */
+  maintenant: () => number;
+  /** Horloge monotone pour mesurer la durée des ticks (ms). */
+  chrono?: () => number;
+  log: SortieLog;
+}
+
+const FENETRE_DUREE_TICK = 60;
+
+/**
+ * Moteur côté serveur : fait avancer la simulation d'un tick par période réelle, relit les variables à
+ * chaque tick, écrit snapshots et copies, et reprend après un arrêt sans rattraper le temps perdu.
+ */
+export class Moteur {
+  etat: Etat;
+  registre: Registry;
+  private valeursActives: VariableValues;
+  private params: Params;
+  private parametresPour: Registry | null = null;
+  private minuteur: NodeJS.Timeout | undefined;
+  private dernierTickMs: number;
+  private dernierSnapshotMs: number;
+  private derniereCopieMs: number;
+  private readonly durees: number[] = [];
+  erreursTick = 0;
+  readonly demarreLe: number;
+
+  private readonly db: Base;
+  private readonly chrono: () => number;
+
+  constructor(private readonly options: OptionsMoteur) {
+    this.db = options.db;
+    this.chrono = options.chrono ?? (() => performance.now());
+    this.registre = options.registre;
+    this.valeursActives = { ...options.registre.values };
+    this.demarreLe = options.maintenant();
+    this.dernierTickMs = this.demarreLe;
+
+    const charge = chargerDernierSnapshot(this.db, (m) => options.log.erreur(m));
+    if (charge === null) {
+      this.params = this.compiler();
+      this.etat = creerMonde(getNumber(this.registre, 'monde.graine'), this.params, this.demarreLe);
+      options.log.info(`Nouveau monde créé (graine ${this.etat.graine}).`);
+      this.ecrireSnapshotMonde();
+    } else {
+      this.etat = reprendre(charge.etat, this.demarreLe);
+      this.params = this.compiler();
+      options.log.info(
+        `Monde repris au tick ${this.etat.tick} (snapshot du ${new Date(charge.info.creeLe).toISOString()}), sans rattraper le temps perdu.`,
+      );
+      journaliser(this.db, this.demarreLe, 'reprise', 'serveur', { tick: this.etat.tick });
+    }
+    this.dernierSnapshotMs = dernierSnapshot(this.db)?.creeLe ?? this.demarreLe;
+    this.derniereCopieMs = Number(lireMeta(this.db, 'derniere_copie') ?? 0);
+  }
+
+  /** Valeurs utilisées par la simulation : les variables « redémarrage requis » restent figées. */
+  private valeursEffectives(): VariableValues {
+    const valeurs = { ...this.registre.values };
+    for (const d of this.registre.definitions) {
+      if (d.restartRequired) valeurs[d.id] = this.valeursActives[d.id] ?? d.defaultValue;
+    }
+    return valeurs;
+  }
+
+  private compiler(): Params {
+    this.parametresPour = this.registre;
+    return compilerParams(this.valeursEffectives());
+  }
+
+  /** Remplace le registre (modification de variable) : pris en compte au prochain tick. */
+  definirRegistre(registre: Registry): void {
+    this.registre = registre;
+  }
+
+  /** Variables « redémarrage requis » dont la valeur choisie diffère de la partie en cours. */
+  enAttente(id: string): boolean {
+    const def = this.registre.definitions.find((d) => d.id === id);
+    return (
+      def !== undefined &&
+      def.restartRequired &&
+      this.registre.values[id] !== (this.valeursActives[id] ?? def.defaultValue)
+    );
+  }
+
+  private get dureeTickMs(): number {
+    return getNumber(this.registre, 'systeme.duree_tick') * 1000;
+  }
+
+  /** Avance la simulation d'un tick. Une erreur est journalisée et le tick sauté : le serveur continue. */
+  tick(): void {
+    const debut = this.chrono();
+    const maintenant = this.options.maintenant();
+    const enRetard = maintenant - this.dernierTickMs > 3 * this.dureeTickMs;
+    this.dernierTickMs = maintenant;
+    if (this.parametresPour !== this.registre) {
+      try {
+        this.params = this.compiler();
+      } catch (erreur) {
+        this.options.log.erreur(
+          `Variables inutilisables, anciens paramètres conservés : ${String(erreur)}`,
+        );
+        this.parametresPour = this.registre;
+      }
+    }
+    const avant = cloner(this.etat);
+    try {
+      step(this.etat, this.params);
+    } catch (erreur) {
+      this.erreursTick += 1;
+      this.etat = avant;
+      this.etat.tick += 1;
+      this.options.log.erreur(`Erreur au tick ${this.etat.tick}, tick sauté : ${String(erreur)}`);
+      journaliser(this.db, maintenant, 'erreur_tick', 'serveur', {
+        tick: this.etat.tick,
+        message: String(erreur),
+      });
+    }
+    // Après une veille ou un blocage, on recale l'horloge de jeu : les ticks manqués sont sautés.
+    if (enRetard) {
+      reprendre(this.etat, maintenant);
+      this.options.log.info('Retard détecté : horloge de jeu recalée, ticks manqués sautés.');
+    }
+    this.durees.push(this.chrono() - debut);
+    if (this.durees.length > FENETRE_DUREE_TICK) this.durees.shift();
+  }
+
+  /** Tâches périodiques : snapshot, copie de la base, purge. Une erreur est journalisée sans arrêter le jeu. */
+  maintenance(): void {
+    const maintenant = this.options.maintenant();
+    try {
+      if (
+        maintenant - this.dernierSnapshotMs >=
+        getNumber(this.registre, 'systeme.frequence_sauvegarde') * 60_000
+      ) {
+        this.ecrireSnapshotMonde();
+      }
+      if (
+        maintenant - this.derniereCopieMs >=
+        getNumber(this.registre, 'systeme.frequence_copie_base') * 3_600_000
+      ) {
+        this.copierBase();
+      }
+      purgerJournal(this.db);
+    } catch (erreur) {
+      this.options.log.erreur(`Erreur de maintenance : ${String(erreur)}`);
+    }
+  }
+
+  ecrireSnapshotMonde(): InfoSnapshot {
+    const info = ecrireSnapshot(
+      this.db,
+      this.etat,
+      this.options.maintenant(),
+      getNumber(this.registre, 'systeme.snapshots_conserves'),
+    );
+    this.dernierSnapshotMs = info.creeLe;
+    return info;
+  }
+
+  copierBase(): string {
+    const maintenant = this.options.maintenant();
+    const nom = creerCopie(
+      this.db,
+      this.options.dossierCopies,
+      maintenant,
+      getNumber(this.registre, 'systeme.copies_conservees'),
+    );
+    this.derniereCopieMs = maintenant;
+    ecrireMeta(this.db, 'derniere_copie', String(maintenant));
+    return nom;
+  }
+
+  /** Nouvelle partie : copie de sécurité, nouveau monde (toutes les variables prises en compte), anciens snapshots effacés. */
+  nouvellePartie(graine: number | undefined, acteur: string): number {
+    this.copierBase();
+    const nouvelleGraine = graine ?? randomInt(1, 2_147_483_647);
+    this.valeursActives = { ...this.registre.values };
+    this.params = this.compiler();
+    const maintenant = this.options.maintenant();
+    this.etat = creerMonde(nouvelleGraine, this.params, maintenant);
+    this.dernierTickMs = maintenant;
+    transaction(this.db, () => {
+      supprimerSnapshots(this.db);
+      this.ecrireSnapshotMonde();
+      journaliser(this.db, maintenant, 'nouvelle_partie', acteur, { graine: nouvelleGraine });
+    });
+    return nouvelleGraine;
+  }
+
+  /** Vérifie les invariants du monde (utile aux tests et au diagnostic). */
+  invariants(): string[] {
+    return verifierInvariants(this.etat, this.params);
+  }
+
+  /** Démarre la boucle : un tick à chaque période réelle, alignée sur l'horloge (minute pleine par défaut). */
+  demarrer(): void {
+    const planifier = (): void => {
+      const periode = this.dureeTickMs;
+      const maintenant = this.options.maintenant();
+      const delai = periode - (maintenant % periode);
+      this.minuteur = setTimeout(() => {
+        try {
+          this.tick();
+          this.maintenance();
+        } catch (erreur) {
+          this.options.log.erreur(`Erreur de boucle : ${String(erreur)}`);
+        }
+        planifier();
+      }, delai);
+    };
+    planifier();
+  }
+
+  /** Arrête la boucle et écrit un dernier snapshot. */
+  arreter(): void {
+    if (this.minuteur !== undefined) clearTimeout(this.minuteur);
+    this.minuteur = undefined;
+    try {
+      this.ecrireSnapshotMonde();
+    } catch (erreur) {
+      this.options.log.erreur(`Snapshot final impossible : ${String(erreur)}`);
+    }
+  }
+
+  dureeMoyenneTickMs(): number {
+    if (this.durees.length === 0) return 0;
+    return this.durees.reduce((a, b) => a + b, 0) / this.durees.length;
+  }
+
+  etatServeur(joueursConnectes: number): EtatServeur {
+    const horloge = horlogeDeJeu(this.etat);
+    const dernier = dernierSnapshot(this.db);
+    let tailleBase = 0;
+    if (this.options.fichierBase !== null) {
+      for (const suffixe of ['', '-wal']) {
+        try {
+          tailleBase += statSync(this.options.fichierBase + suffixe).size;
+        } catch {
+          /* fichier absent */
+        }
+      }
+    }
+    return {
+      tick: this.etat.tick,
+      jour: this.etat.jour,
+      heureJeu: horloge.heure,
+      dateJeu: horloge.date,
+      graine: this.etat.graine,
+      dernierSnapshot:
+        dernier === null
+          ? null
+          : { tick: dernier.tick, creeLe: dernier.creeLe, taille: dernier.taille },
+      nbSnapshots: compterSnapshots(this.db),
+      derniereCopie: this.derniereCopieMs > 0 ? this.derniereCopieMs : null,
+      tailleBase,
+      dureeMoyenneTickMs: this.dureeMoyenneTickMs(),
+      erreursTick: this.erreursTick,
+      joueursConnectes,
+      demarreLe: this.demarreLe,
+    };
+  }
+
+  /** Nombre de copies présentes (diagnostic). */
+  nbCopies(): number {
+    return listerCopies(this.options.dossierCopies).length;
+  }
+
+  /** Paramètres compilés utilisés par la simulation. */
+  get parametres(): Params {
+    return this.params;
+  }
+}

@@ -1,5 +1,11 @@
 import { VALUES_FORMAT_VERSION, parseJson, parseValuesObject, withValues } from './registry.js';
-import { RegistryError, type Registry, type VariableValues } from './types.js';
+import {
+  RegistryError,
+  type Registry,
+  type VariableDefinition,
+  type VariableValue,
+  type VariableValues,
+} from './types.js';
 
 /** Un preset est un jeu de valeurs nommé, stocké en JSON. */
 export interface Preset {
@@ -54,4 +60,30 @@ export function parsePreset(json: string): Preset {
     name,
     values: parseValuesObject(values, 'Preset') as VariableValues,
   };
+}
+
+/** Une différence entre deux jeux de valeurs. */
+export interface DifferenceValeur {
+  id: string;
+  libelle: string;
+  a: VariableValue;
+  b: VariableValue;
+}
+
+/**
+ * Compare deux jeux de valeurs (les variables absentes valent leur défaut) et liste les différences,
+ * dans l'ordre des déclarations.
+ */
+export function comparerValeurs(
+  definitions: readonly VariableDefinition[],
+  a: Readonly<VariableValues>,
+  b: Readonly<VariableValues>,
+): DifferenceValeur[] {
+  const differences: DifferenceValeur[] = [];
+  for (const def of definitions) {
+    const va = a[def.id] ?? def.defaultValue;
+    const vb = b[def.id] ?? def.defaultValue;
+    if (va !== vb) differences.push({ id: def.id, libelle: def.label, a: va, b: vb });
+  }
+  return differences;
 }

@@ -1,32 +1,47 @@
 import './style.css';
-import { connect, webSocketUrl, type ConnectionState } from './connection.js';
+import type { SessionInfo } from '@magnatte/shared';
+import { pageAccueil, pageConnexion, type RappelsAccueil } from './accueil.js';
+import { pageAdmin } from './admin/admin.js';
+import { lire } from './api.js';
 
-const TEXTES: Record<ConnectionState, string> = {
-  connexion: 'Connexion en cours…',
-  connecte: 'Connecté',
-  deconnecte: 'Déconnecté : nouvelle tentative…',
+const racine = document.getElementById('app');
+if (racine === null) throw new Error('Élément manquant : app');
+
+let session: SessionInfo | null = null;
+let nettoyage: (() => void) | null = null;
+
+const rappels: RappelsAccueil = {
+  surSession: (nouvelle) => {
+    session = nouvelle;
+    afficher();
+  },
+  verifierSession: () => {
+    void lire<SessionInfo>('/api/session')
+      .then((s) => {
+        if (!s.connecte) rappels.surSession(s);
+      })
+      .catch(() => undefined);
+  },
 };
 
-function element(id: string): HTMLElement {
-  const found = document.getElementById(id);
-  if (found === null) throw new Error(`Élément manquant : ${id}`);
-  return found;
+function afficher(): void {
+  nettoyage?.();
+  nettoyage = null;
+  if (session === null) return;
+  const compte = session.compte;
+  if (compte === null) {
+    pageConnexion(racine as HTMLElement, session, rappels);
+  } else if (location.hash.startsWith('#/admin') && compte.role === 'admin') {
+    nettoyage = pageAdmin(racine as HTMLElement, compte);
+  } else {
+    nettoyage = pageAccueil(racine as HTMLElement, compte, rappels);
+  }
 }
 
-const connexion = element('connexion');
-const connexionTexte = element('connexion-texte');
-const heure = element('heure');
-const date = element('date');
+window.addEventListener('hashchange', afficher);
 
-connect(webSocketUrl(window.location), {
-  onState: (state) => {
-    connexion.dataset['etat'] = state;
-    connexionTexte.textContent = TEXTES[state];
-  },
-  onMessage: (message) => {
-    if (message.type === 'heure') {
-      heure.textContent = message.heure;
-      date.textContent = message.date;
-    }
-  },
-});
+lire<SessionInfo>('/api/session')
+  .then(rappels.surSession)
+  .catch(() => {
+    racine.textContent = 'Le serveur ne répond pas. Rechargez la page dans un instant.';
+  });

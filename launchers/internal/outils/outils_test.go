@@ -173,3 +173,19 @@ func TestEstRacineProjet(t *testing.T) {
 		t.Fatal("racine valide")
 	}
 }
+
+func TestPremierLancement(t *testing.T) {
+	racine := t.TempDir()
+	if !PremierLancement(racine) {
+		t.Fatal("sans base de données, c'est un premier lancement")
+	}
+	if err := os.MkdirAll(filepath.Join(racine, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(racine, "data", "magnatte.db"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if PremierLancement(racine) {
+		t.Fatal("avec une base de données, ce n'est plus un premier lancement")
+	}
+}

@@ -1,0 +1,562 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  BIENS,
+  CONFIRMATION_NOUVELLE_PARTIE,
+  RegistryError,
+  assertValidPresetName,
+  createPreset,
+  type CompteInfo,
+  type LieuDetail,
+  type LieuResume,
+  type PresetInfo,
+  type Registry,
+  type SessionInfo,
+  type VariableInfo,
+  type VariableValues,
+} from '@magnatte/shared';
+import { habitants } from '@magnatte/simulation';
+import type { Comptes } from './comptes.js';
+import type { Base } from './db.js';
+import { ErreurMetier } from './erreurs.js';
+import {
+  adresseClient,
+  champTexte,
+  cookieEffacement,
+  cookieSession,
+  envoyerJson,
+  jetonDeSession,
+  lireCorps,
+  origineAutorisee,
+} from './http-utils.js';
+import type { CodeInitialisation } from './initialisation.js';
+import type { SortieLog } from './journalisation.js';
+import { Limiteur, messageAttente } from './limiteur.js';
+import type { Moteur } from './moteur.js';
+import { listPresets, loadPreset } from './presets-files.js';
+import {
+  appliquerValeursPreset,
+  differences,
+  enregistrerPresetBase,
+  lireHistorique,
+  lirePresetBase,
+  listerPresetsBase,
+  modifierVariable,
+  reinitialiserVariable,
+  supprimerPresetBase,
+} from './variables-store.js';
+
+export interface DependancesApi {
+  db: Base;
+  comptes: Comptes;
+  codeInit: CodeInitialisation;
+  moteur: Moteur;
+  dossierPresets: string;
+  maintenant: () => number;
+  log: SortieLog;
+  limiteConnexion: Limiteur;
+  limiteInitialisation: Limiteur;
+  limiteCreation: Limiteur;
+  joueursConnectes: () => number;
+  /** Ferme les connexions WebSocket d'un compte (session révoquée ou compte désactivé). */
+  fermerConnexions: (compteId: number) => void;
+}
+
+interface Contexte {
+  req: IncomingMessage;
+  res: ServerResponse;
+  compte: CompteInfo | null;
+  jeton: string | undefined;
+  ip: string;
+  parametres: URLSearchParams;
+  corps: () => Promise<Record<string, unknown>>;
+}
+
+type Gestionnaire = (c: Contexte, correspondance: RegExpMatchArray) => Promise<unknown>;
+
+interface Route {
+  methode: 'GET' | 'POST';
+  motif: RegExp;
+  gestionnaire: Gestionnaire;
+}
+
+const entierPositif = (valeur: unknown, nom: string): number => {
+  if (typeof valeur !== 'number' || !Number.isInteger(valeur) || valeur < 1) {
+    throw new ErreurMetier(`« ${nom} » doit être un entier positif.`);
+  }
+  return valeur;
+};
+
+/** Construit le routeur de l'API. Retourne `true` si la requête était pour l'API. */
+export function creerApi(
+  d: DependancesApi,
+): (
+  req: IncomingMessage,
+  res: ServerResponse,
+  chemin: string,
+  requete: URLSearchParams,
+) => Promise<boolean> {
+  const registre = (): Registry => d.moteur.registre;
+  const nomActeur = (c: Contexte): string => c.compte?.nom ?? 'inconnu';
+
+  const infoSession = (compte: CompteInfo | null): SessionInfo => ({
+    connecte: compte !== null,
+    initialisationRequise: d.comptes.nombre() === 0 && d.codeInit.actif,
+    compte,
+  });
+
+  const ouvrirSession = (c: Contexte, compte: CompteInfo): CompteInfo => {
+    const { jeton, expireLe } = d.comptes.ouvrirSession(compte.id);
+    c.res.setHeader(
+      'Set-Cookie',
+      cookieSession(c.req, jeton, Math.floor((expireLe - d.maintenant()) / 1000)),
+    );
+    return compte;
+  };
+
+  const verifierLimite = (limiteur: Limiteur, cles: string[]): void => {
+    const attente = Math.max(...cles.map((cle) => limiteur.attente(cle)));
+    if (attente > 0) throw new ErreurMetier(messageAttente(attente), 429);
+  };
+
+  // ---------- Comptes et session ----------
+
+  const routes: Route[] = [
+    {
+      methode: 'GET',
+      motif: /^\/api\/session$/,
+      gestionnaire: async (c) => Promise.resolve(infoSession(c.compte)),
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/initialisation$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const cle = `init:${c.ip}`;
+        if (!d.codeInit.actif || d.comptes.nombre() > 0) {
+          throw new ErreurMetier('L’initialisation n’est pas disponible.', 403);
+        }
+        verifierLimite(d.limiteInitialisation, [cle]);
+        const code = champTexte(corps, 'code', 50);
+        if (!d.codeInit.verifier(code)) {
+          d.limiteInitialisation.enregistrer(cle);
+          throw new ErreurMetier('Code d’initialisation incorrect.', 403);
+        }
+        const compte = await d.comptes.creer(
+          corps['nom'],
+          corps['motDePasse'],
+          'admin',
+          'initialisation',
+          true,
+          // Dernière vérification, synchrone avec l'insertion : un seul compte peut naître du code.
+          () => {
+            if (!d.codeInit.verifier(code)) {
+              throw new ErreurMetier('Code d’initialisation incorrect.', 403);
+            }
+          },
+        );
+        d.codeInit.consommer();
+        d.log.info(
+          `Compte administrateur « ${compte.nom} » créé : le code d’initialisation est désormais invalide.`,
+        );
+        ouvrirSession(c, compte);
+        return infoSession(compte);
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/connexion$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const nom =
+          typeof corps['nom'] === 'string' ? corps['nom'].trim().toLowerCase().slice(0, 64) : '';
+        const cles = [`ip:${c.ip}`, `nom:${nom}`];
+        verifierLimite(d.limiteConnexion, cles);
+        let compte: CompteInfo;
+        try {
+          compte = await d.comptes.authentifier(corps['nom'], corps['motDePasse']);
+        } catch (erreur) {
+          if (erreur instanceof ErreurMetier && erreur.statut === 401) {
+            for (const cle of cles) d.limiteConnexion.enregistrer(cle);
+          }
+          throw erreur;
+        }
+        d.limiteConnexion.effacer(`nom:${nom}`);
+        ouvrirSession(c, compte);
+        return infoSession(compte);
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/deconnexion$/,
+      gestionnaire: async (c) => {
+        if (c.jeton !== undefined) d.comptes.fermerSession(c.jeton);
+        c.res.setHeader('Set-Cookie', cookieEffacement(c.req));
+        return Promise.resolve(infoSession(null));
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/mot-de-passe$/,
+      gestionnaire: async (c) => {
+        const compte = exiger(c);
+        const corps = await c.corps();
+        await d.comptes.changerMotDePasse(
+          compte.id,
+          corps['actuel'],
+          corps['nouveau'],
+          c.jeton as string,
+        );
+        return { ok: true };
+      },
+    },
+    // ---------- Admin : variables ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/variables$/,
+      gestionnaire: async () => Promise.resolve(listeVariables()),
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/variables\/modifier$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const id = champTexte(corps, 'id');
+        d.moteur.definirRegistre(
+          modifierVariable(d.db, registre(), id, corps['valeur'], nomActeur(c), d.maintenant()),
+        );
+        return listeVariables().find((v) => v.id === id);
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/variables\/defaut$/,
+      gestionnaire: async (c) => {
+        const id = champTexte(await c.corps(), 'id');
+        d.moteur.definirRegistre(
+          reinitialiserVariable(d.db, registre(), id, nomActeur(c), d.maintenant()),
+        );
+        return listeVariables().find((v) => v.id === id);
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/historique$/,
+      gestionnaire: async (c) => {
+        const limite = Number(c.parametres.get('limite') ?? 100);
+        const avant = c.parametres.get('avant');
+        return Promise.resolve(
+          lireHistorique(d.db, registre().definitions, {
+            variable: c.parametres.get('variable') ?? '',
+            auteur: c.parametres.get('auteur') ?? '',
+            limite: Number.isFinite(limite) ? limite : 100,
+            ...(avant !== null && Number.isFinite(Number(avant)) ? { avant: Number(avant) } : {}),
+          }),
+        );
+      },
+    },
+    // ---------- Admin : presets ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/presets$/,
+      gestionnaire: async () => Promise.resolve(await listerPresets()),
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/presets\/enregistrer$/,
+      gestionnaire: async (c) => {
+        const nom = champTexte(await c.corps(), 'nom', 80).trim();
+        await verifierNomLibre(nom);
+        enregistrerPresetBase(
+          d.db,
+          nom,
+          createPreset(registre(), nom).values,
+          nomActeur(c),
+          d.maintenant(),
+        );
+        return listerPresets();
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/presets\/charger$/,
+      gestionnaire: async (c) => {
+        const nom = champTexte(await c.corps(), 'nom', 80);
+        const valeurs = await valeursPreset(nom);
+        d.moteur.definirRegistre(
+          appliquerValeursPreset(d.db, registre(), nom, valeurs, nomActeur(c), d.maintenant()),
+        );
+        return listeVariables();
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/presets\/dupliquer$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const nom = champTexte(corps, 'nom', 80);
+        const nouveau = champTexte(corps, 'nouveauNom', 80).trim();
+        await verifierNomLibre(nouveau);
+        enregistrerPresetBase(
+          d.db,
+          nouveau,
+          await valeursPreset(nom),
+          nomActeur(c),
+          d.maintenant(),
+        );
+        return listerPresets();
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/presets\/supprimer$/,
+      gestionnaire: async (c) => {
+        const nom = champTexte(await c.corps(), 'nom', 80);
+        if ((await listPresets(d.dossierPresets)).includes(nom)) {
+          throw new ErreurMetier('Les presets d’usine ne peuvent pas être supprimés.', 403);
+        }
+        if (!supprimerPresetBase(d.db, nom)) throw new ErreurMetier('Preset introuvable.', 404);
+        return listerPresets();
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/presets\/comparer$/,
+      gestionnaire: async (c) => {
+        const a = c.parametres.get('a') ?? '';
+        const b = c.parametres.get('b') ?? '';
+        if (a === '' || b === '')
+          throw new ErreurMetier('Choisissez deux jeux de valeurs à comparer.');
+        return differences(registre().definitions, await valeursPreset(a), await valeursPreset(b));
+      },
+    },
+    // ---------- Admin : comptes ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/comptes$/,
+      gestionnaire: async () => Promise.resolve(d.comptes.lister()),
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/comptes\/creer$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        verifierLimite(d.limiteCreation, ['creation']);
+        d.limiteCreation.enregistrer('creation');
+        const role = corps['role'] === 'admin' ? 'admin' : 'joueur';
+        await d.comptes.creer(corps['nom'], corps['motDePasse'], role, nomActeur(c));
+        return d.comptes.lister();
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/comptes\/(activer|desactiver)$/,
+      gestionnaire: async (c, m) => {
+        const id = entierPositif((await c.corps())['id'], 'id');
+        d.comptes.definirActif(id, m[1] === 'activer', exiger(c));
+        if (m[1] === 'desactiver') d.fermerConnexions(id);
+        return d.comptes.lister();
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/comptes\/mot-de-passe$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const id = entierPositif(corps['id'], 'id');
+        await d.comptes.reinitialiserMotDePasse(id, corps['motDePasse'], nomActeur(c));
+        d.fermerConnexions(id);
+        return { ok: true };
+      },
+    },
+    // ---------- Admin : serveur et monde ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/etat$/,
+      gestionnaire: async () => Promise.resolve(d.moteur.etatServeur(d.joueursConnectes())),
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/monde$/,
+      gestionnaire: async () => Promise.resolve(listeLieux()),
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/monde\/(\d+)$/,
+      gestionnaire: async (_c, m) => Promise.resolve(detailLieu(Number(m[1]))),
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/snapshot$/,
+      gestionnaire: async (c) => {
+        const info = d.moteur.ecrireSnapshotMonde();
+        d.log.info(`Snapshot forcé par ${nomActeur(c)} (tick ${info.tick}).`);
+        return Promise.resolve(d.moteur.etatServeur(d.joueursConnectes()));
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/sauvegarde$/,
+      gestionnaire: async (c) => {
+        const nom = d.moteur.copierBase();
+        d.log.info(`Copie de la base « ${nom} » créée par ${nomActeur(c)}.`);
+        return Promise.resolve({ nom });
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/nouvelle-partie$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        if (corps['confirmation'] !== CONFIRMATION_NOUVELLE_PARTIE) {
+          throw new ErreurMetier(
+            `Confirmation manquante : saisissez « ${CONFIRMATION_NOUVELLE_PARTIE} ».`,
+          );
+        }
+        const graine =
+          corps['graine'] === undefined || corps['graine'] === ''
+            ? undefined
+            : entierPositif(corps['graine'], 'graine');
+        if (graine !== undefined && graine > 2_147_483_647) {
+          throw new ErreurMetier('La graine ne peut pas dépasser 2 147 483 647.');
+        }
+        const nouvelle = d.moteur.nouvellePartie(graine, nomActeur(c));
+        d.log.info(`Nouvelle partie démarrée par ${nomActeur(c)} (graine ${nouvelle}).`);
+        return Promise.resolve(d.moteur.etatServeur(d.joueursConnectes()));
+      },
+    },
+  ];
+
+  function exiger(c: Contexte): CompteInfo {
+    if (c.compte === null) throw new ErreurMetier('Connexion requise.', 401);
+    return c.compte;
+  }
+
+  function listeVariables(): VariableInfo[] {
+    const r = registre();
+    return r.definitions.map((def) => ({
+      id: def.id,
+      libelle: def.label,
+      categorie: def.category,
+      type: def.type,
+      unite: def.unit,
+      min: def.min,
+      max: def.max,
+      defaut: def.defaultValue,
+      description: def.description,
+      redemarrage: def.restartRequired,
+      valeur: r.values[def.id] ?? def.defaultValue,
+      modifiee: r.values[def.id] !== def.defaultValue,
+      enAttente: d.moteur.enAttente(def.id),
+    }));
+  }
+
+  async function listerPresets(): Promise<PresetInfo[]> {
+    const usine = await listPresets(d.dossierPresets);
+    return [
+      ...usine.map((nom) => ({ nom, usine: true })),
+      ...listerPresetsBase(d.db).map((nom) => ({ nom, usine: false })),
+    ];
+  }
+
+  async function verifierNomLibre(nom: string): Promise<void> {
+    try {
+      assertValidPresetName(nom);
+    } catch (erreur) {
+      throw new ErreurMetier((erreur as Error).message);
+    }
+    if ((await listerPresets()).some((p) => p.nom === nom)) {
+      throw new ErreurMetier('Un preset porte déjà ce nom.', 409);
+    }
+  }
+
+  /** Valeurs d'un preset : `@courant`, preset enregistré, ou preset d'usine (fichier). */
+  async function valeursPreset(nom: string): Promise<VariableValues> {
+    if (nom === '@courant') return { ...registre().values };
+    const enregistre = lirePresetBase(d.db, nom);
+    if (enregistre !== null) return enregistre;
+    try {
+      return (await loadPreset(d.dossierPresets, nom)).values;
+    } catch (erreur) {
+      if (erreur instanceof RegistryError) throw new ErreurMetier(erreur.message, 404);
+      throw erreur;
+    }
+  }
+
+  function listeLieux(): LieuResume[] {
+    return d.moteur.etat.carte.lieux.map((l) => ({
+      id: l.id,
+      nom: l.nom,
+      type: l.type,
+      habitants: Math.round(habitants(l, d.moteur.parametres) * 1000),
+    }));
+  }
+
+  function detailLieu(id: number): LieuDetail {
+    const lieu = d.moteur.etat.carte.lieux[id];
+    if (lieu === undefined) throw new ErreurMetier('Lieu introuvable.', 404);
+    const g = BIENS.length;
+    return {
+      id: lieu.id,
+      nom: lieu.nom,
+      type: lieu.type,
+      habitants: Math.round(habitants(lieu, d.moteur.parametres) * 1000),
+      marches: BIENS.map((bien, i) => {
+        const marche = d.moteur.etat.marches[id * g + i];
+        return {
+          bien: bien.id,
+          nom: bien.nom,
+          stock: marche?.stock ?? 0,
+          prix: marche?.prix ?? 0,
+          prixBase: d.moteur.parametres.biens[i]?.prixBase ?? 0,
+        };
+      }),
+    };
+  }
+
+  return async (req, res, chemin, requete) => {
+    if (!chemin.startsWith('/api/')) return false;
+    try {
+      const methode = req.method ?? 'GET';
+      if (methode !== 'GET' && methode !== 'POST') {
+        throw new ErreurMetier('Méthode non autorisée.', 405);
+      }
+      if (methode === 'POST' && !origineAutorisee(req)) {
+        throw new ErreurMetier('Origine de la requête refusée.', 403);
+      }
+      const jeton = jetonDeSession(req);
+      const contexte: Contexte = {
+        req,
+        res,
+        compte: d.comptes.compteDeSession(jeton),
+        jeton,
+        ip: adresseClient(req),
+        parametres: requete,
+        corps: () => lireCorps(req),
+      };
+      // Toute route d'administration exige un admin, avant même de chercher la route.
+      if (chemin.startsWith('/api/admin/')) {
+        if (contexte.compte === null) throw new ErreurMetier('Connexion requise.', 401);
+        if (contexte.compte.role !== 'admin') {
+          throw new ErreurMetier('Accès réservé aux administrateurs.', 403);
+        }
+      }
+      for (const route of routes) {
+        const correspondance = route.motif.exec(chemin);
+        if (route.methode !== methode || correspondance === null) continue;
+        envoyerJson(res, 200, await route.gestionnaire(contexte, correspondance));
+        return true;
+      }
+      throw new ErreurMetier('Ressource introuvable.', 404);
+    } catch (erreur) {
+      if (erreur instanceof ErreurMetier) {
+        envoyerJson(res, erreur.statut, { erreur: erreur.message });
+      } else if (erreur instanceof RegistryError) {
+        envoyerJson(res, 400, { erreur: erreur.message });
+      } else {
+        d.log.erreur(`Erreur d’API : ${String(erreur)}`);
+        envoyerJson(res, 500, { erreur: 'Erreur interne du serveur.' });
+      }
+      return true;
+    }
+  };
+}

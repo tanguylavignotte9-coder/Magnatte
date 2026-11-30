@@ -1,0 +1,117 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export type Base = DatabaseSync;
+
+/**
+ * Migrations de schéma : l'indice + 1 est la version (stockée dans `PRAGMA user_version`).
+ * Ne jamais modifier une migration publiée : en ajouter une.
+ */
+export const MIGRATIONS_BASE: readonly string[] = [
+  `
+  CREATE TABLE meta (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
+  CREATE TABLE snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tick INTEGER NOT NULL,
+    graine INTEGER NOT NULL,
+    cree_le INTEGER NOT NULL,
+    empreinte TEXT NOT NULL,
+    donnees TEXT NOT NULL
+  );
+  CREATE TABLE variables (id TEXT PRIMARY KEY, valeur TEXT NOT NULL);
+  CREATE TABLE historique_variables (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quand INTEGER NOT NULL,
+    auteur TEXT NOT NULL,
+    variable TEXT NOT NULL,
+    ancienne TEXT,
+    nouvelle TEXT,
+    origine TEXT NOT NULL
+  );
+  CREATE INDEX historique_variable ON historique_variables (variable, id);
+  CREATE TABLE journal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quand INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    acteur TEXT NOT NULL,
+    details TEXT NOT NULL
+  );
+  CREATE TABLE comptes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    mot_de_passe TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('joueur', 'admin')),
+    actif INTEGER NOT NULL DEFAULT 1,
+    cree_le INTEGER NOT NULL
+  );
+  CREATE TABLE sessions (
+    jeton TEXT PRIMARY KEY,
+    compte_id INTEGER NOT NULL REFERENCES comptes (id) ON DELETE CASCADE,
+    cree_le INTEGER NOT NULL,
+    expire_le INTEGER NOT NULL
+  );
+  CREATE TABLE presets (
+    nom TEXT PRIMARY KEY,
+    valeurs TEXT NOT NULL,
+    auteur TEXT NOT NULL,
+    cree_le INTEGER NOT NULL
+  );
+  `,
+];
+
+/** Exécute `fn` dans une transaction : tout est écrit, ou rien. Réentrant. */
+export function transaction<T>(db: Base, fn: () => T): T {
+  if (db.isTransaction) return fn();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const resultat = fn();
+    db.exec('COMMIT');
+    return resultat;
+  } catch (erreur) {
+    db.exec('ROLLBACK');
+    throw erreur;
+  }
+}
+
+/** Applique les migrations manquantes, chacune dans sa propre transaction. */
+export function migrerBase(db: Base, migrations: readonly string[] = MIGRATIONS_BASE): void {
+  const ligne = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
+  const actuelle = ligne?.user_version ?? 0;
+  if (actuelle > migrations.length) {
+    throw new Error(
+      `La base est de version ${actuelle}, plus récente que ce programme (${migrations.length}).`,
+    );
+  }
+  for (let version = actuelle; version < migrations.length; version++) {
+    transaction(db, () => {
+      db.exec(migrations[version] as string);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
+}
+
+/** Ouvre (et crée au besoin) la base. `:memory:` pour les tests. */
+export function ouvrirBase(chemin: string): Base {
+  if (chemin !== ':memory:') mkdirSync(dirname(chemin), { recursive: true });
+  const db = new DatabaseSync(chemin);
+  // WAL + synchronous FULL : un arrêt brutal laisse la dernière transaction validée, jamais un état partiel.
+  db.exec('PRAGMA journal_mode = WAL');
+  db.exec('PRAGMA synchronous = FULL');
+  db.exec('PRAGMA foreign_keys = ON');
+  db.exec('PRAGMA busy_timeout = 5000');
+  migrerBase(db);
+  return db;
+}
+
+export function lireMeta(db: Base, cle: string): string | null {
+  const ligne = db.prepare('SELECT valeur FROM meta WHERE cle = ?').get(cle) as
+    { valeur: string } | undefined;
+  return ligne?.valeur ?? null;
+}
+
+export function ecrireMeta(db: Base, cle: string, valeur: string): void {
+  db.prepare(
+    'INSERT INTO meta (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur',
+  ).run(cle, valeur);
+}

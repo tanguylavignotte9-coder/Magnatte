@@ -154,3 +154,10 @@ func Toucher(chemin string) error {
 	now := time.Now()
 	return os.Chtimes(chemin, now, now)
 }
+
+// PremierLancement indique si la base de données du jeu n'existe pas encore : le serveur affiche alors
+// un code d'initialisation à usage unique, nécessaire pour créer le compte administrateur.
+func PremierLancement(racine string) bool {
+	_, err := os.Stat(filepath.Join(racine, "data", "magnatte.db"))
+	return err != nil
+}

@@ -5,6 +5,18 @@ import { variable as v } from './aide.js';
 export const VARIABLES_MONDE: readonly VariableDefinition[] = [
   v(
     'Système',
+    'monde.graine',
+    'Graine du monde',
+    'entier',
+    '',
+    1,
+    2147483647,
+    1,
+    'Graine de génération de la carte à la création d’une partie (une nouvelle partie peut en choisir une autre).',
+    true,
+  ),
+  v(
+    'Système',
     'monde.nb_grandes_villes',
     'Nombre de grandes villes',
     'entier',

@@ -8,7 +8,9 @@ Jeu navigateur (PC et mobile) d'économie simulée en temps réel. Conception : 
 2. La première fois, il télécharge Node.js portable et les dépendances, puis construit le jeu : comptez quelques minutes et une connexion Internet.
 3. Le navigateur s'ouvre sur le jeu. **Fermer la fenêtre arrête le serveur.**
 
-Les fichiers téléchargés vont dans le dossier `.outils/` (ignoré par Git). Le port par défaut est 3000 ; pour en changer, définissez la variable d'environnement `MAGNATTE_PORT` avant de lancer les deux exécutables.
+**Premier lancement : le serveur affiche un code d'initialisation à usage unique** (`XXXX-XXXX-XXXX`) dans la fenêtre. Saisissez-le sur la page d'accueil pour créer le compte administrateur ; il devient invalide aussitôt. Ensuite, la page `/#/admin` (bouton « Administration » de l'accueil) permet de créer les comptes des joueurs et de régler les variables.
+
+Les données (base SQLite, copies datées) vivent dans `data/` (ignoré par Git) : sauvegardez ce dossier. Les fichiers téléchargés vont dans le dossier `.outils/` (ignoré par Git). Le port par défaut est 3000 ; pour en changer, définissez la variable d'environnement `MAGNATTE_PORT` avant de lancer les deux exécutables.
 
 ## Partager le jeu avec vos proches : le tunnel
 
@@ -19,7 +21,7 @@ Les fichiers téléchargés vont dans le dossier `.outils/` (ignoré par Git). L
 
 ## Développement (toutes plateformes)
 
-Prérequis : Node.js 22 ou plus.
+Prérequis : Node.js 22.13 ou plus (le serveur utilise le SQLite intégré à Node).
 
 ```bash
 npm ci

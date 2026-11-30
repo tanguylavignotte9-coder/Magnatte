@@ -22,8 +22,6 @@
 body {
   margin: 0;
   min-height: 100dvh;
-  display: grid;
-  place-items: center;
   padding: 1rem;
   background: var(--fond);
   color: var(--texte);
@@ -37,6 +35,7 @@ body {
 .carte {
   width: 100%;
   max-width: 28rem;
+  margin: 2vh auto 0;
   padding: 1.5rem;
   border-radius: 1rem;
   background: var(--carte);
@@ -84,4 +83,292 @@ h2 {
 }
 .date::first-letter {
   text-transform: uppercase;
+}
+
+:root {
+  --bord: #cfc9bb;
+  --accent: #14213d;
+  --accent-texte: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bord: #38476b;
+    --accent: #f0ebd8;
+    --accent-texte: #0d1321;
+  }
+}
+button,
+.bouton,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.5rem;
+  background: var(--carte);
+}
+button,
+.bouton {
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+button.principal {
+  background: var(--accent);
+  color: var(--accent-texte);
+  border-color: var(--accent);
+}
+button.danger {
+  background: var(--erreur);
+  border-color: var(--erreur);
+  color: #fff;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+input[type='checkbox'] {
+  min-height: 0;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+:focus-visible {
+  outline: 3px solid var(--attente);
+  outline-offset: 2px;
+}
+.aide {
+  margin: 0.25rem 0;
+  color: var(--discret);
+  font-size: 0.9rem;
+}
+.erreur {
+  margin: 0.25rem 0;
+  color: var(--erreur);
+  font-size: 0.9rem;
+}
+.succes {
+  color: var(--ok);
+}
+.formulaire {
+  display: grid;
+  gap: 0.75rem;
+  text-align: left;
+}
+.champ {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+.repliable {
+  margin-top: 1rem;
+  text-align: left;
+}
+.repliable summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Administration */
+.admin {
+  max-width: 64rem;
+  margin: 0 auto;
+}
+.admin-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.admin-entete h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  flex: 1;
+}
+.onglets {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+  border-bottom: 1px solid var(--bord);
+}
+.onglets a {
+  padding: 0.6rem 0.9rem;
+  color: var(--discret);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+}
+.onglets a[aria-current='page'] {
+  color: var(--texte);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.admin-contenu {
+  padding-bottom: 3rem;
+}
+.admin h2 {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--texte);
+  font-size: 1.1rem;
+}
+.outils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.outils input[type='search'],
+.outils input:not([type]) {
+  flex: 1 1 14rem;
+}
+.case {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.groupe {
+  margin: 0.4rem 0;
+  border: 1px solid var(--bord);
+  border-radius: 0.6rem;
+  background: var(--carte);
+}
+.groupe > summary {
+  padding: 0.6rem 0.8rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+.groupe .groupe {
+  margin: 0.4rem;
+}
+.groupe.famille > summary {
+  font-weight: 500;
+}
+.groupe.bien > summary {
+  font-weight: 400;
+  color: var(--discret);
+}
+.variable {
+  padding: 0.7rem 0.8rem;
+  border-top: 1px solid var(--bord);
+}
+.variable.modifiee {
+  border-left: 4px solid var(--attente);
+}
+.variable-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.identifiant,
+code {
+  font-size: 0.8rem;
+  color: var(--discret);
+  word-break: break-all;
+}
+.variable-edition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+.variable-edition input[type='number'] {
+  width: 9rem;
+}
+.badge {
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--bord);
+  font-size: 0.75rem;
+}
+.badge.modifie {
+  background: var(--attente);
+  color: #14213d;
+}
+.badge.attente {
+  background: var(--erreur);
+  color: #fff;
+}
+.cartes {
+  display: grid;
+  gap: 0.5rem;
+}
+.carte-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.6rem;
+  background: var(--carte);
+}
+.carte-ligne strong {
+  flex: 1 1 8rem;
+}
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.tableau th,
+.tableau td {
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--bord);
+}
+.etat {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0;
+}
+.etat dt {
+  color: var(--discret);
+}
+.etat dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.danger summary {
+  color: var(--erreur);
+}
+@media (max-width: 40rem) {
+  .tableau thead {
+    display: none;
+  }
+  .tableau tr {
+    display: block;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--bord);
+  }
+  .tableau td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    border: 0;
+    padding: 0.15rem 0.25rem;
+  }
+  .tableau td::before {
+    content: attr(data-label);
+    color: var(--discret);
+  }
+  .etat {
+    grid-template-columns: 1fr;
+  }
+  .etat dd {
+    margin-bottom: 0.4rem;
+  }
 }

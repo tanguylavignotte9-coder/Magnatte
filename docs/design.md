@@ -182,6 +182,26 @@ La page admin règle chaque variable, rangée par catégorie :
 - **Presets** : enregistrer l'état actuel, charger, dupliquer et comparer des jeux de valeurs (par exemple « économie calme » et « économie tendue »).
 - **Comptes et serveur** : création et désactivation des comptes joueurs, état du serveur (tick courant, dernier snapshot). Le compte admin peut aussi jouer et se donner de l'argent à volonté, pour tester l'équilibrage.
 
+### Comptes, persistance et administration (prompt 3)
+
+Les noms de variables, de routes et de tables sont les identifiants du code ; les valeurs chiffrées ci-dessous sont des variables de la catégorie Système.
+
+**Boucle du serveur.** Le serveur appelle le moteur une fois par `systeme.duree_tick` secondes (60), alignées sur l'horloge réelle (minute pleine). À chaque tick il relit le registre : une modification de variable s'applique donc au tick suivant. Les variables « redémarrage requis » (`monde.*`, `systeme.duree_tick`, `systeme.port`) gardent la valeur de la partie en cours ; l'admin les signale « prise en compte au redémarrage » tant qu'elles diffèrent, et elles s'appliquent au prochain démarrage du serveur ou à la prochaine nouvelle partie. Une erreur dans un tick est journalisée, le monde revient à son état d'avant le tick, le tick est sauté et le serveur continue. Si le serveur a été bloqué ou le PC mis en veille (plus de 3 périodes sans tick), l'horloge de jeu est recalée sur l'instant présent sans rattraper les ticks manqués.
+
+**Démarrage.** Le serveur charge le dernier snapshot valide et recale l'horloge ; sans snapshot, il crée le monde depuis `monde.graine` et l'enregistre. Il charge aussi les valeurs de variables enregistrées (une valeur devenue invalide est ignorée et signalée, le serveur démarre quand même).
+
+**Persistance** (SQLite, fichier `data/magnatte.db`, voir `docs/decisions/004`). Snapshots du monde toutes les `systeme.frequence_sauvegarde` minutes (`systeme.snapshots_conserves` gardés), journal des événements (variables, comptes, actions admin, erreurs), historique des variables, comptes, sessions, presets enregistrés ; copie datée de la base toutes les `systeme.frequence_copie_base` heures (`systeme.copies_conservees` gardées, dans `data/sauvegardes/`). Toutes les écritures composées sont transactionnelles : après un arrêt brutal, la base est dans l'état du dernier snapshot, et les comptes, variables et presets sont intacts. La copie hors du PC reste manuelle.
+
+**Comptes** (voir `docs/decisions/005`). Nom d'utilisateur (3 à 32 caractères, unique sans tenir compte de la casse), mot de passe haché (scrypt), rôle joueur ou admin, actif ou désactivé. Pas d'inscription libre : l'admin crée les comptes, les désactive et réinitialise les mots de passe ; chacun change le sien. Au premier lancement, aucun compte n'existe : le serveur affiche dans sa console (et dans la fenêtre du lanceur) un code d'initialisation à usage unique, à saisir sur la page d'accueil pour créer l'admin ; le code devient invalide dès l'usage. Connexion par cookie de session (`HttpOnly`, `SameSite=Strict`, durée `systeme.duree_session`), le WebSocket exige une session valide, les échecs de connexion et les créations sont limités en débit (messages en français, identiques que le nom existe ou non).
+
+**Page admin** (`/#/admin`, réservée aux admins, refus aussi côté serveur) :
+- *Variables* : toutes les variables (plus de 250), groupées par catégorie puis par famille (« Prix de base »…) puis par bien, groupes repliables, recherche, filtres « modifiées » et « redémarrage requis », valeur courante, défaut, bornes, unité, indicateurs, remise au défaut, validation serveur avec messages clairs.
+- *Historique* : qui, quand, ancienne et nouvelle valeur, origine (modification, défaut, preset), filtrable par variable et par auteur.
+- *Presets* : un preset est un jeu complet de valeurs (une variable absente d'un preset reprend son défaut au chargement). Les presets d'usine sont les fichiers du dossier `presets/` (lecture seule) ; les autres sont enregistrés en base (enregistrer l'état courant, charger, dupliquer, supprimer). Comparaison de deux presets, ou d'un preset et de l'état courant, avec la liste des différences.
+- *Comptes* : création, désactivation et réactivation, réinitialisation de mot de passe (le dernier admin actif ne peut pas être désactivé).
+- *Serveur* : tick courant, heure de jeu, dernier snapshot, taille de la base, durée moyenne d'un tick, ticks en erreur, joueurs connectés ; actions « forcer un snapshot », « créer une sauvegarde » et « nouvelle partie » (nouvelle graine facultative ; exige la saisie de la phrase `NOUVELLE PARTIE` ; une copie de la base est faite avant, et la nouvelle partie prend en compte toutes les variables, « redémarrage requis » comprises).
+- *Monde* : liste des lieux avec stocks, prix, prix de base et écart par bien, pour vérifier l'effet des variables (aperçu en lecture seule ; la carte graphique viendra au prompt 4).
+
 ## Wiki en jeu
 
 Le wiki est présent dès la V1, accessible depuis le client sur PC et mobile, et explique chaque système du jeu à tous les joueurs. Ses pages sont générées, pas écrites en dur : elles lisent les valeurs en direct.
@@ -226,9 +246,9 @@ Le navigateur n'envoie que des ordres ; le serveur les valide, la simulation les
 Le serveur tourne sur un PC personnel, exposé à Internet uniquement par un tunnel Cloudflare sortant : aucun port ouvert sur la box, aucune IP publique à gérer.
 
 - **Tunnel** : `cloudflared` relie le serveur local à Internet par le tunnel gratuit de Cloudflare, sans compte ni nom de domaine. L'adresse est aléatoire et change à chaque lancement : il faut donc repartager le lien aux joueurs. Les WebSockets passent par le tunnel (vérifié au prompt 1).
-- **Accès sur invitation** : seuls les proches invités se connectent. Les comptes sont gérés par le jeu et créés depuis la page admin, sans dépendre de Cloudflare Access.
+- **Accès sur invitation** : seuls les proches invités se connectent. Les comptes sont gérés par le jeu et créés depuis la page admin, sans dépendre de Cloudflare Access. Comme le tunnel expose le serveur dès le premier lancement, le compte admin ne peut être créé qu'avec le code d'initialisation affiché dans la console du serveur.
 - **Serveur autoritaire** : le client n'envoie que des intentions (acheter, partir, construire). Le serveur valide tout, donc aucune triche possible côté navigateur.
-- **Protection de base** : limitation de débit par compte, mots de passe hachés, aucune donnée personnelle hors e-mail et pseudo.
+- **Protection de base** : limitation de débit (connexions, code d'initialisation, créations de comptes), mots de passe hachés, sessions en cookie `HttpOnly`/`SameSite=Strict`, contrôle de l'origine des requêtes, validation de toute entrée côté serveur, aucune donnée personnelle hors pseudo.
 - **Sauvegardes** : instantané de la base chaque heure et copie quotidienne hors du PC (disque externe ou stockage cloud privé), avec test de restauration.
 - **PC éteint ou en veille** : après un arrêt ou un crash, la simulation reprend normalement au rallumage, sans rattraper le temps perdu : les ticks manqués sont sautés. Le monde est donc continu pour les joueurs, mais pas garanti à 100 %. Parades : PC dédié, veille désactivée, redémarrage automatique du service, onduleur si possible.
 
@@ -274,7 +294,7 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 - **Contenu** : carte fictive générée à partir d'une graine (graphe, villes, ports, aéroports, sites de ressources), environ 30 biens et leurs recettes lus depuis le registre, horloge à l'heure de Paris, marchés locaux à prix dérivé du stock, acteurs PNJ (consommateurs, producteurs, transporteurs), snapshot sérialisable et reprise sans rattrapage ; banc d'essai accéléré avec métriques et rapport en CI.
 - **Vérification** : 1 an de jeu simulé stable sur plusieurs graines (pas de famine, prix dans les bornes) ; un arrêt puis une reprise donnent un état cohérent.
 
-### Prompt 3 – Comptes, admin et persistance
+### Prompt 3 – Comptes, admin et persistance (fait, vérifié par tests et par un arrêt brutal réel)
 
 - **Contenu** : branchement du moteur au serveur (1 tick par minute de jeu, reprise sans rattrapage) ; comptes gérés par le jeu (joueur et admin), persistance SQLite (snapshots, journal, sauvegardes, reprise après crash) ; page admin des variables (environ 250 variables : tri par catégorie, recherche, historique, presets, application au tick suivant sauf variables marquées « redémarrage ») ; gestion des comptes et état du serveur.
 - **Vérification** : modifier une variable change la simulation au tick suivant ; couper le serveur en plein tick, il reprend normalement.

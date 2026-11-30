@@ -3,6 +3,7 @@ import {
   RegistryError,
   VARIABLE_DEFINITIONS,
   applyPreset,
+  comparerValeurs,
   createPreset,
   createRegistry,
   duplicatePreset,
@@ -63,5 +64,17 @@ describe('presets', () => {
     ['valeur non primitive', JSON.stringify({ version: 1, name: 'X', values: { a: 'b' } })],
   ])('refuse de lire : %s', (_nom, json) => {
     expect(() => parsePreset(json)).toThrow(RegistryError);
+  });
+});
+
+describe('comparerValeurs', () => {
+  it('liste les différences en tenant compte des défauts', () => {
+    const registry = createRegistry(VARIABLE_DEFINITIONS);
+    const a = { 'economie.prix_max': 9 };
+    const b = { ...registry.values };
+    const diffs = comparerValeurs(VARIABLE_DEFINITIONS, a, b);
+    expect(diffs).toHaveLength(1);
+    expect(diffs[0]).toMatchObject({ id: 'economie.prix_max', a: 9 });
+    expect(comparerValeurs(VARIABLE_DEFINITIONS, {}, b)).toEqual([]);
   });
 });

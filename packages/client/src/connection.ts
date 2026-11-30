@@ -22,13 +22,16 @@ export interface ConnectionHandlers {
   onMessage: (message: ServerMessage) => void;
 }
 
-/** Connexion WebSocket avec reconnexion automatique et détection de coupure silencieuse. */
-export function connect(url: string, handlers: ConnectionHandlers): void {
+/** Connexion WebSocket avec reconnexion automatique et détection de coupure silencieuse. Retourne la fonction d'arrêt. */
+export function connect(url: string, handlers: ConnectionHandlers): () => void {
   let attempt = 0;
+  let arrete = false;
+  let courant: WebSocket | undefined;
 
   const open = (): void => {
     handlers.onState('connexion');
     const socket = new WebSocket(url);
+    courant = socket;
     let lastSeen = Date.now();
     let watchdog: number | undefined;
 
@@ -51,10 +54,17 @@ export function connect(url: string, handlers: ConnectionHandlers): void {
     });
     socket.addEventListener('close', () => {
       window.clearInterval(watchdog);
+      if (arrete) return;
       handlers.onState('deconnecte');
-      window.setTimeout(open, reconnectDelayMs(attempt++));
+      window.setTimeout(() => {
+        if (!arrete) open();
+      }, reconnectDelayMs(attempt++));
     });
   };
 
   open();
+  return () => {
+    arrete = true;
+    courant?.close();
+  };
 }

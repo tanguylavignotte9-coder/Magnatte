@@ -56,6 +56,7 @@ func main() {
 		outils.Info("Déjà à jour.")
 	}
 
+	premierLancement := outils.PremierLancement(racine)
 	outils.Info("[4/4] Démarrage du serveur...")
 	serveur := outils.CommandeNode(racine, filepath.Join("packages", "server", "dist", "index.js"))
 	serveur.Env = append(serveur.Env, fmt.Sprintf("PORT=%d", port))
@@ -79,7 +80,14 @@ func main() {
 				_ = serveur.Process.Kill()
 				outils.Echec("le serveur ne répond pas après 30 secondes.")
 			}
-			outils.Grand("Le jeu est prêt !", adresse, "", "Fermez cette fenêtre pour arrêter le jeu.")
+			if premierLancement {
+				outils.Grand("Le jeu est prêt !", adresse, "",
+					"PREMIER LANCEMENT : le code d'initialisation (XXXX-XXXX-XXXX) est affiché plus haut",
+					"dans cette fenêtre. Saisissez-le sur la page d'accueil pour créer le compte admin.",
+					"", "Fermez cette fenêtre pour arrêter le jeu.")
+			} else {
+				outils.Grand("Le jeu est prêt !", adresse, "", "Fermez cette fenêtre pour arrêter le jeu.")
+			}
 			if err := outils.OuvrirNavigateur(adresse); err != nil {
 				outils.Info("Ouvrez %s dans votre navigateur.", adresse)
 			}
