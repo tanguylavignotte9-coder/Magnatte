@@ -189,11 +189,11 @@ describe('compteurs cumulés par marché', () => {
       const marches = etat.marches.filter((_, i) => i % g === b);
       const somme = (champ: 'cumProd' | 'cumImport' | 'cumExport' | 'cumConso' | 'cumIntrants') =>
         marches.reduce((t, m) => t + m[champ], 0);
-      expect(somme('cumProd')).toBeCloseTo(etat.bilan.produit[b] as number, 6);
-      expect(somme('cumImport')).toBeCloseTo(etat.bilan.importe[b] as number, 6);
-      expect(somme('cumExport')).toBeCloseTo(etat.bilan.exporte[b] as number, 6);
-      expect(somme('cumConso')).toBeCloseTo(etat.bilan.consommeMenages[b] as number, 6);
-      expect(somme('cumIntrants')).toBeCloseTo(etat.bilan.consommeIntrants[b] as number, 6);
+      expect(somme('cumProd')).toBeCloseTo(etat.bilan.produit[b], 6);
+      expect(somme('cumImport')).toBeCloseTo(etat.bilan.importe[b], 6);
+      expect(somme('cumExport')).toBeCloseTo(etat.bilan.exporte[b], 6);
+      expect(somme('cumConso')).toBeCloseTo(etat.bilan.consommeMenages[b], 6);
+      expect(somme('cumIntrants')).toBeCloseTo(etat.bilan.consommeIntrants[b], 6);
     }
   });
 });

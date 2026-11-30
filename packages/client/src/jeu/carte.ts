@@ -1,5 +1,11 @@
-import type { LieuPublic, VehiculePublic } from '@magnatte/shared';
-import { s } from '../dom.js';
+import {
+  genererGeographie,
+  type Geographie,
+  type LiaisonPublique,
+  type LieuPublic,
+  type VehiculePublic,
+} from '@magnatte/shared';
+import { h, s } from '../dom.js';
 import { estVille, LIBELLES_TYPES } from './format.js';
 import type { Jeu } from './etat.js';
 
@@ -25,6 +31,8 @@ const COULEURS_TYPES: Record<string, string> = {
 
 export interface Carte {
   element: SVGSVGElement;
+  /** Légende, interrupteurs des couches et infobulle : à placer au-dessus de la carte. */
+  controles: HTMLElement;
   /** Redessine ce qui change (sélection, véhicules). */
   maj: () => void;
   /** Place un véhicule en mouvement à l'écran : appelée toutes les secondes. */
@@ -56,6 +64,48 @@ export function positionSurTrajet(
   return pos(lieux, dernier);
 }
 
+/** Position le long d'un tronçon entre deux lieux selon le tick estimé. */
+export function positionSurTroncon(
+  lieux: LieuPublic[],
+  a: number,
+  b: number,
+  t0: number,
+  t1: number,
+  tick: number,
+): { x: number; y: number; cap: number } {
+  const f = t1 > t0 ? Math.min(1, Math.max(0, (tick - t0) / (t1 - t0))) : 1;
+  const pa = pos(lieux, a);
+  const pb = pos(lieux, b);
+  return {
+    x: pa.x + (pb.x - pa.x) * f,
+    y: pa.y + (pb.y - pa.y) * f,
+    cap: (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI,
+  };
+}
+
+/** Couleur stable d'une société (teinte tirée de son identifiant). */
+export const couleurSociete = (id: number): string => `hsl(${(id * 47) % 360} 65% 45%)`;
+
+const REGLAGES_CLE = 'magnatte.carte';
+interface Couches {
+  miens: boolean;
+  autres: boolean;
+  pnj: boolean;
+}
+function lireCouches(): Couches {
+  try {
+    return {
+      miens: true,
+      autres: true,
+      pnj: true,
+      ...(JSON.parse(localStorage.getItem(REGLAGES_CLE) ?? '{}') as Partial<Couches>),
+    };
+  } catch {
+    return { miens: true, autres: true, pnj: true };
+  }
+}
+const geographies = new Map<number, Geographie>();
+
 const pos = (lieux: LieuPublic[], id: number): { x: number; y: number } => {
   const l = lieux[id] as LieuPublic;
   return { x: l.x, y: l.y };
@@ -81,11 +131,49 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     'aria-label': 'Carte du monde',
     preserveAspectRatio: 'xMidYMid meet',
   });
+  const calqueGeo = s('g', { class: 'geo' });
   const calqueLiaisons = s('g');
+  const calqueSurimpression = s('g');
+  const calquePnj = s('g', { class: 'couche-pnj' });
   const calqueTrajets = s('g');
   const calqueLieux = s('g');
-  const calqueVehicules = s('g');
-  svg.append(calqueLiaisons, calqueTrajets, calqueLieux, calqueVehicules);
+  const calqueAutres = s('g', { class: 'couche-autres' });
+  const calqueVehicules = s('g', { class: 'couche-miens' });
+  svg.append(
+    calqueGeo,
+    calqueLiaisons,
+    calqueSurimpression,
+    calquePnj,
+    calqueTrajets,
+    calqueLieux,
+    calqueAutres,
+    calqueVehicules,
+  );
+
+  // ---------- Géographie : océan, plateau, deux masses terrestres, estuaires, forêts et collines ----------
+  let geo = geographies.get(monde.graine);
+  if (geo === undefined) {
+    geo = genererGeographie(monde);
+    geographies.set(monde.graine, geo);
+  }
+  const disques = (
+    liste: { x: number; y: number; r: number }[],
+    classe: string,
+    extra = 0,
+  ): SVGElement[] =>
+    liste.map((d) => s('circle', { cx: d.x, cy: d.y, r: d.r + extra, class: classe }));
+  calqueGeo.append(
+    ...disques(geo.terre, 'plateau', 20),
+    ...disques(geo.terre, 'terre'),
+    ...disques(geo.eaux, 'eau'),
+    ...disques(geo.forets, 'foret'),
+    ...geo.collines.map((c) =>
+      s('path', {
+        d: `M${c.x - 6} ${c.y + 3} L${c.x} ${c.y - 5} L${c.x + 6} ${c.y + 3}`,
+        class: 'colline',
+      }),
+    ),
+  );
 
   /** Échelle d'affichage : les symboles gardent la même taille à l'écran quel que soit le zoom. */
   const echelle = (): number => vue.w / total.w;
@@ -106,19 +194,22 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
   };
 
   // ---------- Couche fixe : liaisons et lieux ----------
-  for (const l of monde.liaisons) {
+  const trace = (l: LiaisonPublique): SVGElement => {
     const a = monde.lieux[l.a] as LieuPublic;
     const b = monde.lieux[l.b] as LieuPublic;
-    calqueLiaisons.append(
-      s('line', {
-        x1: a.x,
-        y1: a.y,
-        x2: b.x,
-        y2: b.y,
-        class: `liaison liaison-${l.mode}`,
-      }),
-    );
-  }
+    if (l.mode !== 'air')
+      return s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: `liaison liaison-${l.mode}` });
+    // Liaison aérienne : arc fin (point de contrôle décalé perpendiculairement).
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    return s('path', {
+      d: `M${a.x} ${a.y} Q${mx - dy * 0.18} ${my + dx * 0.18} ${b.x} ${b.y}`,
+      class: 'liaison liaison-air',
+    });
+  };
+  for (const l of monde.liaisons) calqueLiaisons.append(trace(l));
 
   const symbole = (l: LieuPublic): SVGElement => {
     switch (l.type) {
@@ -191,14 +282,175 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     calqueLieux.append(groupe);
   }
 
+  // ---------- Couches et légende ----------
+  const couches = lireCouches();
+  const infobulle = h('p', { class: 'carte-info', role: 'status', hidden: true });
+  const appliquerCouches = (): void => {
+    calqueVehicules.setAttribute('display', couches.miens ? 'inline' : 'none');
+    calqueAutres.setAttribute('display', couches.autres ? 'inline' : 'none');
+    calquePnj.setAttribute('display', couches.pnj ? 'inline' : 'none');
+    try {
+      localStorage.setItem(REGLAGES_CLE, JSON.stringify(couches));
+    } catch {
+      /* réglage non conservé */
+    }
+  };
+  const interrupteur = (cle: keyof Couches, texte: string): HTMLElement => {
+    const c = h('input', { type: 'checkbox', ...(couches[cle] ? { checked: true } : {}) });
+    c.addEventListener('change', () => {
+      couches[cle] = c.checked;
+      appliquerCouches();
+    });
+    return h('label', { class: 'case' }, c, texte);
+  };
+  const legendeLigne = (classe: string, texte: string): HTMLElement =>
+    h(
+      'li',
+      {},
+      (() => {
+        const e = s(
+          'svg',
+          { class: 'legende-trait', viewBox: '0 0 32 8', 'aria-hidden': 'true' },
+          s('line', { x1: 0, y1: 4, x2: 32, y2: 4, class: `liaison ${classe}` }),
+        );
+        return e;
+      })(),
+      texte,
+    );
+  const legende = h(
+    'details',
+    { class: 'carte-legende' },
+    h('summary', {}, 'Légende et couches'),
+    h(
+      'div',
+      { class: 'cases' },
+      interrupteur('miens', 'Mes camions'),
+      interrupteur('autres', 'Camions des autres joueurs'),
+      interrupteur('pnj', 'Flux des transporteurs'),
+    ),
+    h(
+      'ul',
+      { class: 'legende' },
+      legendeLigne('liaison-route', 'Route'),
+      legendeLigne('liaison-mer', 'Liaison maritime'),
+      legendeLigne('liaison-air', 'Liaison aérienne'),
+      h('li', {}, '★ mégalopole · ● ville · ▲ ◆ ■ sites de ressources · ⚓ port · ✈ aéroport'),
+      h(
+        'li',
+        {},
+        '🚚 vos camions (flèche : sens, nom : destination) · points colorés : camions des autres joueurs',
+      ),
+    ),
+  );
+  const bandeauSurimpression = h('p', { class: 'carte-surimpression', hidden: true });
+  const controles = h(
+    'div',
+    { class: 'carte-controles' },
+    legende,
+    bandeauSurimpression,
+    infobulle,
+  );
+  appliquerCouches();
+
   // ---------- Véhicules ----------
   const marqueurs = new Map<number, SVGGElement>();
+  const autres = new Map<
+    number,
+    { g: SVGGElement; v: (typeof jeu.etat.vehiculesVisibles)[number] }
+  >();
+  const pnj: {
+    g: SVGElement;
+    a: LieuPublic;
+    b: LieuPublic;
+    i: number;
+    n: number;
+    liaison: number;
+  }[] = [];
+  const PERIODE_PNJ_S = 45;
   const maj = (): void => {
     for (const [id, g] of noeuds) g.classList.toggle('selectionne', jeu.etat.lieu === id);
-    // Trajets en cours (pointillés) et véhicules à l'arrêt : regroupés par lieu.
     calqueTrajets.replaceChildren();
     calqueVehicules.replaceChildren();
+    calqueAutres.replaceChildren();
+    calquePnj.replaceChildren();
+    calqueSurimpression.replaceChildren();
     marqueurs.clear();
+    autres.clear();
+    pnj.length = 0;
+
+    // Courants surlignés depuis les analyses.
+    const sur = jeu.etat.surimpression;
+    bandeauSurimpression.hidden = sur === null;
+    if (sur !== null) {
+      const max = Math.max(...sur.liaisons.map((x) => x.quantite), 1);
+      bandeauSurimpression.replaceChildren(
+        `${sur.libelle} `,
+        h(
+          'button',
+          {
+            type: 'button',
+            onclick: () => {
+              jeu.etat.surimpression = null;
+              maj();
+            },
+          },
+          'Effacer',
+        ),
+      );
+      for (const x of sur.liaisons) {
+        const l = monde.liaisons[x.liaison];
+        if (l === undefined) continue;
+        const el = trace(l);
+        el.setAttribute('class', 'liaison courant');
+        el.setAttribute('stroke-width', String(2 + (x.quantite / max) * 9));
+        calqueSurimpression.append(el);
+      }
+    }
+
+    // Flux des transporteurs simulés : quelques points discrets par liaison, sans interaction.
+    for (const [liaison, ab, ba] of jeu.etat.fluxPnj) {
+      const l = monde.liaisons[liaison];
+      if (l === undefined) continue;
+      const a = monde.lieux[l.a] as LieuPublic;
+      const b = monde.lieux[l.b] as LieuPublic;
+      for (const [sens, n] of [
+        [0, ab],
+        [1, ba],
+      ] as const) {
+        const nb = Math.min(3, n);
+        for (let i = 0; i < nb; i++) {
+          const g = s('circle', { r: 2.2, class: `point-pnj point-pnj-${l.mode}` });
+          pnj.push({ g, a: sens === 0 ? a : b, b: sens === 0 ? b : a, i, n: nb, liaison });
+          calquePnj.append(g);
+        }
+      }
+    }
+
+    // Camions des autres joueurs : points colorés, moins marqués que les vôtres.
+    const miens = new Set(jeu.vehicules().map((v) => v.id));
+    for (const v of jeu.etat.vehiculesVisibles) {
+      if (miens.has(v.id)) continue;
+      const g = s(
+        'g',
+        {
+          class: 'autre',
+          role: 'button',
+          'aria-label': `Camion de ${v.nomSociete}`,
+          onclick: (e) => {
+            e.stopPropagation();
+            infobulle.hidden = false;
+            infobulle.textContent = `${v.nomSociete} — ${v.proprietaire}`;
+          },
+        },
+        s('circle', { r: 9, class: 'autre-zone' }),
+        s('circle', { r: 4.5, fill: couleurSociete(v.societe), class: 'autre-point' }),
+        s('path', { d: 'M5 0 L9 0', class: 'autre-cap', stroke: couleurSociete(v.societe) }),
+      );
+      autres.set(v.id, { g, v });
+      calqueAutres.append(g);
+    }
+
+    // Vos camions : bien visibles, avec le sens du déplacement et la destination.
     const arretes = new Map<number, number>();
     for (const v of jeu.vehicules()) {
       if (v.trajet === null) {
@@ -209,11 +461,15 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
         .map((id) => `${(monde.lieux[id] as LieuPublic).x},${(monde.lieux[id] as LieuPublic).y}`)
         .join(' ');
       calqueTrajets.append(s('polyline', { points, class: 'trajet' }));
+      const destination =
+        monde.lieux[v.destination ?? v.trajet.chemin[v.trajet.chemin.length - 1] ?? 0]?.nom ?? '';
       const g = s(
         'g',
         { class: 'vehicule' },
+        s('path', { d: 'M13 0 L21 -5 L21 5 Z', class: 'vehicule-fleche' }),
         s('circle', { r: 11, class: 'vehicule-fond' }),
         s('text', { class: 'vehicule-icone', y: 5 }, '🚚'),
+        s('text', { class: 'vehicule-dest', y: -15 }, `→ ${destination}`),
       );
       marqueurs.set(v.id, g);
       calqueVehicules.append(g);
@@ -222,7 +478,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
       const l = monde.lieux[lieu] as LieuPublic;
       const g = s(
         'g',
-        { class: 'vehicule arret', 'data-x': l.x, 'data-y': l.y, 'data-decalage': 1 },
+        { class: 'vehicule arret', 'data-x': l.x, 'data-y': l.y },
         s('circle', { r: 9, class: 'vehicule-fond' }),
         s('text', { class: 'vehicule-icone', y: 4 }, nombre > 1 ? `🚚${nombre}` : '🚚'),
       );
@@ -237,8 +493,31 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     for (const v of jeu.vehicules()) {
       const g = marqueurs.get(v.id);
       if (g === undefined || v.trajet === null) continue;
-      const p = positionSurTrajet(monde.lieux, v.trajet, tick);
+      const { chemin, ticks } = v.trajet;
+      let i = 0;
+      while (i + 2 < chemin.length && tick >= (ticks[i + 1] as number)) i++;
+      const p = positionSurTroncon(
+        monde.lieux,
+        chemin[i] as number,
+        chemin[i + 1] as number,
+        ticks[i] as number,
+        ticks[i + 1] as number,
+        tick,
+      );
       g.setAttribute('transform', `translate(${p.x} ${p.y}) scale(${k})`);
+      g.firstElementChild?.setAttribute('transform', `rotate(${p.cap})`);
+    }
+    for (const { g, v } of autres.values()) {
+      const p = positionSurTroncon(monde.lieux, v.a, v.b, v.t0, v.t1, tick);
+      g.setAttribute('transform', `translate(${p.x} ${p.y}) scale(${k})`);
+      g.lastElementChild?.setAttribute('transform', `rotate(${p.cap})`);
+    }
+    const t = Date.now() / 1000;
+    for (const d of pnj) {
+      const u = (t / PERIODE_PNJ_S + d.i / d.n + d.liaison * 0.137) % 1;
+      d.g.setAttribute('cx', String(d.a.x + (d.b.x - d.a.x) * u));
+      d.g.setAttribute('cy', String(d.a.y + (d.b.y - d.a.y) * u));
+      d.g.setAttribute('r', String(2.2 * k));
     }
     for (const g of calqueVehicules.querySelectorAll<SVGGElement>('g.arret')) {
       g.setAttribute(
@@ -328,6 +607,9 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     },
     true,
   );
+  svg.addEventListener('click', () => {
+    infobulle.hidden = true;
+  });
   svg.addEventListener(
     'wheel',
     (e) => {
@@ -343,6 +625,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
   maj();
   return {
     element: svg,
+    controles,
     maj,
     animer,
     recentrer: () => {

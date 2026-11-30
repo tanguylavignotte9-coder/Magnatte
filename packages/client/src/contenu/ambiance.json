@@ -1,0 +1,62 @@
+{
+  "application": {
+    "nom": "Magnatte Terminal",
+    "signature": "Le terminal de négoce du réseau Magnatte"
+  },
+  "reseau": {
+    "connexion": "Réseau : connexion…",
+    "connecte": "Réseau : en ligne",
+    "deconnecte": "Réseau : hors ligne"
+  },
+  "bandeau": {
+    "perdu": "Réseau hors ligne : les cotations affichées peuvent être dépassées. Reconnexion en cours…",
+    "retabli": "Réseau rétabli : votre terminal est de nouveau synchronisé."
+  },
+  "navigation": {
+    "accueil": "Accueil",
+    "carte": "Carte",
+    "analyses": "Analyses",
+    "vehicules": "Flotte",
+    "plus": "Plus"
+  },
+  "cotations": {
+    "titre": "Cotations",
+    "vide": "Aucune cotation à afficher pour l’instant."
+  },
+  "chargement": {
+    "monde": "Synchronisation du terminal avec le réseau de négoce…",
+    "hors_ligne": "Le réseau ne répond pas : nouvelle tentative…",
+    "analyse": "Calcul de l’analyse en cours…",
+    "manuel": "Ouverture du manuel du terminal…"
+  },
+  "accueil": {
+    "titre": "Tableau de bord",
+    "bonjour": "Session ouverte pour",
+    "finances": "Finances",
+    "flotte": "Flotte",
+    "favoris": "Favoris",
+    "variations": "Plus fortes variations du jour",
+    "hausses": "En hausse",
+    "baisses": "En baisse",
+    "opportunites": "Écarts à surveiller",
+    "aide_favoris": "Épinglez des biens et des villes avec l’étoile depuis les analyses et les fiches de ville : ils apparaîtront ici et dans le bandeau de cotations.",
+    "aucun_camion": "Aucun véhicule en service. Louez un camion depuis la flotte pour commencer à négocier."
+  },
+  "vide": {
+    "serie": "Pas encore de données pour cette sélection : l’historique se remplit au fil des heures de jeu.",
+    "flux": "Aucun courant enregistré sur cette période.",
+    "selection": "Choisissez au moins une ville pour afficher le graphique."
+  },
+  "notification": {
+    "titre": "Magnatte Terminal"
+  },
+  "manuel": {
+    "titre": "Manuel du terminal",
+    "aide": "Les règles du jeu, avec les valeurs en vigueur. Les chiffres sont lus en direct dans les réglages du réseau."
+  },
+  "plus": {
+    "titre": "Plus",
+    "societe": "Société et compte",
+    "manuel": "Manuel du terminal"
+  }
+}

@@ -73,3 +73,22 @@ const dateHeureParis = new Intl.DateTimeFormat('fr-FR', {
 /** « 30/11 14:05 », heure de Paris. */
 export const dateHeure = (ms: number): string =>
   dateHeureParis.format(new Date(ms)).replace(',', '');
+
+/** Pourcentage signé avec une décimale : « +2,5 % ». */
+const formatPct1 = new Intl.NumberFormat('fr-FR', {
+  maximumFractionDigits: 1,
+  signDisplay: 'exceptZero',
+});
+export const pourcentSigne = (x: number): string => `${formatPct1.format(x)} %`;
+export const nombreCourt = (x: number): string =>
+  new Intl.NumberFormat('fr-FR', {
+    maximumFractionDigits: Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2,
+  }).format(x);
+
+const jourCourt = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Europe/Paris',
+  day: '2-digit',
+  month: '2-digit',
+});
+/** Date courte de Paris : « 30/11 ». */
+export const jourDeParis = (ms: number): string => jourCourt.format(new Date(ms));

@@ -11,6 +11,7 @@ import {
 } from '@magnatte/shared';
 import { lire, messageErreur } from '../api.js';
 import { h, type Enfant } from '../dom.js';
+import { TEXTES } from '../jeu/ambiance.js';
 
 let valeursEnCache: WikiDonnees['valeurs'] | null = null;
 let recherche = '';
@@ -59,8 +60,8 @@ function index(pages: PageWiki[]): HTMLElement {
   const resultats = h('div', { class: 'wiki-resultats' });
   const champ = h('input', {
     type: 'search',
-    placeholder: 'Rechercher dans le wiki…',
-    'aria-label': 'Rechercher dans le wiki',
+    placeholder: 'Rechercher dans le manuel…',
+    'aria-label': 'Rechercher dans le manuel',
     value: recherche,
   });
   const textes = new Map(pages.map((p) => [p.id, texteDePage(p)]));
@@ -126,7 +127,7 @@ function page(p: PageWiki, pages: PageWiki[]): HTMLElement {
     h(
       'nav',
       { class: 'aide', 'aria-label': 'Fil d’Ariane' },
-      h('a', { href: '#/wiki' }, 'Wiki'),
+      h('a', { href: '#/wiki' }, TEXTES.manuel.titre),
       theme === undefined ? null : ` › ${theme.titre}`,
     ),
     h('h2', {}, p.titre),
@@ -159,14 +160,14 @@ export function vueWiki(monde: MondePublic | null, chemin: string): HTMLElement 
           ? h(
               'div',
               {},
-              h('p', { class: 'erreur' }, 'Cette page du wiki n’existe pas.'),
-              h('a', { href: '#/wiki' }, 'Retour au wiki'),
+              h('p', { class: 'erreur' }, 'Cette page du manuel n’existe pas.'),
+              h('a', { href: '#/wiki' }, 'Retour au manuel'),
             )
           : page(demandee, pages),
     );
   };
   if (valeursEnCache !== null) dessiner(valeursEnCache);
-  else conteneur.append(h('p', { class: 'chargement' }, 'Chargement du wiki…'));
+  else conteneur.append(h('p', { class: 'chargement' }, TEXTES.chargement.manuel));
   lire<WikiDonnees>('/api/wiki')
     .then((donnees) => {
       valeursEnCache = donnees.valeurs;

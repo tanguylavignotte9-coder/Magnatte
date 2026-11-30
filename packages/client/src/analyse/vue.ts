@@ -1,0 +1,59 @@
+import { h } from '../dom.js';
+import type { Jeu } from '../jeu/etat.js';
+import { vueMarches } from '../jeu/marches.js';
+import { ecranClassements } from './classements.js';
+import { ecranFlux } from './flux.js';
+import { ecranIndices } from './indices.js';
+import { ecranOffre } from './offre.js';
+import { ecranPrix } from './prix.js';
+
+const ECRANS = [
+  { cle: 'prix', titre: 'Prix' },
+  { cle: 'indices', titre: 'Indices' },
+  { cle: 'offre', titre: 'Offre et demande' },
+  { cle: 'flux', titre: 'Flux' },
+  { cle: 'classements', titre: 'Classements' },
+  { cle: 'comparateur', titre: 'Comparateur' },
+] as const;
+
+/** L'observatoire : les outils d'analyse du terminal, avec le comparateur existant en dernier écran. */
+export function vueAnalyses(jeu: Jeu, sous: string, versLieu: (lieu: number) => void): HTMLElement {
+  const courant = ECRANS.find((e) => e.cle === sous) ?? ECRANS[0];
+  const ecran = ((): HTMLElement => {
+    switch (courant.cle) {
+      case 'prix':
+        return ecranPrix(jeu);
+      case 'indices':
+        return ecranIndices(jeu);
+      case 'offre':
+        return ecranOffre(jeu);
+      case 'flux':
+        return ecranFlux(jeu);
+      case 'classements':
+        return ecranClassements(jeu);
+      case 'comparateur':
+        return (
+          vueMarches(jeu, versLieu).firstElementChild?.parentElement ?? vueMarches(jeu, versLieu)
+        );
+    }
+  })();
+  return h(
+    'section',
+    { class: 'vue vue-large' },
+    h(
+      'nav',
+      { class: 'sous-nav', 'aria-label': 'Écrans d’analyse' },
+      ...ECRANS.map((e) =>
+        h(
+          'a',
+          {
+            href: `#/analyses/${e.cle}`,
+            ...(e.cle === courant.cle ? { 'aria-current': 'page' } : {}),
+          },
+          e.titre,
+        ),
+      ),
+    ),
+    ecran,
+  );
+}

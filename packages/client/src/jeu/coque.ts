@@ -1,37 +1,48 @@
 import type { CompteInfo } from '@magnatte/shared';
-import { connect, webSocketUrl, type ConnectionState } from '../connection.js';
 import type { RappelsAccueil } from '../accueil.js';
+import { vueAnalyses } from '../analyse/vue.js';
+import { connect, webSocketUrl, type ConnectionState } from '../connection.js';
 import { h, vider } from '../dom.js';
 import { vueWiki } from '../wiki/vue.js';
+import { vueAccueil } from './accueil.js';
+import { TEXTES } from './ambiance.js';
+import { creerBandeau } from './bandeau.js';
 import { creerCarte, type Carte } from './carte.js';
 import { Jeu } from './etat.js';
 import { euros } from './format.js';
-import { vueMarches } from './marches.js';
 import { vueSociete } from './societe.js';
 import { vueVehicules } from './vehicules.js';
 import { ficheLieu } from './ville.js';
 
-const ONGLETS = [
-  { cle: 'carte', libelle: 'Carte', icone: '🗺️' },
-  { cle: 'marches', libelle: 'Marchés', icone: '📊' },
-  { cle: 'vehicules', libelle: 'Camions', icone: '🚚' },
-  { cle: 'societe', libelle: 'Société', icone: '🏢' },
-  { cle: 'wiki', libelle: 'Wiki', icone: '📖' },
-] as const;
-type Onglet = (typeof ONGLETS)[number]['cle'];
+type Vue = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'plus' | 'societe' | 'wiki';
+type Onglet = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'plus';
 
-const TEXTES: Record<ConnectionState, string> = {
-  connexion: 'Connexion en cours…',
-  connecte: 'Connecté',
-  deconnecte: 'Connexion perdue : nouvelle tentative…',
+const ONGLETS: { cle: Onglet; icone: string }[] = [
+  { cle: 'accueil', icone: '🏠' },
+  { cle: 'carte', icone: '🗺️' },
+  { cle: 'analyses', icone: '📊' },
+  { cle: 'vehicules', icone: '🚚' },
+  { cle: 'plus', icone: '☰' },
+];
+
+const VUES: Vue[] = ['accueil', 'carte', 'analyses', 'vehicules', 'plus', 'societe', 'wiki'];
+
+const route = (): { vue: Vue; sous: string; onglet: Onglet } => {
+  const segments = location.hash.replace(/^#\/?/, '').split('/');
+  const cle = segments[0] ?? '';
+  if (cle === 'marches') return { vue: 'analyses', sous: 'comparateur', onglet: 'analyses' };
+  const vue = VUES.find((v) => v === cle) ?? 'accueil';
+  const onglet: Onglet = vue === 'societe' || vue === 'wiki' ? 'plus' : vue;
+  return { vue, sous: segments.slice(1).join('/'), onglet };
 };
 
-const ongletCourant = (): Onglet => {
-  const cle = location.hash.replace(/^#\/?/, '').split('/')[0];
-  return ONGLETS.find((o) => o.cle === cle)?.cle ?? 'carte';
+const LIBELLES_RESEAU: Record<ConnectionState, string> = {
+  connexion: TEXTES.reseau.connexion,
+  connecte: TEXTES.reseau.connecte,
+  deconnecte: TEXTES.reseau.deconnecte,
 };
 
-/** Le jeu : en-tête, vue courante (carte, marchés, camions, société, wiki) et barre de navigation. */
+/** Magnatte Terminal : en-tête, bandeau de cotations, vue courante et barre de navigation. */
 export function pageJeu(
   racine: HTMLElement,
   compte: CompteInfo,
@@ -42,27 +53,29 @@ export function pageJeu(
   const jeu = new Jeu();
 
   const pastille = h('span', { class: 'pastille', 'aria-hidden': true });
-  const texteConnexion = h('span', {}, TEXTES.connexion);
+  const texteConnexion = h('span', {}, LIBELLES_RESEAU.connexion);
   const horloge = h('span', { class: 'horloge', title: 'Heure de Paris' }, '--:--');
   const tresorerie = h('strong', { class: 'tresorerie', title: 'Trésorerie' }, '—');
   const bandeau = h('div', { class: 'bandeau', role: 'status', 'aria-live': 'polite' });
+  const cotations = creerBandeau();
   const contenu = h('main', { class: 'jeu-contenu' });
   const nav = h('nav', { class: 'jeu-nav', 'aria-label': 'Navigation principale' });
   const entete = h(
     'header',
     { class: 'jeu-entete', 'data-etat': 'connexion' },
-    h('span', { class: 'jeu-titre' }, 'Magnatte'),
+    h('span', { class: 'jeu-titre' }, TEXTES.application.nom),
     h('span', { class: 'connexion' }, pastille, texteConnexion),
     horloge,
     tresorerie,
   );
-  racine.append(h('div', { class: 'jeu' }, entete, bandeau, contenu, nav));
+  racine.append(h('div', { class: 'jeu' }, entete, cotations.element, bandeau, contenu, nav));
 
   let carte: Carte | null = null;
-  let ongletAffiche: Onglet | null = null;
+  let vueAffichee: Vue | null = null;
+  let hashAffiche = '';
   let enAttente = false;
-  let zoneCarte: HTMLElement | null = null;
   let panneau: HTMLElement | null = null;
+  let zoneCarte: HTMLElement | null = null;
 
   const selectionner = (lieu: number | null): void => {
     jeu.etat.lieu = lieu;
@@ -70,17 +83,11 @@ export function pageJeu(
     dessiner();
   };
 
-  const dessinerNav = (courant: Onglet): void => {
-    nav.replaceChildren(
-      ...ONGLETS.map((o) =>
-        h(
-          'a',
-          { href: `#/${o.cle}`, ...(o.cle === courant ? { 'aria-current': 'page' } : {}) },
-          h('span', { class: 'nav-icone', 'aria-hidden': true }, o.icone),
-          h('span', {}, o.libelle),
-        ),
-      ),
-    );
+  const abandonnerCarte = (): void => {
+    carte?.detruire();
+    carte = null;
+    zoneCarte = null;
+    panneau = null;
   };
 
   const dessinerCarte = (): void => {
@@ -117,6 +124,7 @@ export function pageJeu(
             '⌂',
           ),
         ),
+        carte.controles,
       );
       panneau = h('aside', { class: 'carte-panneau' });
       contenu.replaceChildren(h('div', { class: 'vue-carte' }, zoneCarte, panneau));
@@ -129,63 +137,89 @@ export function pageJeu(
     );
   };
 
+  const vuePlus = (): HTMLElement =>
+    h(
+      'section',
+      { class: 'vue' },
+      h('h2', {}, TEXTES.plus.titre),
+      h(
+        'div',
+        { class: 'cartes' },
+        h(
+          'a',
+          { class: 'bloc lien-menu', href: '#/societe' },
+          h('strong', {}, TEXTES.plus.societe),
+        ),
+        h('a', { class: 'bloc lien-menu', href: '#/wiki' }, h('strong', {}, TEXTES.plus.manuel)),
+      ),
+    );
+
   const dessiner = (): void => {
-    const onglet = ongletCourant();
-    dessinerNav(onglet);
+    const { vue, sous, onglet } = route();
+    nav.replaceChildren(
+      ...ONGLETS.map((o) =>
+        h(
+          'a',
+          { href: `#/${o.cle}`, ...(o.cle === onglet ? { 'aria-current': 'page' } : {}) },
+          h('span', { class: 'nav-icone', 'aria-hidden': true }, o.icone),
+          h('span', {}, TEXTES.navigation[o.cle]),
+        ),
+      ),
+    );
     entete.dataset['etat'] = jeu.etat.connexion;
     pastille.dataset['etat'] = jeu.etat.connexion;
-    texteConnexion.textContent = TEXTES[jeu.etat.connexion];
+    texteConnexion.textContent = LIBELLES_RESEAU[jeu.etat.connexion];
     bandeau.className = `bandeau ${jeu.etat.connexion !== 'connecte' && jeu.etat.joueur !== null ? 'perdue' : jeu.etat.retablie ? 'retablie' : ''}`;
     bandeau.textContent =
       jeu.etat.connexion === 'deconnecte'
-        ? 'Connexion perdue : les données affichées peuvent être dépassées. Reconnexion en cours…'
+        ? TEXTES.bandeau.perdu
         : jeu.etat.retablie
-          ? 'Connexion rétablie : votre état a été rechargé.'
+          ? TEXTES.bandeau.retabli
           : '';
     const societes = jeu.etat.joueur?.societes ?? [];
     tresorerie.textContent =
       societes.length === 0 ? '—' : euros(societes.reduce((t, s) => t + s.tresorerie, 0));
+    cotations.maj(jeu);
     if (!jeu.prete()) {
       contenu.replaceChildren(
         h(
           'p',
           { class: 'chargement' },
           jeu.etat.connexion === 'deconnecte'
-            ? 'Le serveur ne répond pas : nouvelle tentative…'
-            : 'Chargement du monde…',
+            ? TEXTES.chargement.hors_ligne
+            : TEXTES.chargement.monde,
         ),
       );
-      ongletAffiche = null;
-      carte?.detruire();
-      carte = null;
-      zoneCarte = null;
-      panneau = null;
+      vueAffichee = null;
+      abandonnerCarte();
       return;
     }
-    if (onglet !== 'carte' && carte !== null) {
-      carte.detruire();
-      carte = null;
-      zoneCarte = null;
-      panneau = null;
-    }
-    ongletAffiche = onglet;
-    switch (onglet) {
+    // Les analyses se chargent elles-mêmes : un message du serveur ne les redessine pas (le graphique garde son curseur).
+    if (vue === 'analyses' && vueAffichee === 'analyses' && hashAffiche === location.hash) return;
+    if (vue !== 'carte') abandonnerCarte();
+    vueAffichee = vue;
+    hashAffiche = location.hash;
+    switch (vue) {
+      case 'accueil':
+        contenu.replaceChildren(vueAccueil(jeu, compte));
+        break;
       case 'carte':
         dessinerCarte();
         break;
-      case 'marches':
-        contenu.replaceChildren(vueMarches(jeu, selectionner));
+      case 'analyses':
+        contenu.replaceChildren(vueAnalyses(jeu, sous, selectionner));
         break;
       case 'vehicules':
         contenu.replaceChildren(vueVehicules(jeu, selectionner));
+        break;
+      case 'plus':
+        contenu.replaceChildren(vuePlus());
         break;
       case 'societe':
         contenu.replaceChildren(vueSociete(jeu, compte, rappels));
         break;
       case 'wiki':
-        contenu.replaceChildren(
-          vueWiki(jeu.etat.monde, location.hash.replace(/^#\/?/, '').split('/').slice(1).join('/')),
-        );
+        contenu.replaceChildren(vueWiki(jeu.etat.monde, sous));
         break;
     }
   };
@@ -210,16 +244,16 @@ export function pageJeu(
   });
   const arretAbonnement = jeu.abonner(demanderDessin);
   const surHash = (): void => {
-    if (ongletAffiche === 'wiki' && ongletCourant() === 'wiki') {
-      contenu.replaceChildren(
-        vueWiki(jeu.etat.monde, location.hash.replace(/^#\/?/, '').split('/').slice(1).join('/')),
-      );
+    if (route().vue === 'wiki' && vueAffichee === 'wiki') {
+      hashAffiche = location.hash;
+      contenu.replaceChildren(vueWiki(jeu.etat.monde, route().sous));
       return;
     }
+    hashAffiche = '';
     dessiner();
   };
   window.addEventListener('hashchange', surHash);
-  if (!location.hash.startsWith('#/')) location.hash = '#/carte';
+  if (!location.hash.startsWith('#/')) location.hash = '#/accueil';
 
   const connexion = connect(webSocketUrl(window.location), {
     onState: (etat) => {
@@ -237,11 +271,10 @@ export function pageJeu(
   jeu.envoyerMessage = connexion.envoyer;
 
   // Les véhicules avancent à l'écran entre deux ticks ; les durées affichées se mettent à jour.
-  const minuteur = window.setInterval(() => {
-    carte?.animer();
-  }, 1000);
+  const minuteur = window.setInterval(() => carte?.animer(), 1000);
   const minuteurVues = window.setInterval(() => {
-    if (ongletAffiche === 'vehicules' || ongletAffiche === 'societe') demanderDessin();
+    if (vueAffichee === 'vehicules' || vueAffichee === 'societe' || vueAffichee === 'accueil')
+      demanderDessin();
   }, 30_000);
   dessiner();
 

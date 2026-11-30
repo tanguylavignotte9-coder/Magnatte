@@ -2,11 +2,13 @@ import {
   CHAMPS_MARCHE,
   type ClientMessage,
   type EtatJoueur,
+  type FluxPnj,
   type Intention,
   type MondePublic,
   type ReglesJeu,
   type ServerMessage,
   type VehiculePublic,
+  type VehiculeVisible,
 } from '@magnatte/shared';
 import type { ConnectionState } from '../connection.js';
 
@@ -34,6 +36,11 @@ export interface EtatJeu {
   joueurRecuLe: number;
   /** Lieu affiché dans la fiche de ville. */
   lieu: number | null;
+  /** Véhicules en mouvement de tous les joueurs (tronçon en cours) et transporteurs simulés en route. */
+  vehiculesVisibles: VehiculeVisible[];
+  fluxPnj: FluxPnj;
+  /** Courants à surligner sur la carte (depuis les analyses). */
+  surimpression: { libelle: string; liaisons: { liaison: number; quantite: number }[] } | null;
 }
 
 export type ReponseServeur = { ok: true; message: string } | { ok: false; erreur: string };
@@ -51,6 +58,9 @@ export class Jeu {
     joueur: null,
     joueurRecuLe: 0,
     lieu: null,
+    vehiculesVisibles: [],
+    fluxPnj: [],
+    surimpression: null,
   };
   private readonly abonnes = new Set<() => void>();
   private readonly attentes = new Map<number, (r: ReponseServeur) => void>();
@@ -109,6 +119,12 @@ export class Jeu {
       case 'joueur':
         this.etat.joueur = message.joueur;
         this.etat.joueurRecuLe = Date.now();
+        break;
+      case 'vehicules':
+        this.etat.vehiculesVisibles = message.vehicules;
+        break;
+      case 'flux':
+        this.etat.fluxPnj = message.liaisons;
         break;
       case 'accuse': {
         const attente = this.attentes.get(message.id);

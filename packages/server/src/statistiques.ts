@@ -45,8 +45,9 @@ export function lireBien(valeur: string | null): number {
 }
 
 /** Liste de lieux « 1,4,7 » : au plus `MAX_LIEUX_SERIE`, sans doublon, tous existants. */
-export function lireLieux(valeur: string | null, nbLieux: number): number[] {
+export function lireLieux(valeur: string | null, nbLieux: number): number[] | 'tous' {
   if (valeur === null || valeur === '') throw new ErreurMetier('Indiquez au moins un lieu.');
+  if (valeur === 'tous') return 'tous';
   const ids = valeur.split(',').map((x) => (/^\d{1,4}$/.test(x) ? Number(x) : -1));
   if (ids.length > MAX_LIEUX_SERIE)
     throw new ErreurMetier(`Au plus ${MAX_LIEUX_SERIE} lieux à la fois.`);
@@ -77,9 +78,10 @@ export function series(
   etat: Etat,
   p: Params,
   bien: number,
-  lieux: number[],
+  lieux: number[] | 'tous',
   periode: Periode,
 ): ReponseSeries {
+  if (lieux === 'tous') return seriesTotales(db, etat, p, bien, periode);
   const g = p.biens.length;
   const debut = debutFenetre(etat, periode);
   const requete = db.prepare(
@@ -313,5 +315,77 @@ export function flux(
     liaisons: liaisons.map((x) => ({ liaison: x.liaison, quantite: arrondi(x.quantite) })),
     miens: miens.map((x) => ({ ...x, quantite: arrondi(x.quantite) })),
     partImports: prod + imp > 0 ? arrondi((imp / (prod + imp)) * 100, 1) : 0,
+  };
+}
+
+/** Série agrégée sur tous les lieux (lieu −1) : prix moyen, stocks et débits additionnés. */
+function seriesTotales(
+  db: Base,
+  etat: Etat,
+  p: Params,
+  bien: number,
+  periode: Periode,
+): ReponseSeries {
+  const g = p.biens.length;
+  const lignes = db
+    .prepare(
+      `SELECT tick, avg(prix) AS prix, sum(stock) AS stock, sum(prod) AS prod, sum(conso) AS conso,
+              sum(intr) AS intr, sum(imp) AS imp, sum(exp) AS exp
+       FROM hist_marche WHERE bien = ? AND tick >= ? GROUP BY tick ORDER BY tick`,
+    )
+    .all(bien, debutFenetre(etat, periode)) as unknown as LigneSerie[];
+  if (lignes.length === 0 || (lignes[lignes.length - 1] as LigneSerie).tick < etat.tick) {
+    const ms = etat.marches.filter((_, i) => i % g === bien);
+    const somme = (f: (m: (typeof ms)[number]) => number): number =>
+      ms.reduce((t, m) => t + f(m), 0);
+    lignes.push({
+      tick: etat.tick,
+      prix: somme((m) => m.prix) / ms.length,
+      stock: somme((m) => m.stock),
+      prod: somme((m) => m.cumProd),
+      conso: somme((m) => m.cumConso),
+      intr: somme((m) => m.cumIntrants),
+      imp: somme((m) => m.cumImport),
+      exp: somme((m) => m.cumExport),
+    });
+  }
+  const debit = (val: (x: LigneSerie) => number): number[] =>
+    lignes.map((_, i) => {
+      const a = lignes[i === 0 ? 0 : i - 1];
+      const b = lignes[i === 0 ? 1 : i];
+      if (a === undefined || b === undefined || b.tick <= a.tick) return 0;
+      return arrondi(((val(b) - val(a)) * TICKS_PAR_JOUR) / (b.tick - a.tick));
+    });
+  const complet = {
+    t: lignes.map((l) => l.tick),
+    prix: lignes.map((l) => arrondi(l.prix)),
+    stock: lignes.map((l) => arrondi(l.stock)),
+    production: debit((x) => x.prod),
+    consommation: debit((x) => x.conso + x.intr),
+    imports: debit((x) => x.imp),
+    exports: debit((x) => x.exp),
+  };
+  const idx = decimer(
+    complet.t.map((_, i) => i),
+    MAX_POINTS_SERIE,
+  );
+  const pick = (a: number[]): number[] => idx.map((i) => a[i] as number);
+  return {
+    bien: BIENS[bien]?.id ?? '',
+    periode,
+    tickCourant: etat.tick,
+    origineMs: etat.origineMs,
+    series: [
+      {
+        lieu: -1,
+        t: pick(complet.t),
+        prix: pick(complet.prix),
+        stock: pick(complet.stock),
+        production: pick(complet.production),
+        consommation: pick(complet.consommation),
+        imports: pick(complet.imports),
+        exports: pick(complet.exports),
+      },
+    ],
   };
 }

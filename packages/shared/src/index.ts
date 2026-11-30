@@ -6,3 +6,5 @@ export * from './api.js';
 export * from './marche.js';
 export * from './wiki/index.js';
 export * from './stats.js';
+export * from './carte-constantes.js';
+export * from './carte-geo.js';

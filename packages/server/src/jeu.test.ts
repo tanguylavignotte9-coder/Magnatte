@@ -428,6 +428,12 @@ describe('observatoire : véhicules visibles et statistiques', () => {
     const serie = g.json as unknown as ReponseSeries;
     expect(serie.series[0]?.t.length).toBeGreaterThan(20);
     expect(serie.series[0]?.prix.at(-1)).toBeGreaterThan(0);
+    const total = (
+      await alice.http.appel('GET', '/api/stats/series?bien=pain&lieux=tous&periode=7j')
+    ).json as unknown as ReponseSeries;
+    expect(total.series).toHaveLength(1);
+    expect(total.series[0]?.lieu).toBe(-1);
+    expect(total.series[0]?.production.at(-1)).toBeGreaterThan(0);
     for (const mauvais of [
       '/api/stats/series?bien=pain&lieux=0,1,2,3,4,5,6,7,8',
       '/api/stats/series?bien=x&lieux=0',

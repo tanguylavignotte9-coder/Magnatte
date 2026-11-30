@@ -375,7 +375,10 @@ code {
 
 /* ===== Jeu ===== */
 :root {
-  --fond-carte: #e4dfcf;
+  --fond-carte: #bcd4e6;
+  --plateau: #d3e5ef;
+  --terre: #e6e2c8;
+  --foret: #7fae6a;
   --route: #8a7b57;
   --mer: #2f7fc1;
   --air: #8a6fc7;
@@ -386,7 +389,10 @@ code {
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fond-carte: #101a30;
+    --fond-carte: #0b1830;
+    --plateau: #163253;
+    --terre: #3a4a3a;
+    --foret: #2f5a35;
     --route: #b5a77f;
     --mer: #5aa6e6;
     --air: #b29cf0;
@@ -402,8 +408,8 @@ body.jeu-actif {
 }
 .jeu {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  grid-template-areas: 'entete' 'bandeau' 'contenu' 'nav';
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'entete' 'cotations' 'bandeau' 'contenu' 'nav';
   height: 100dvh;
 }
 .jeu-entete {
@@ -499,8 +505,8 @@ body.jeu-actif {
 @media (min-width: 56rem) {
   .jeu {
     grid-template-columns: 9rem minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-areas: 'entete entete' 'bandeau bandeau' 'nav contenu';
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas: 'entete entete' 'cotations cotations' 'bandeau bandeau' 'nav contenu';
   }
   .jeu-nav {
     flex-direction: column;
@@ -617,7 +623,7 @@ body.jeu-actif {
   text-anchor: middle;
   fill: var(--texte);
   paint-order: stroke;
-  stroke: var(--fond-carte);
+  stroke: var(--terre);
   stroke-width: 3px;
   pointer-events: none;
 }
@@ -968,4 +974,335 @@ body.jeu-actif {
 }
 .wiki-voisines {
   margin-top: 1.5rem;
+}
+
+/* ===== Magnatte Terminal : bandeau de cotations ===== */
+.cotations {
+  grid-area: cotations;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.75rem;
+  background: var(--carte);
+  border-bottom: 1px solid var(--bord);
+  font-size: 0.82rem;
+  min-width: 0;
+}
+.cotations-titre {
+  flex: none;
+  font-weight: 700;
+  color: var(--discret);
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+}
+.cotations-fenetre {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+.cotations-piste {
+  display: inline-flex;
+  width: max-content;
+  gap: 1.5rem;
+  animation: defile 60s linear infinite;
+}
+.cotation {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cotation .hausse {
+  color: var(--hausse);
+}
+.cotation .baisse {
+  color: var(--baisse);
+}
+@keyframes defile {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cotations-piste {
+    animation: none;
+  }
+  .cotations-fenetre {
+    overflow-x: auto;
+  }
+}
+
+/* Carte : géographie, couches, légende */
+.carte-svg {
+  background: var(--fond-carte);
+}
+.plateau,
+.eau {
+  fill: var(--plateau);
+}
+.terre {
+  fill: var(--terre);
+}
+.foret {
+  fill: var(--foret);
+  opacity: 0.55;
+}
+.colline {
+  fill: none;
+  stroke: var(--route);
+  stroke-width: 1.2;
+  opacity: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+.courant {
+  fill: none;
+  stroke: #f59f00;
+  opacity: 0.85;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.point-pnj {
+  fill: var(--texte);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.autre {
+  cursor: pointer;
+}
+.autre-zone {
+  fill: transparent;
+}
+.autre-point {
+  stroke: #fff;
+  stroke-width: 1;
+  opacity: 0.85;
+}
+.autre-cap {
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.vehicule-fleche {
+  fill: var(--accent);
+}
+.vehicule-dest {
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--texte);
+  paint-order: stroke;
+  stroke: var(--terre);
+  stroke-width: 3px;
+  pointer-events: none;
+}
+.carte-controles {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  max-width: calc(100% - 4.5rem);
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.carte-legende,
+.carte-info,
+.carte-surimpression {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.6rem;
+  background: var(--carte);
+  font-size: 0.85rem;
+}
+.carte-legende summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.carte-legende .cases {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.4rem 0;
+}
+.legende {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.legende li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.legende-trait {
+  width: 2rem;
+  height: 0.5rem;
+  flex: none;
+}
+.carte-info[hidden],
+.carte-surimpression[hidden] {
+  display: none;
+}
+
+/* Analyses */
+.vue-large {
+  max-width: 64rem;
+}
+.sous-nav {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--bord);
+}
+.sous-nav a {
+  padding: 0.6rem 0.8rem;
+  color: var(--discret);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+}
+.sous-nav a[aria-current='page'] {
+  color: var(--texte);
+  font-weight: 700;
+  border-bottom-color: var(--accent);
+}
+.groupe-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.cases {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.2rem 0.75rem;
+}
+.etoile {
+  width: 2.75rem;
+  padding: 0;
+  font-size: 1.2rem;
+}
+.analyse-zone {
+  margin-top: 0.5rem;
+}
+.graphique {
+  margin: 0.5rem 0;
+}
+.graphique-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 0.6rem;
+}
+.graphique-grille {
+  stroke: var(--bord);
+  stroke-width: 1;
+}
+.graphique-repere {
+  stroke: var(--discret);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.graphique-axe {
+  font-size: 11px;
+  fill: var(--discret);
+}
+.graphique-courbe {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+.graphique-curseur {
+  stroke: var(--discret);
+  stroke-width: 1;
+}
+.graphique-lecture {
+  min-height: 2.4rem;
+  margin: 0.3rem 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.graphique-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+.puce {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.3rem;
+  border-radius: 50%;
+}
+.tri {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+th[aria-sort='ascending'] .tri::after {
+  content: ' ▲';
+}
+th[aria-sort='descending'] .tri::after {
+  content: ' ▼';
+}
+.tri-mobile {
+  display: none;
+}
+@media (max-width: 40rem) {
+  .tri-mobile {
+    display: flex;
+  }
+}
+.tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.6rem;
+}
+.tuile p {
+  margin: 0.15rem 0;
+}
+.liste-simple {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+}
+.deux-colonnes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.6rem;
+}
+.classement {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}
+.lien-menu {
+  text-decoration: none;
+  color: inherit;
+}
+.notification {
+  display: grid;
+  gap: 0.1rem;
+  text-align: left;
+}
+.notification p {
+  margin: 0;
+}
+.notification-titre {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
 }
