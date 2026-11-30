@@ -68,8 +68,7 @@ export const valeurBatiment = (niveau: 1 | 2 | 3, p: Params): number =>
  */
 export function valeurNette(s: Etat, p: Params, societe: Societe): number {
   const g = p.biens.length;
-  const prix = (lieu: number, bien: number): number =>
-    (s.marches[lieu * g + bien] as Etat['marches'][number]).prix;
+  const prix = (lieu: number, bien: number): number => s.marches[lieu * g + bien].prix;
   let total = societe.tresorerie;
   for (const v of s.vehicules) {
     if (v.societe !== societe.id) continue;
@@ -97,8 +96,7 @@ export function valeurNette(s: Etat, p: Params, societe: Societe): number {
 export function retirerVehicule(s: Etat, v: Vehicule): void {
   if (v.expedition !== null) annulerExpedition(s, v.expedition);
   if (v.cargaison !== null)
-    s.bilan.exporte[v.cargaison.bien] =
-      (s.bilan.exporte[v.cargaison.bien] as number) + v.cargaison.quantite;
+    s.bilan.exporte[v.cargaison.bien] = s.bilan.exporte[v.cargaison.bien] + v.cargaison.quantite;
   s.vehicules.splice(s.vehicules.indexOf(v), 1);
 }
 
@@ -142,7 +140,7 @@ export function facturerSocietes(s: Etat, p: Params): void {
 /** Vend de force tous les actifs d'une société et la remet en route avec un petit capital. */
 export function liquider(s: Etat, p: Params, societe: Societe): void {
   const exporter = (bien: number, quantite: number): void => {
-    s.bilan.exporte[bien] = (s.bilan.exporte[bien] as number) + quantite;
+    s.bilan.exporte[bien] = s.bilan.exporte[bien] + quantite;
   };
   for (const v of s.vehicules.filter((x) => x.societe === societe.id)) retirerVehicule(s, v);
   for (const e of s.entrepots.filter((x) => x.societe === societe.id)) {

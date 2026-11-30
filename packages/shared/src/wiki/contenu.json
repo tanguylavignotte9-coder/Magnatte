@@ -1,10 +1,29 @@
 {
   "themes": [
-    { "id": "demarrer", "titre": "Bien démarrer" },
-    { "id": "regles", "titre": "Règles du jeu" },
-    { "id": "vehicules", "titre": "Véhicules et transport" },
-    { "id": "biens", "titre": "Biens et recettes" },
-    { "id": "villes", "titre": "Villes et sites" }
+    {
+      "id": "demarrer",
+      "titre": "Bien démarrer"
+    },
+    {
+      "id": "regles",
+      "titre": "Règles du jeu"
+    },
+    {
+      "id": "vehicules",
+      "titre": "Véhicules et transport"
+    },
+    {
+      "id": "entreprise",
+      "titre": "Entreprise et production"
+    },
+    {
+      "id": "biens",
+      "titre": "Biens et recettes"
+    },
+    {
+      "id": "villes",
+      "titre": "Villes et sites"
+    }
   ],
   "pages": [
     {
@@ -69,11 +88,11 @@
       "id": "achat-vente",
       "theme": "regles",
       "titre": "Acheter et vendre",
-      "resume": "Une transaction se fait dans une ville, avec un camion, et déplace le prix.",
+      "resume": "Une transaction se fait dans une ville, avec un véhicule, un entrepôt ou un bâtiment, et déplace le prix.",
       "blocs": [
         {
           "type": "paragraphe",
-          "texte": "On achète dans une ville où se trouve l’un de ses camions : la marchandise entre dans le camion. Il n’y a pas de stockage sans véhicule. On vend la cargaison d’un camion présent dans une ville."
+          "texte": "On achète dans une ville où se trouve l’un de ses véhicules, de ses [[entrepots|entrepôts]] ou de ses [[production|bâtiments]] : la marchandise entre dans le stock choisi. On vend de la même façon depuis la cargaison d’un véhicule présent, un entrepôt ou la sortie d’un bâtiment."
         },
         {
           "type": "paragraphe",
@@ -87,8 +106,8 @@
           "type": "liste",
           "items": [
             "Un achat ne peut pas dépasser le stock local.",
-            "Un camion porte au plus {{transport.capacite_route}} ; chaque bien a son [[biens|volume]].",
-            "Un camion ne transporte qu’un seul bien à la fois.",
+            "Un camion porte au plus {{transport.capacite_route}}, un cargo {{transport.capacite_mer}}, un avion-cargo {{transport.capacite_air}} ; chaque bien a son [[biens|volume]].",
+            "Un véhicule ne transporte qu’un seul bien à la fois.",
             "Une vente ajoute la marchandise au stock de la ville : elle comble le besoin local comme n’importe quel arrivage."
           ]
         }
@@ -98,15 +117,15 @@
       "id": "transport",
       "theme": "vehicules",
       "titre": "Transport et routes",
-      "resume": "Les trajets des camions, leur durée et leurs limites.",
+      "resume": "Les trajets des véhicules, leur durée et leurs limites.",
       "blocs": [
         {
           "type": "paragraphe",
-          "texte": "Le monde est un graphe de lieux reliés par des liaisons. Les camions suivent le plus court chemin sur le réseau routier d’une même masse terrestre, à la vitesse de {{transport.vitesse_route}}. Entre deux masses séparées par la mer, il n’y a pas de route : le cargo et l’avion viendront plus tard."
+          "texte": "Le monde est un graphe de lieux reliés par des liaisons. Les camions suivent le plus court chemin sur le réseau routier d’une même masse terrestre, à la vitesse de {{transport.vitesse_route}}. Entre deux masses séparées par la mer, il n’y a pas de route : il faut un [[cargos|cargo]] entre deux ports ou un [[avions|avion-cargo]] entre deux aéroports, puis un [[entrepots|entrepôt]] pour changer de mode."
         },
         {
           "type": "paragraphe",
-          "texte": "Un camion en route ne peut être redirigé qu’à son arrivée. Le trajet se déroule en temps réel : revenez plus tard, il sera arrivé."
+          "texte": "Un véhicule en route ne peut être redirigé qu’à son arrivée. Le trajet se déroule en temps réel : revenez plus tard, il sera arrivé. Pour enchaîner achats, trajets et ventes sans y penser, donnez-lui une liste d’[[ordres|ordres]]. Chaque trajet consomme du [[carburant|carburant]]."
         },
         {
           "type": "paragraphe",
@@ -146,15 +165,156 @@
       "id": "societes",
       "theme": "regles",
       "titre": "Sociétés et argent",
-      "resume": "Trésorerie, valeur nette et historique.",
+      "resume": "Sociétés, trésorerie, faillite, valeur nette et historique.",
       "blocs": [
         {
           "type": "paragraphe",
-          "texte": "Chaque joueur reçoit une première société avec un capital de départ de {{societes.capital_depart}}. Elle possède sa trésorerie et ses camions."
+          "texte": "Chaque joueur reçoit une première société avec un capital de départ de {{societes.capital_depart}}. Elle possède sa trésorerie, ses véhicules, ses entrepôts et ses bâtiments."
         },
         {
           "type": "paragraphe",
-          "texte": "La valeur nette additionne la trésorerie, la valeur de revente des camions achetés et la valeur des cargaisons au prix de la ville où se trouve le camion. Les dernières transactions sont gardées dans l’historique de la société, dans la limite de {{societes.historique_max}}."
+          "texte": "Vous pouvez créer d’autres sociétés : la création coûte {{societes.creation_cout}} (payés par l’une de vos sociétés), puis {{societes.frais_jour}} de frais chaque jour. Chaque société a sa propre trésorerie ; vous virez de l’argent entre vos sociétés, et vous changez de société active depuis la flotte ou la société."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "La valeur nette additionne la trésorerie, la valeur de revente des véhicules achetés, la valeur comptable des bâtiments (une part de leur prix de construction, {{production.batiment_revente}}) et toutes les marchandises (cargaisons, entrepôts, stocks des bâtiments) au prix de leur ville. Les dernières transactions sont gardées dans l’historique, dans la limite de {{societes.historique_max}}."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Faillite : si la trésorerie d’une société reste négative plus de {{societes.faillite_jours}}, ses actifs sont vendus de force et elle repart avec {{societes.capital_faillite}}. Un joueur n’est jamais exclu. Le classement par valeur nette est visible de tous."
+        }
+      ]
+    },
+    {
+      "id": "entrepots",
+      "theme": "entreprise",
+      "titre": "Les entrepôts",
+      "resume": "Stocker des marchandises dans une ville, à l’abri des véhicules.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Un entrepôt se loue dans une ville (une seule fois par société et par ville) : {{societes.entrepot_loyer_jour}} par jour, le premier jour payé à la location. Il contient au plus {{societes.entrepot_capacite}} de volume de marchandises, tous biens confondus."
+        },
+        {
+          "type": "liste",
+          "items": [
+            "Acheter vers l’entrepôt : au prix du marché de la ville, avec impact sur le prix.",
+            "Vendre depuis l’entrepôt : la marchandise rejoint le stock de la ville.",
+            "Charger ou décharger un véhicule présent dans la ville : l’entrepôt sert aussi de point de transbordement entre le camion, le [[cargos|cargo]] et l’[[avions|avion]]."
+          ]
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Le loyer est prélevé chaque jour, même si la trésorerie devient négative. Un entrepôt vide dont le loyer n’a pas pu être payé pendant {{societes.entrepot_jours_impayes}} de suite est repris. Un entrepôt qui contient des marchandises n’est jamais repris : c’est la [[societes|faillite]] qui règle les dettes. On ne rend qu’un entrepôt vide."
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "theme": "entreprise",
+      "titre": "Bâtiments de production",
+      "resume": "Extraire, transformer, assembler.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Un bâtiment produit un bien selon sa recette (voir les pages de [[recettes|recettes]]), au volume par jour de son niveau : {{production.batiment_volume_niveau1}} pour une extraction, {{production.batiment_volume_niveau2}} pour une usine intermédiaire, {{production.batiment_volume_niveau3}} pour une usine d’assemblage."
+        },
+        {
+          "type": "liste",
+          "items": [
+            "Extraction : sur un site de ressources qui fournit le bien (mine, ferme, puits, forêt, port de pêche). Construction : {{production.batiment_cout_niveau1}}.",
+            "Usine intermédiaire : dans une ville ou une grande ville. Construction : {{production.batiment_cout_niveau2}}.",
+            "Usine d’assemblage : dans une grande ville ou la mégalopole. Construction : {{production.batiment_cout_niveau3}}.",
+            "Magasin : reporté, car il n’apporte pas de règle distincte de la vente directe au marché depuis un entrepôt ou un véhicule."
+          ]
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Les intrants se livrent dans le stock du bâtiment (depuis un véhicule présent ou en les achetant sur place) : il en garde au plus {{production.batiment_stock_entree_jours}} de production. Sans intrants, la production s’arrête et vous êtes prévenu. Les produits s’accumulent dans un stock de sortie borné ({{production.batiment_stock_sortie_jours}} de production) que vous chargez dans un véhicule ou vendez ; plein, la production s’arrête."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Salaires abstraits, chaque jour : part de main-d’œuvre du bien, multipliée par son prix de base, le volume par jour et un facteur lié à la ville : {{production.batiment_salaire_megalopole}} dans la mégalopole, {{production.batiment_salaire_grande_ville}} dans une grande ville, {{production.batiment_salaire_ville}} dans une ville, {{production.batiment_salaire_site}} sur un site de ressources. Démolir un bâtiment (stocks vides) rend {{production.batiment_revente}} de son prix de construction."
+        }
+      ]
+    },
+    {
+      "id": "cargos",
+      "theme": "vehicules",
+      "titre": "Les cargos maritimes",
+      "resume": "Gros volumes, ports uniquement.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Un cargo se loue ({{transport.cargo_location_jour}} par jour) ou s’achète ({{transport.cargo_prix_achat}}, entretien {{transport.cargo_entretien_jour}} par jour, revente {{transport.cargo_revente}}) dans une ville qui a un port. Il porte {{transport.capacite_mer}} et navigue à {{transport.vitesse_mer}}, uniquement entre deux ports reliés par une liaison maritime."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Il est fait pour les gros volumes de biens bon marché. Pour atteindre le port ou en repartir, passez par un [[entrepots|entrepôt]] et un camion. Chaque chargement passe par la [[files|file de chargement]] du port."
+        }
+      ]
+    },
+    {
+      "id": "avions",
+      "theme": "vehicules",
+      "titre": "Les avions-cargos",
+      "resume": "Vitesse, biens de valeur, aéroports uniquement.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Un avion-cargo se loue ({{transport.avion_location_jour}} par jour) ou s’achète ({{transport.avion_prix_achat}}, entretien {{transport.avion_entretien_jour}} par jour, revente {{transport.avion_revente}}) dans une ville qui a un aéroport. Il porte peu ({{transport.capacite_air}}) mais vole à {{transport.vitesse_air}}, uniquement entre deux aéroports reliés."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Il gagne pour les biens de forte valeur et de faible volume, ou pressés : le temps compte alors plus que le coût du trajet. Chaque chargement passe par la [[files|file de chargement]] de l’aéroport."
+        }
+      ]
+    },
+    {
+      "id": "carburant",
+      "theme": "vehicules",
+      "titre": "Le carburant",
+      "resume": "Un bien du marché consommé par chaque trajet.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Avant de partir, un véhicule achète son carburant au marché de la ville de départ, au prix local, avec impact sur le prix et sur le stock : {{transport.conso_carburant_route}} par kilomètre pour un camion, {{transport.conso_carburant_mer}} pour un cargo, {{transport.conso_carburant_air}} pour un avion. Si le stock local est insuffisant, ou la trésorerie trop juste, le départ est refusé avec un message."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Le coût rendu d’un transport additionne le carburant, la location du véhicule le temps du trajet et la valeur du temps de la marchandise : c’est ce qui fait gagner le camion en souplesse, le cargo en volume et l’avion en valeur."
+        }
+      ]
+    },
+    {
+      "id": "files",
+      "theme": "vehicules",
+      "titre": "Files de chargement",
+      "resume": "Un port ou un aéroport charge un volume limité par jour.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Un port charge au plus {{transport.chargement_jour_mer}} de volume par jour, un aéroport {{transport.chargement_jour_air}}. Quand le quota du jour est atteint, les véhicules chargés qui veulent partir attendent dans une file, dans l’ordre d’arrivée, jusqu’au jour suivant. Votre flotte affiche la position dans la file."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Un véhicule vide ne consomme pas de quota. Les files sont une raison de choisir un autre port, ou de partir tôt."
+        }
+      ]
+    },
+    {
+      "id": "ordres",
+      "theme": "vehicules",
+      "titre": "Ordres des véhicules",
+      "resume": "Une liste d’actions exécutées dans l’ordre.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Un véhicule peut suivre une liste d’au plus {{transport.ordres_max}} ordres : aller à une ville, acheter, vendre, charger depuis un entrepôt, décharger vers un entrepôt. Elle s’exécute dans l’ordre et peut se répéter en boucle."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Si un ordre est impossible (fonds, stock, capacité, liaison), la liste s’arrête avec un message et une notification. La liste ne se modifie qu’à l’arrêt ou à l’arrivée d’un trajet."
         }
       ]
     }

@@ -156,8 +156,8 @@ export function demolirBatiment(s: Etat, p: Params, societe: Societe, id: number
 
 /** Salaire abstrait quotidien d'un bâtiment : part de main-d'œuvre × prix de base × volume par jour × facteur de la ville. */
 export function salaireJour(s: Etat, p: Params, b: Batiment): number {
-  const bien = p.biens[b.bien] as Params['biens'][number];
-  const lieu = s.carte.lieux[b.lieu] as Etat['carte']['lieux'][number];
+  const bien = p.biens[b.bien];
+  const lieu = s.carte.lieux[b.lieu];
   return arrondiCentime(
     bien.partSalaire *
       bien.prixBase *
@@ -169,12 +169,11 @@ export function salaireJour(s: Etat, p: Params, b: Batiment): number {
 /** Production d'un tick : limitée par le volume du jour, les intrants livrés et la place en sortie. */
 export function produireBatiments(s: Etat, p: Params): void {
   for (const b of s.batiments) {
-    const bien = p.biens[b.bien] as Params['biens'][number];
+    const bien = p.biens[b.bien];
     const volumeJour = p.batiment.volumeJour[bien.niveau];
     const place = Math.max(0, p.batiment.stockSortieJours * volumeJour - b.sortie);
     let produit = Math.min(volumeJour / TICKS_PAR_JOUR, place);
-    for (const i of bien.intrants)
-      produit = Math.min(produit, (b.entree[i.bien] as number) / i.qte);
+    for (const i of bien.intrants) produit = Math.min(produit, b.entree[i.bien] / i.qte);
     if (produit <= 1e-9) {
       const arret = place <= 1e-9 ? 'sortie_pleine' : 'intrants';
       if (b.arret === null && arret === 'intrants') {
@@ -192,11 +191,11 @@ export function produireBatiments(s: Etat, p: Params): void {
     }
     for (const i of bien.intrants) {
       const pris = produit * i.qte;
-      b.entree[i.bien] = (b.entree[i.bien] as number) - pris;
-      s.bilan.consommeIntrants[i.bien] = (s.bilan.consommeIntrants[i.bien] as number) + pris;
+      b.entree[i.bien] = b.entree[i.bien] - pris;
+      s.bilan.consommeIntrants[i.bien] = s.bilan.consommeIntrants[i.bien] + pris;
     }
     b.sortie += produit;
-    s.bilan.produit[b.bien] = (s.bilan.produit[b.bien] as number) + produit;
+    s.bilan.produit[b.bien] = s.bilan.produit[b.bien] + produit;
     b.arret = null;
   }
 }

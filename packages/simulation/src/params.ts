@@ -171,7 +171,7 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       air: vehicule('avion'),
     },
     consoCarburant: parMode('transport.conso_carburant'),
-    carburant: INDEX_BIENS['carburant'] as number,
+    carburant: INDEX_BIENS['carburant'],
     chargementJour: {
       route: Infinity,
       mer: n('transport.chargement_jour_mer'),

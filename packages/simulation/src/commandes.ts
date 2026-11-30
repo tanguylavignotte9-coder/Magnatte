@@ -413,7 +413,7 @@ export function appliquerCommande(s: Etat, p: Params, c: Commande): Resultat {
           const motif = verifierOrdres(s, p, a.ordres);
           if (motif !== null) return refus(motif);
           vehicule.ordres = a.ordres;
-          vehicule.boucle = a.boucle === true;
+          vehicule.boucle = a.boucle;
           vehicule.curseur = 0;
           vehicule.statut = 'arret';
           vehicule.message = '';

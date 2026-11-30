@@ -7,6 +7,7 @@ import {
   type MondePublic,
   type ReglesJeu,
   type ServerMessage,
+  type SocietePublique,
   type VehiculePublic,
   type VehiculeVisible,
 } from '@magnatte/shared';
@@ -43,6 +44,15 @@ export interface EtatJeu {
   surimpression: { libelle: string; liaisons: { liaison: number; quantite: number }[] } | null;
 }
 
+function lireSocieteChoisie(): number | null {
+  try {
+    const v = Number(localStorage.getItem('magnatte.societe'));
+    return Number.isInteger(v) && v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export type ReponseServeur = { ok: true; message: string } | { ok: false; erreur: string };
 
 const DELAI_REPONSE_MS = 10_000;
@@ -62,6 +72,8 @@ export class Jeu {
     fluxPnj: [],
     surimpression: null,
   };
+  /** Société active (choisie par le joueur, gardée dans le navigateur). */
+  private societeChoisie: number | null = lireSocieteChoisie();
   private readonly abonnes = new Set<() => void>();
   private readonly attentes = new Map<number, (r: ReponseServeur) => void>();
   private prochainId = 1;
@@ -183,6 +195,22 @@ export class Jeu {
     if (m === null || g === 0) return null;
     const i = (lieu * g + bien) * CHAMPS_MARCHE;
     return { prix: m[i] ?? 0, stock: m[i + 1] ?? 0, cible: m[i + 2] ?? 0, prixHier: m[i + 3] ?? 0 };
+  }
+
+  /** Société active : celle que le joueur a choisie, sinon la première. */
+  societe(): SocietePublique | undefined {
+    const societes = this.etat.joueur?.societes ?? [];
+    return societes.find((x) => x.id === this.societeChoisie) ?? societes[0];
+  }
+
+  choisirSociete(id: number): void {
+    this.societeChoisie = id;
+    try {
+      localStorage.setItem('magnatte.societe', String(id));
+    } catch {
+      /* stockage indisponible : le choix vaut pour la session */
+    }
+    this.notifier();
   }
 
   vehicules(): VehiculeAvecSociete[] {

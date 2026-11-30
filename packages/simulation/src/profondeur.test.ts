@@ -12,11 +12,11 @@ import { TICKS_PAR_JOUR, type Etat, type Societe } from './types.js';
 const p = paramsParDefaut();
 const g = p.biens.length;
 const COMPTE = 1;
-const BLE = INDEX_BIENS['ble'] as number;
-const FER = INDEX_BIENS['minerai_fer'] as number;
-const CHARBON = INDEX_BIENS['charbon'] as number;
-const ACIER = INDEX_BIENS['acier'] as number;
-const CARBURANT = INDEX_BIENS['carburant'] as number;
+const BLE = INDEX_BIENS['ble'];
+const FER = INDEX_BIENS['minerai_fer'];
+const CHARBON = INDEX_BIENS['charbon'];
+const ACIER = INDEX_BIENS['acier'];
+const CARBURANT = INDEX_BIENS['carburant'];
 
 const agir = (s: Etat, action: Action, compte = COMPTE): ResultatCommande =>
   appliquerCommande(s, p, { tick: s.tick, compte, admin: true, action });
@@ -419,13 +419,9 @@ describe('cargos et avions-cargos', () => {
     );
     for (const id of ids)
       ok(agirL({ type: 'acheter', cible: { type: 'vehicule', id }, bien: BLE, quantite: 250 }));
-    const premier = ok(
-      agirL({ type: 'deplacer', vehicule: ids[0] as number, destination: d.autrePort }),
-    );
+    const premier = ok(agirL({ type: 'deplacer', vehicule: ids[0], destination: d.autrePort }));
     expect(premier.message).toMatch(/en route/);
-    const second = ok(
-      agirL({ type: 'deplacer', vehicule: ids[1] as number, destination: d.autrePort }),
-    );
+    const second = ok(agirL({ type: 'deplacer', vehicule: ids[1], destination: d.autrePort }));
     expect(second.message).toMatch(/file de chargement/);
     const attendant = d.s.vehicules.find((v) => v.id === ids[1]) as (typeof d.s.vehicules)[number];
     expect(attendant.attenteDepuis).not.toBeNull();
@@ -486,7 +482,7 @@ describe('bâtiments de production', () => {
           type: 'construire_batiment',
           societe: d.societe.id,
           lieu: (d.s.carte.lieux.find((l) => l.type === 'ville') as { id: number }).id,
-          bien: INDEX_BIENS['automobiles'] as number,
+          bien: INDEX_BIENS['automobiles'],
         }),
       ),
     ).toMatch(/grande ville|mégalopole/);
@@ -530,7 +526,7 @@ describe('bâtiments de production', () => {
       [CHARBON, 6],
     ] as const) {
       d.s.marches[ville.id * g + bien].stock += q;
-      d.s.bilan.initial[bien] = (d.s.bilan.initial[bien] as number) + q;
+      d.s.bilan.initial[bien] = d.s.bilan.initial[bien] + q;
       ok(agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: v }, bien, quantite: q }));
       ok(
         agir(d.s, {
@@ -654,8 +650,10 @@ describe('snapshot', () => {
     const { deserialiser, serialiser } = await import('./snapshot.js');
     const d = decor();
     camion(d);
-    const brut = JSON.parse(serialiser(d.s)) as Record<string, unknown>;
-    for (const champ of [
+    const sans = (o: Record<string, unknown>, cles: string[]): Record<string, unknown> =>
+      Object.fromEntries(Object.entries(o).filter(([k]) => !cles.includes(k)));
+    const complet = JSON.parse(serialiser(d.s)) as Record<string, unknown>;
+    const brut = sans(complet, [
       'entrepots',
       'batiments',
       'chargements',
@@ -663,17 +661,13 @@ describe('snapshot', () => {
       'prochainIdEntrepot',
       'prochainIdBatiment',
       'prochainIdEvenement',
-    ])
-      delete brut[champ];
-    (brut['societes'] as Record<string, unknown>[]).forEach((x) => {
-      delete x['offerte'];
-      delete x['prochaineFacture'];
-      delete x['deficitDepuis'];
-    });
-    (brut['vehicules'] as Record<string, unknown>[]).forEach((v) => {
-      for (const c of ['mode', 'boucle', 'curseur', 'statut', 'message', 'attenteDepuis'])
-        delete v[c];
-    });
+    ]);
+    brut['societes'] = (complet['societes'] as Record<string, unknown>[]).map((x) =>
+      sans(x, ['offerte', 'prochaineFacture', 'deficitDepuis']),
+    );
+    brut['vehicules'] = (complet['vehicules'] as Record<string, unknown>[]).map((v) =>
+      sans(v, ['mode', 'boucle', 'curseur', 'statut', 'message', 'attenteDepuis']),
+    );
     brut['version'] = 3;
     const etat = deserialiser(JSON.stringify(brut));
     expect(etat.version).toBe(4);

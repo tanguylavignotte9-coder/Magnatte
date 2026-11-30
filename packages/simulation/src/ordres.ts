@@ -196,7 +196,7 @@ export function avancerOrdres(s: Etat, p: Params, v: Vehicule): void {
         return;
       }
     }
-    const ordre = v.ordres[v.curseur] as Ordre;
+    const ordre = v.ordres[v.curseur];
     const issue = executer(s, p, v, societe, ordre);
     if (issue.etat === 'parti' || issue.etat === 'attente') return;
     if (issue.etat === 'bloque') {

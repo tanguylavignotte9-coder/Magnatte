@@ -5,6 +5,7 @@ import { h } from '../dom.js';
 import type { Jeu } from './etat.js';
 import { dateHeure, euros } from './format.js';
 import { notifier } from './notifications.js';
+import { selecteurSociete } from './vehicules.js';
 
 let motDePasseOuvert = false;
 
@@ -53,13 +54,93 @@ function donAdmin(jeu: Jeu, societe: number): HTMLElement {
   );
 }
 
-export function vueSociete(jeu: Jeu, compte: CompteInfo, rappels: RappelsAccueil): HTMLElement {
+function gestionSocietes(jeu: Jeu, active: number): HTMLElement {
+  const regles = jeu.etat.regles;
   const societes = jeu.etat.joueur?.societes ?? [];
+  const nom = h('input', {
+    type: 'text',
+    maxlength: 40,
+    placeholder: 'Nom de la nouvelle société',
+    'aria-label': 'Nom de la nouvelle société',
+  });
+  const autres = societes.filter((x) => x.id !== active);
+  const vers = h(
+    'select',
+    { 'aria-label': 'Société destinataire' },
+    ...autres.map((x) => h('option', { value: x.id }, x.nom)),
+  );
+  const montant = h('input', {
+    type: 'number',
+    min: 1,
+    step: 1,
+    placeholder: 'Montant',
+    inputmode: 'numeric',
+    'aria-label': 'Montant à virer',
+  });
+  const alerter = (r: { ok: boolean; message?: string; erreur?: string }): void =>
+    notifier(r.ok ? (r.message ?? '') : (r.erreur ?? ''), !r.ok);
+  return h(
+    'div',
+    { class: 'bloc' },
+    h('strong', {}, 'Sociétés'),
+    h(
+      'p',
+      { class: 'aide' },
+      `Créer une société coûte ${euros(regles?.creationSociete ?? 0)} (payés par la société active), puis ${euros(regles?.fraisSociete ?? 0)} de frais par jour. La première société est offerte. Chaque société a sa trésorerie, ses véhicules, ses entrepôts et ses bâtiments.`,
+    ),
+    h(
+      'div',
+      { class: 'quantite' },
+      nom,
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: () =>
+            void jeu
+              .agir({ action: 'creer_societe', nom: nom.value, payeur: active })
+              .then(alerter),
+        },
+        'Créer',
+      ),
+    ),
+    autres.length > 0
+      ? h(
+          'div',
+          { class: 'quantite' },
+          h('span', {}, 'Virer vers'),
+          vers,
+          montant,
+          h(
+            'button',
+            {
+              type: 'button',
+              onclick: () =>
+                void jeu
+                  .agir({
+                    action: 'virer_argent',
+                    de: active,
+                    vers: Number(vers.value),
+                    montant: Number(montant.value),
+                  })
+                  .then(alerter),
+            },
+            'Virer',
+          ),
+        )
+      : null,
+  );
+}
+
+export function vueSociete(jeu: Jeu, compte: CompteInfo, rappels: RappelsAccueil): HTMLElement {
+  const societes =
+    jeu.societe() === undefined ? [] : [jeu.societe() as NonNullable<ReturnType<Jeu['societe']>>];
   const tickMaintenant = jeu.etat.joueur?.tick ?? 0;
   const instant = jeu.etat.joueur?.instantMs ?? Date.now();
   return h(
     'section',
     { class: 'vue' },
+    selecteurSociete(jeu),
     ...societes.flatMap((s) => [
       h('h2', {}, s.nom),
       h(
@@ -80,14 +161,14 @@ export function vueSociete(jeu: Jeu, compte: CompteInfo, rappels: RappelsAccueil
         h(
           'div',
           {},
-          h('span', { class: 'aide' }, 'Camions'),
+          h('span', { class: 'aide' }, 'Véhicules'),
           h('strong', { class: 'grand' }, s.vehicules.length),
         ),
       ),
       h(
         'p',
         { class: 'aide' },
-        'Valeur nette = trésorerie + camions achetés (à leur valeur de revente) + cargaisons au prix local.',
+        'Valeur nette = trésorerie + véhicules achetés (à leur valeur de revente) + bâtiments (valeur comptable) + marchandises (cargaisons, entrepôts, stocks) au prix local.',
       ),
       h('h3', {}, 'Dernières transactions'),
       s.historique.length === 0
@@ -117,6 +198,7 @@ export function vueSociete(jeu: Jeu, compte: CompteInfo, rappels: RappelsAccueil
                 ),
               ),
           ),
+      gestionSocietes(jeu, s.id),
       compte.role === 'admin' ? donAdmin(jeu, s.id) : null,
     ]),
     h(

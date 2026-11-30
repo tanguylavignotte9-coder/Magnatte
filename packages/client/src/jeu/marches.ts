@@ -38,15 +38,22 @@ export function vueMarches(jeu: Jeu, versLieu: (lieu: number) => void): HTMLElem
     corps.replaceChildren();
     const marcheDepart = jeu.marche(depart, bien);
     const volume = regles.volumes[bien] ?? 1;
-    const unitesParCamion = regles.capaciteCamion / volume;
+    const unitesParCamion = regles.vehicules.route.capacite / volume;
     const lignes = monde.lieux.flatMap((l) => {
       const m = jeu.marche(l.id, bien);
       if (m === null) return [];
       const distance = monde.routeKm[depart]?.[l.id] ?? null;
-      const minutes = distance === null ? null : Math.round((distance / regles.vitesseCamion) * 60);
+      const minutes =
+        distance === null ? null : Math.round((distance / regles.vehicules.route.vitesse) * 60);
       // Coût du camion pendant le trajet, réparti sur ce qu'il peut porter (location au jour).
+      const carburant =
+        (distance ?? 0) *
+        regles.vehicules.route.consoCarburant *
+        (jeu.marche(depart, regles.carburant)?.prix ?? 0);
       const cout =
-        minutes === null ? null : (regles.locationJour * minutes) / 1440 / unitesParCamion;
+        minutes === null
+          ? null
+          : ((regles.vehicules.route.locationJour * minutes) / 1440 + carburant) / unitesParCamion;
       const gain =
         marcheDepart !== null && cout !== null && l.id !== depart
           ? m.prix - marcheDepart.prix - cout

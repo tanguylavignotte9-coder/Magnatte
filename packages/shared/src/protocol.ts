@@ -147,7 +147,7 @@ export function parseIntention(data: unknown): Intention | null {
         ? {
             action: 'definir_ordres',
             vehicule: m['vehicule'],
-            ordres: ordres as OrdreIntention[],
+            ordres: ordres,
             boucle: m['boucle'],
           }
         : null;

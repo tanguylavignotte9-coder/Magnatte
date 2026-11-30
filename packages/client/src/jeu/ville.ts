@@ -76,10 +76,10 @@ function tendance(prix: number, veille: number): HTMLElement {
   return h('span', { class: 'fleche stable', title: 'Stable depuis hier' }, '→');
 }
 
-function achatsDeCamions(jeu: Jeu, lieu: number): HTMLElement | null {
+function achatsDeVehicules(jeu: Jeu, lieu: number): HTMLElement | null {
   const lieuPublic = jeu.etat.monde?.lieux[lieu];
   const regles = jeu.etat.regles;
-  const societe = jeu.etat.joueur?.societes[0];
+  const societe = jeu.societe();
   if (
     lieuPublic === undefined ||
     regles === null ||
@@ -87,29 +87,41 @@ function achatsDeCamions(jeu: Jeu, lieu: number): HTMLElement | null {
     !estVille(lieuPublic.type)
   )
     return null;
-  const demander = (action: 'louer_camion' | 'acheter_camion'): void => {
-    void jeu.agir({ action, societe: societe.id, lieu }).then((r) => {
+  const demander = (
+    action: 'louer_vehicule' | 'acheter_vehicule',
+    mode: 'route' | 'mer' | 'air',
+  ): void => {
+    void jeu.agir({ action, societe: societe.id, lieu, mode }).then((r) => {
       notifier(r.ok ? r.message : r.erreur, !r.ok);
     });
   };
+  const modes = [
+    { mode: 'route', nom: 'Camion', dispo: true },
+    { mode: 'mer', nom: 'Cargo', dispo: lieuPublic.port },
+    { mode: 'air', nom: 'Avion-cargo', dispo: lieuPublic.aeroport },
+  ] as const;
   return h(
     'div',
     { class: 'bloc' },
-    h('strong', {}, 'Camions'),
-    h(
-      'div',
-      { class: 'actions gauche' },
-      h(
-        'button',
-        { type: 'button', onclick: () => demander('louer_camion') },
-        `Louer ici (${eurosEntiers(regles.locationJour)}/jour)`,
+    h('strong', {}, `Véhicules de ${societe.nom}`),
+    ...modes
+      .filter((m) => m.dispo)
+      .map((m) =>
+        h(
+          'div',
+          { class: 'actions gauche' },
+          h(
+            'button',
+            { type: 'button', onclick: () => demander('louer_vehicule', m.mode) },
+            `${m.nom} : louer (${eurosEntiers(regles.vehicules[m.mode].locationJour)}/jour)`,
+          ),
+          h(
+            'button',
+            { type: 'button', onclick: () => demander('acheter_vehicule', m.mode) },
+            `acheter (${eurosEntiers(regles.vehicules[m.mode].prixAchat)})`,
+          ),
+        ),
       ),
-      h(
-        'button',
-        { type: 'button', onclick: () => demander('acheter_camion') },
-        `Acheter ici (${eurosEntiers(regles.prixAchat)})`,
-      ),
-    ),
   );
 }
 
@@ -431,12 +443,12 @@ export function ficheLieu(jeu: Jeu, lieu: number, fermer: () => void): HTMLEleme
         section(
           'Camions',
           false,
-          achatsDeCamions(jeu, lieu),
+          achatsDeVehicules(jeu, lieu),
           ici.length > 0
             ? h(
                 'p',
                 { class: 'aide' },
-                `Vos camions ici : ${ici.map((v) => `n° ${v.id}`).join(', ')}.`,
+                `Vos véhicules ici : ${ici.map((v) => `n° ${v.id}`).join(', ')}.`,
               )
             : null,
         ),

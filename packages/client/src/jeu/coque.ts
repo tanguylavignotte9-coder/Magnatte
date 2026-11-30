@@ -10,11 +10,12 @@ import { creerBandeau } from './bandeau.js';
 import { creerCarte, type Carte } from './carte.js';
 import { Jeu } from './etat.js';
 import { euros } from './format.js';
+import { vueActifs } from './actifs.js';
 import { vueSociete } from './societe.js';
 import { vueVehicules } from './vehicules.js';
 import { ficheLieu } from './ville.js';
 
-type Vue = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'plus' | 'societe' | 'wiki';
+type Vue = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'plus' | 'societe' | 'actifs' | 'wiki';
 type Onglet = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'plus';
 
 const ONGLETS: { cle: Onglet; icone: string }[] = [
@@ -25,14 +26,23 @@ const ONGLETS: { cle: Onglet; icone: string }[] = [
   { cle: 'plus', icone: '☰' },
 ];
 
-const VUES: Vue[] = ['accueil', 'carte', 'analyses', 'vehicules', 'plus', 'societe', 'wiki'];
+const VUES: Vue[] = [
+  'accueil',
+  'carte',
+  'analyses',
+  'vehicules',
+  'plus',
+  'societe',
+  'actifs',
+  'wiki',
+];
 
 const route = (): { vue: Vue; sous: string; onglet: Onglet } => {
   const segments = location.hash.replace(/^#\/?/, '').split('/');
   const cle = segments[0] ?? '';
   if (cle === 'marches') return { vue: 'analyses', sous: 'comparateur', onglet: 'analyses' };
   const vue = VUES.find((v) => v === cle) ?? 'accueil';
-  const onglet: Onglet = vue === 'societe' || vue === 'wiki' ? 'plus' : vue;
+  const onglet: Onglet = vue === 'societe' || vue === 'actifs' || vue === 'wiki' ? 'plus' : vue;
   return { vue, sous: segments.slice(1).join('/'), onglet };
 };
 
@@ -150,6 +160,11 @@ export function pageJeu(
           { class: 'bloc lien-menu', href: '#/societe' },
           h('strong', {}, TEXTES.plus.societe),
         ),
+        h(
+          'a',
+          { class: 'bloc lien-menu', href: '#/actifs' },
+          h('strong', {}, 'Entrepôts et production'),
+        ),
         h('a', { class: 'bloc lien-menu', href: '#/wiki' }, h('strong', {}, TEXTES.plus.manuel)),
       ),
     );
@@ -218,6 +233,9 @@ export function pageJeu(
       case 'societe':
         contenu.replaceChildren(vueSociete(jeu, compte, rappels));
         break;
+      case 'actifs':
+        contenu.replaceChildren(vueActifs(jeu));
+        break;
       case 'wiki':
         contenu.replaceChildren(vueWiki(jeu.etat.monde, sous));
         break;
@@ -273,7 +291,12 @@ export function pageJeu(
   // Les véhicules avancent à l'écran entre deux ticks ; les durées affichées se mettent à jour.
   const minuteur = window.setInterval(() => carte?.animer(), 1000);
   const minuteurVues = window.setInterval(() => {
-    if (vueAffichee === 'vehicules' || vueAffichee === 'societe' || vueAffichee === 'accueil')
+    if (
+      vueAffichee === 'vehicules' ||
+      vueAffichee === 'societe' ||
+      vueAffichee === 'actifs' ||
+      vueAffichee === 'accueil'
+    )
       demanderDessin();
   }, 30_000);
   dessiner();

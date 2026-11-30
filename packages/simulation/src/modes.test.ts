@@ -10,12 +10,12 @@ const prixCarburant = (p.biens[p.carburant] as { prixBase: number }).prixBase;
 
 /** Envoi de `unites` unités d'un bien : volume et valeur tirés des données par défaut. */
 function envoi(bien: string, unites: number, km: number): Envoi {
-  const b = p.biens[INDEX_BIENS[bien] as number] as { volume: number; prixBase: number };
+  const b = p.biens[INDEX_BIENS[bien]] as { volume: number; prixBase: number };
   return { km, volume: unites * b.volume, valeur: unites * b.prixBase, prixCarburant };
 }
 
 const meilleur = (e: Envoi): Mode =>
-  MODES.map((m) => coutRendu(p, m, e)).sort((a, b) => a.total - b.total)[0]?.mode as Mode;
+  MODES.map((m) => coutRendu(p, m, e)).sort((a, b) => a.total - b.total)[0]?.mode;
 
 describe('coût rendu par mode (valeurs par défaut)', () => {
   it('le camion gagne pour un petit chargement sur une courte distance (souplesse)', () => {

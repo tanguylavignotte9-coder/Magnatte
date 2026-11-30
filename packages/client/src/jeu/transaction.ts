@@ -50,7 +50,8 @@ export function quantiteMax(
   const societe = jeu.etat.joueur?.societes.find((x) => x.id === vehicule.societe);
   if (entree === null || societe === undefined) return 0;
   const volume = regles.volumes[bien] ?? 1;
-  const libre = regles.capaciteCamion / volume - (vehicule.cargaison?.quantite ?? 0);
+  const libre =
+    regles.vehicules[vehicule.mode].capacite / volume - (vehicule.cargaison?.quantite ?? 0);
   let haut = Math.max(0, Math.floor(Math.min(entree.stock, libre + 1e-9)));
   let bas = 0;
   while (bas < haut) {
@@ -72,8 +73,8 @@ export function ouvrirTransaction(
   if (candidats.length === 0) {
     notifier(
       sens === 'achat'
-        ? 'Aucun de vos camions ne peut charger ce bien ici.'
-        : 'Aucun de vos camions ici ne porte ce bien.',
+        ? 'Aucun de vos véhicules ne peut charger ce bien ici.'
+        : 'Aucun de vos véhicules ici ne porte ce bien.',
       true,
     );
     return;
@@ -83,12 +84,12 @@ export function ouvrirTransaction(
   const dialogue = h('dialog', { class: 'dialogue', 'aria-labelledby': 'titre-transaction' });
   const choixVehicule = h(
     'select',
-    { 'aria-label': 'Camion' },
+    { 'aria-label': 'Véhicule' },
     ...candidats.map((v) =>
       h(
         'option',
         { value: v.id },
-        `Camion n° ${v.id}${v.cargaison === null ? ' (vide)' : ` (${quantite(v.cargaison.quantite)} × ${BIENS[v.cargaison.bien]?.nom ?? ''})`}`,
+        `Véhicule n° ${v.id}${v.cargaison === null ? ' (vide)' : ` (${quantite(v.cargaison.quantite)} × ${BIENS[v.cargaison.bien]?.nom ?? ''})`}`,
       ),
     ),
   );
@@ -156,11 +157,16 @@ export function ouvrirTransaction(
       sens === 'achat'
         ? ({
             action: 'acheter',
-            vehicule: v.id,
+            cible: { type: 'vehicule', id: v.id },
             bien: donnees?.id ?? '',
             quantite: quantiteSaisie(),
           } as const)
-        : ({ action: 'vendre', vehicule: v.id, quantite: quantiteSaisie() } as const);
+        : ({
+            action: 'vendre',
+            source: { type: 'vehicule', id: v.id },
+            bien: BIENS[bien]?.id ?? '',
+            quantite: quantiteSaisie(),
+          } as const);
     void jeu.agir(intention).then((r) => {
       if (r.ok) {
         notifier(r.message);
@@ -192,7 +198,7 @@ export function ouvrirTransaction(
       ),
       h('p', { class: 'aide' }, `À ${nomLieu}`),
       candidats.length > 1
-        ? h('label', { class: 'champ' }, h('span', {}, 'Camion'), choixVehicule)
+        ? h('label', { class: 'champ' }, h('span', {}, 'Véhicule'), choixVehicule)
         : null,
       h(
         'label',

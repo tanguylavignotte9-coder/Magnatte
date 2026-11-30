@@ -16,11 +16,10 @@ export function verifierInvariants(etat: Etat, p: Params): string[] {
   }
 
   // Les entrepôts et les bâtiments de production gardent aussi des marchandises.
-  for (const e of etat.entrepots)
-    e.quantite.forEach((q, b) => (enTransit[b] = (enTransit[b] as number) + q));
+  for (const e of etat.entrepots) e.quantite.forEach((q, b) => (enTransit[b] = enTransit[b] + q));
   for (const x of etat.batiments) {
-    enTransit[x.bien] = (enTransit[x.bien] as number) + x.sortie;
-    x.entree.forEach((q, b) => (enTransit[b] = (enTransit[b] as number) + q));
+    enTransit[x.bien] = enTransit[x.bien] + x.sortie;
+    x.entree.forEach((q, b) => (enTransit[b] = enTransit[b] + q));
   }
 
   const stocks = new Array<number>(g).fill(0);

@@ -22,7 +22,7 @@ const ECRANS = [
 export function vueAnalyses(jeu: Jeu, sous: string, versLieu: (lieu: number) => void): HTMLElement {
   const large = window.matchMedia(REQUETE_LARGE).matches;
   const ecrans = ECRANS.filter((e) => large || e.cle !== 'tableau');
-  const courant = ecrans.find((e) => e.cle === sous) ?? ecrans[0];
+  const courant = ecrans.find((e) => e.cle === sous) ?? (large ? ECRANS[0] : ECRANS[1]);
   const ecran = ((): HTMLElement => {
     switch (courant.cle) {
       case 'tableau':

@@ -95,7 +95,7 @@ export function contenant(
       lieu: x.lieu,
       societe: x.societe,
       mobile: null,
-      quantite: (b) => x.quantite[b] as number,
+      quantite: (b) => x.quantite[b],
       libre: (b) => {
         const vol = (p.biens[b] as { volume: number }).volume;
         const libre = (p.entrepot.capacite - volumeUtilise(x.quantite, p)) / vol;
@@ -105,21 +105,21 @@ export function contenant(
         };
       },
       ajouter: (b, q, cout) => {
-        x.quantite[b] = (x.quantite[b] as number) + q;
-        x.cout[b] = arrondiCentime((x.cout[b] as number) + cout);
+        x.quantite[b] = x.quantite[b] + q;
+        x.cout[b] = arrondiCentime(x.cout[b] + cout);
       },
       retirer: (b, q) => {
-        const avant = x.quantite[b] as number;
-        const part = avant > 0 ? arrondiCentime(((x.cout[b] as number) * q) / avant) : 0;
+        const avant = x.quantite[b];
+        const part = avant > 0 ? arrondiCentime((x.cout[b] * q) / avant) : 0;
         x.quantite[b] = Math.max(0, avant - q);
-        x.cout[b] = x.quantite[b] === 0 ? 0 : arrondiCentime((x.cout[b] as number) - part);
+        x.cout[b] = x.quantite[b] === 0 ? 0 : arrondiCentime(x.cout[b] - part);
         return part;
       },
     };
   }
   const b = s.batiments.find((y) => y.id === e.id);
   if (b === undefined) return 'Bâtiment introuvable.';
-  const produit = p.biens[b.bien] as Params['biens'][number];
+  const produit = p.biens[b.bien];
   const nom = `bâtiment n° ${b.id}`;
   if (role === 'source')
     return {
@@ -140,7 +140,7 @@ export function contenant(
     lieu: b.lieu,
     societe: b.societe,
     mobile: null,
-    quantite: (bien) => b.entree[bien] as number,
+    quantite: (bien) => b.entree[bien],
     libre: (bien) => {
       const intrant = produit.intrants.find((i) => i.bien === bien);
       if (intrant === undefined)
@@ -148,12 +148,12 @@ export function contenant(
       const plafond =
         p.batiment.stockEntreeJours * p.batiment.volumeJour[produit.niveau] * intrant.qte;
       return {
-        max: Math.max(0, plafond - (b.entree[bien] as number)),
-        raison: `Stock d’intrants plein : ${Math.floor(Math.max(0, plafond - (b.entree[bien] as number)))} unités acceptées.`,
+        max: Math.max(0, plafond - b.entree[bien]),
+        raison: `Stock d’intrants plein : ${Math.floor(Math.max(0, plafond - b.entree[bien]))} unités acceptées.`,
       };
     },
     ajouter: (bien, q) => {
-      b.entree[bien] = (b.entree[bien] as number) + q;
+      b.entree[bien] = b.entree[bien] + q;
     },
     retirer: () => 0,
   };
@@ -200,7 +200,7 @@ export function transferer(
 
 function entreeMarche(s: Etat, p: Params, lieu: number, bien: number) {
   const g = p.biens.length;
-  const m = s.marches[lieu * g + bien] as Etat['marches'][number];
+  const m = s.marches[lieu * g + bien];
   return {
     m,
     entree: {
@@ -315,7 +315,7 @@ export function acheterCarburant(
     return refus(`Trésorerie insuffisante pour le carburant : il faut ${euros(devis.total)}.`);
   m.stock = devis.stockApres;
   m.prix = devis.prixApres;
-  s.bilan.consommeIntrants[p.carburant] = (s.bilan.consommeIntrants[p.carburant] as number) + q;
+  s.bilan.consommeIntrants[p.carburant] = s.bilan.consommeIntrants[p.carburant] + q;
   enregistrer(s, p, societe, `Carburant (${q} unités) à ${nomLieu(s, lieu)}`, -devis.total);
   return { ok: true, message: `Carburant : ${euros(devis.total)}.`, montant: -devis.total };
 }

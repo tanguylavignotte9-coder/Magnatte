@@ -156,6 +156,28 @@ Aucune règle de jeu ne change : ce sont des outils de lecture du monde. Valeurs
 
 **Interface diégétique.** L'application s'appelle « Magnatte Terminal » : en-tête avec état du réseau et heure de Paris, bandeau de cotations défilant (favoris, sinon plus fortes variations du jour), tableau de bord d'accueil, notifications d'application, états vides et chargements dans le ton du terminal, wiki présenté comme « le manuel du terminal ». Navigation : Accueil, Carte, Analyses, Flotte, Plus (société, manuel).
 
+### Profondeur : sociétés, entrepôts, production, modes, carburant (prompt 6, étape B)
+
+Toutes les valeurs sont des variables du registre (catégories Transport, Sociétés, Production) ; schéma de l'état passé à 4 (migration 3 → 4). Décisions de détail dans `docs/decisions/012`.
+
+**Sociétés.** Un compte peut créer d'autres sociétés : `societes.creation_cout` payé une fois par l'une de ses sociétés, puis `societes.frais_jour` par jour ; la première est offerte (`offerte`). Chaque société a sa trésorerie, ses véhicules, ses entrepôts et ses bâtiments ; virement entre sociétés du même compte ; la société active se choisit dans l'interface. Faillite : trésorerie négative pendant plus de `societes.faillite_jours` → véhicules, entrepôts et bâtiments sont vendus de force (les marchandises rachetées par le reste du monde), la société repart avec `societes.capital_faillite`, jamais exclue. Les loyers, salaires et frais de société sont toujours prélevés (la trésorerie peut devenir négative) ; seuls les achats exigent les fonds.
+
+**Stocks et transferts.** Un stock est un véhicule, un entrepôt, l'entrée d'un bâtiment (intrants) ou sa sortie (produits). Les commandes `acheter`, `vendre` et `transferer` s'appliquent à tous, dans la même ville, pour la même société, avec le coût d'achat qui suit la marchandise (message de profit à la vente).
+
+**Entrepôts.** Un par société et par ville (villes seulement), loyer `societes.entrepot_loyer_jour` d'avance puis chaque jour, capacité en volume `societes.entrepot_capacite`. On y achète, on en vend, on charge et décharge un véhicule présent. Règle de reprise : un entrepôt vide dont le loyer n'a pas pu être payé `societes.entrepot_jours_impayes` jours de suite est repris ; un entrepôt non vide n'est jamais repris (la faillite règle les dettes) ; on ne rend qu'un entrepôt vide.
+
+**Bâtiments.** Données dans `packages/shared/src/data/batiments.json` : niveau 1 extraction (site de ressources qui fournit le bien), niveau 2 usine intermédiaire (ville, grande ville), niveau 3 assemblage (grande ville, mégalopole). Construction `production.batiment_cout_niveau*`, production `production.batiment_volume_niveau*` par jour, recette et intrants des biens, intrants livrés dans le stock d'entrée (plafond `production.batiment_stock_entree_jours`), sortie bornée (`production.batiment_stock_sortie_jours`). Sans intrants ou sortie pleine, la production s'arrête (notification si intrants manquants). Salaire abstrait quotidien = part de main-d'œuvre du bien × prix de base × volume par jour × facteur de la ville (`production.batiment_salaire_*`). Démolition (stocks vides) : `production.batiment_revente` du prix. Le **magasin** est reporté : il n'apporte pas de règle distincte de la vente directe au marché.
+
+**Ordres des véhicules.** Liste d'au plus `transport.ordres_max` ordres (aller à, acheter, vendre, charger depuis un entrepôt, décharger vers un entrepôt), exécutée dans l'ordre à chaque tick, avec boucle facultative. Un ordre impossible arrête la liste (statut « bloqué », message, notification). La liste ne se modifie qu'à l'arrêt (pas en route ni en file) ; « aller à » reste un raccourci qui remplace la liste.
+
+**Modes.** Camion (route), cargo (ports, liaisons maritimes directes) et avion-cargo (aéroports, liaisons aériennes directes) se louent ou s'achètent comme les camions (`transport.cargo_*`, `transport.avion_*`) ; capacités et vitesses = celles des modes (`transport.capacite_*`, `transport.vitesse_*`). Pas de trajet multimodal automatique : le joueur change de mode par les entrepôts des villes portuaires. Files de chargement : un port (`transport.chargement_jour_mer`) ou un aéroport (`transport.chargement_jour_air`) charge un volume limité par jour ; au-delà, les véhicules chargés attendent dans une file (ordre d'arrivée), position visible dans la flotte.
+
+**Carburant.** Avant chaque départ le véhicule achète au marché de la ville de départ `transport.conso_carburant_*` × km de carburant, au prix local, avec impact sur le prix et le stock ; refus clair si le stock ou la trésorerie ne suffit pas. Le carburant acheté est compté comme consommation d'intrants (conservation des quantités). Les transporteurs PNJ ne consomment pas de carburant : leur coût reste `transport.cout_km_*` (reporté, voir `docs/equilibrage-notes.md`).
+
+**Coût rendu par mode** (`packages/simulation/src/modes.ts`) : carburant + location le temps du trajet + valeur du temps (`transport.valeur_temps` par jour de la valeur de la marchandise), pour un joueur qui loue les véhicules nécessaires. Un test unitaire déterministe vérifie, avec les valeurs par défaut, que le camion gagne pour un petit chargement sur courte distance, le cargo pour un gros volume de biens bon marché, l'avion pour un bien de forte valeur et de faible volume sur longue distance.
+
+**Wiki.** Pages générées : sociétés, entrepôts, production, cargos, avions-cargos, carburant, files de chargement, ordres (aucun nombre en dur, champs liés aux variables).
+
 ## Transport et logistique
 
 Un véhicule est un objet physique qui se trouve en un point du graphe, porte une cargaison limitée et suit une liste d'ordres (aller à A, charger, aller à B, décharger). Le joueur décide, le véhicule met le temps qu'il faut.
