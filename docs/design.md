@@ -346,6 +346,8 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 
 - **Contenu** : interface diégétique renforcée (le joueur utilise une application de négoce : terminal de marché, tableau de bord, vocabulaire et habillage de l'application) ; outils d'analyse manuels : historique des prix par ville et par bien en graphiques, indices de prix (panier, par catégorie, par ville), bilans d'import et d'export du reste du monde, flux de marchandises entre villes, offre, demande, production et stock par bien, classements de villes ; carte plus crédible (continents, côtes, océan, relief léger, routes, mers et lignes aériennes lisibles) ; affichage des flux PNJ discrets en plus des camions du joueur.
 - **Vérification** : sur mobile, le joueur ouvre un bien, voit son prix sur 30 jours dans plusieurs villes, l'indice du panier, les flux d'import et d'export, et repère une opportunité sans passer par le comparateur ; la carte montre deux masses terrestres, l'océan et les flux.
+- **Réalisé** : voir « Observatoire, carte et interface diégétique (prompt 5) » et `docs/decisions/009` à `011`.
+
 ### Prompt 6 – Fin de la V1 : ergonomie PC, profondeur et mise en jeu
 
 Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux prompts restants. Il avance par étapes poussées une à une (si le temps manque, on coupe par la fin et on le note).
