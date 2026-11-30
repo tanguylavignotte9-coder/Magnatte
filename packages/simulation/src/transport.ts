@@ -1,3 +1,4 @@
+import { notifier } from './evenements.js';
 import { stockCible } from './marche.js';
 import type { Params } from './params.js';
 import { coutsTrajets, dureesTroncons, indexTrajet, trajetsDe } from './routes.js';
@@ -80,7 +81,15 @@ function arriveeVehicule(s: Etat, id: number, destination: number): void {
   if (vehicule === undefined) return;
   vehicule.lieu = destination;
   vehicule.expedition = null;
-  vehicule.ordres.shift();
+  const societe = s.societes.find((x) => x.id === vehicule.societe);
+  if (vehicule.statut === 'ordres') vehicule.curseur++;
+  if (societe !== undefined)
+    notifier(
+      s,
+      societe.proprietaire,
+      'vehicule_arrive',
+      `${societe.nom} : le véhicule n° ${vehicule.id} est arrivé à ${s.carte.lieux[destination]?.nom ?? '?'}.`,
+    );
 }
 
 /** Annule une expédition en cours (véhicule rendu ou repris) : la charge des liaisons est libérée. */

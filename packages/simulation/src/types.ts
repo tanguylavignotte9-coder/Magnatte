@@ -139,6 +139,12 @@ export interface Societe {
   proprietaire: number;
   nom: string;
   tresorerie: number;
+  /** Première société du compte : offerte, sans frais récurrents. */
+  offerte: boolean;
+  /** Tick de la prochaine facturation des frais de société (ignoré si offerte). */
+  prochaineFacture: number;
+  /** Tick depuis lequel la trésorerie est négative, `null` sinon (faillite au-delà d'une durée). */
+  deficitDepuis: number | null;
   /** Dernières transactions, la plus récente en dernier. */
   historique: Transaction[];
 }
@@ -150,26 +156,99 @@ export interface Cargaison {
   cout: number;
 }
 
-/** Ordre de transport : seul « aller à un lieu » existe en V1. */
-export interface Ordre {
-  type: 'aller';
-  destination: number;
-}
+/**
+ * Ordre d'un véhicule, exécuté dans l'ordre de la liste. Les ordres d'entrepôt agissent dans la ville où
+ * se trouve le véhicule ; une quantité `null` désigne tout ce qui est possible.
+ */
+export type Ordre =
+  | { type: 'aller'; destination: number }
+  | { type: 'acheter'; bien: number; quantite: number }
+  | { type: 'vendre'; quantite: number | null }
+  | { type: 'charger'; entrepot: number; bien: number; quantite: number }
+  | { type: 'decharger'; entrepot: number; quantite: number | null };
+
+export type TypeOrdre = Ordre['type'];
+
+/** `arret` : rien à faire ; `ordres` : la liste s'exécute ; `bloque` : un ordre impossible a arrêté la liste. */
+export type StatutOrdres = 'arret' | 'ordres' | 'bloque';
 
 export type Acquisition = 'location' | 'achat';
 
 export interface Vehicule {
   id: number;
   societe: number;
+  /** Mode : camion (route), cargo (mer, ports) ou avion-cargo (air, aéroports). */
+  mode: Mode;
   acquisition: Acquisition;
   /** Position sur le graphe : le lieu où il se trouve, ou le lieu de départ s'il est en route. */
   lieu: number;
   cargaison: Cargaison | null;
   ordres: Ordre[];
+  /** Répéter la liste en boucle. */
+  boucle: boolean;
+  /** Indice de l'ordre en cours dans la liste. */
+  curseur: number;
+  statut: StatutOrdres;
+  /** Dernier message sur l'exécution des ordres (raison d'un blocage, fin de liste). */
+  message: string;
+  /** Tick d'entrée dans la file de chargement d'un port ou d'un aéroport, `null` s'il n'attend pas. */
+  attenteDepuis: number | null;
   /** Expédition en cours (le trajet), `null` à l'arrêt. */
   expedition: number | null;
   /** Tick de la prochaine facturation (location ou entretien). */
   prochaineFacture: number;
+}
+
+/** Stock de marchandises d'une société dans une ville : quantités et coûts d'achat, par bien. */
+export interface Entrepot {
+  id: number;
+  societe: number;
+  lieu: number;
+  quantite: number[];
+  cout: number[];
+  prochaineFacture: number;
+  /** Jours de suite où le loyer n'a pas pu être payé. */
+  impayes: number;
+}
+
+/** Bâtiment de production : un bien produit, ses intrants livrés dans son stock, une sortie bornée. */
+export interface Batiment {
+  id: number;
+  societe: number;
+  lieu: number;
+  bien: number;
+  /** Stock d'intrants, par bien. */
+  entree: number[];
+  /** Stock de produits finis (le bien produit) en attente d'être chargés ou vendus. */
+  sortie: number;
+  prochaineFacture: number;
+  /** Raison de l'arrêt de la production (`null` : elle tourne). */
+  arret: 'intrants' | 'sortie_pleine' | null;
+}
+
+/** Quota de chargement d'un port ou d'un aéroport pour un jour de jeu (file d'attente des véhicules). */
+export interface ChargementLieu {
+  lieu: number;
+  mode: Mode;
+  jour: number;
+  volume: number;
+}
+
+/** Fait notable pour un joueur, lu par le serveur pour ses notifications. */
+export interface EvenementJeu {
+  id: number;
+  tick: number;
+  /** Compte concerné, `null` pour tous les joueurs. */
+  compte: number | null;
+  type:
+    | 'vehicule_arrive'
+    | 'ordres_termines'
+    | 'ordres_bloques'
+    | 'vehicule_repris'
+    | 'tresorerie_basse'
+    | 'production_arretee'
+    | 'faillite';
+  message: string;
 }
 
 /** Sentinelle JSON-compatible pour « aucune arrivée prévue ». */
@@ -194,8 +273,15 @@ export interface Etat {
   prochaineArrivee: number;
   societes: Societe[];
   vehicules: Vehicule[];
+  entrepots: Entrepot[];
+  batiments: Batiment[];
+  chargements: ChargementLieu[];
+  evenements: EvenementJeu[];
   prochainIdSociete: number;
   prochainIdVehicule: number;
+  prochainIdEntrepot: number;
+  prochainIdBatiment: number;
+  prochainIdEvenement: number;
   /** Véhicules des transporteurs simulés actuellement en route. */
   flotteEnRoute: Record<Mode, number>;
   /** Charge en transit sur chaque liaison. */

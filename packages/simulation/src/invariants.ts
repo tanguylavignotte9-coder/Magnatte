@@ -15,6 +15,14 @@ export function verifierInvariants(etat: Etat, p: Params): string[] {
       enTransit[v.cargaison.bien] = enTransit[v.cargaison.bien] + v.cargaison.quantite;
   }
 
+  // Les entrepôts et les bâtiments de production gardent aussi des marchandises.
+  for (const e of etat.entrepots)
+    e.quantite.forEach((q, b) => (enTransit[b] = (enTransit[b] as number) + q));
+  for (const x of etat.batiments) {
+    enTransit[x.bien] = (enTransit[x.bien] as number) + x.sortie;
+    x.entree.forEach((q, b) => (enTransit[b] = (enTransit[b] as number) + q));
+  }
+
   const stocks = new Array<number>(g).fill(0);
   etat.marches.forEach((m, i) => {
     const b = i % g;
@@ -53,10 +61,21 @@ export function verifierInvariants(etat: Etat, p: Params): string[] {
   for (const v of etat.vehicules) {
     if (!etat.societes.some((x) => x.id === v.societe))
       erreurs.push(`Véhicule ${v.id} : société ${v.societe} inconnue.`);
-    if ((v.expedition !== null) !== v.ordres.length > 0)
-      erreurs.push(`Véhicule ${v.id} : ordre et trajet incohérents.`);
+    if (v.expedition !== null && v.statut !== 'ordres' && v.statut !== 'arret')
+      erreurs.push(`Véhicule ${v.id} : trajet sans ordre.`);
     if (v.cargaison !== null && !(v.cargaison.quantite > 0))
       erreurs.push(`Véhicule ${v.id} : cargaison vide non effacée.`);
+  }
+  for (const x of etat.entrepots) {
+    if (!etat.societes.some((y) => y.id === x.societe))
+      erreurs.push(`Entrepôt ${x.id} : société inconnue.`);
+    if (x.quantite.some((q) => q < -1e-9)) erreurs.push(`Entrepôt ${x.id} : stock négatif.`);
+  }
+  for (const x of etat.batiments) {
+    if (!etat.societes.some((y) => y.id === x.societe))
+      erreurs.push(`Bâtiment ${x.id} : société inconnue.`);
+    if (x.sortie < -1e-9 || x.entree.some((q) => q < -1e-9))
+      erreurs.push(`Bâtiment ${x.id} : stock négatif.`);
   }
   for (const x of etat.societes) {
     if (!Number.isFinite(x.tresorerie)) erreurs.push(`Société ${x.id} : trésorerie non finie.`);

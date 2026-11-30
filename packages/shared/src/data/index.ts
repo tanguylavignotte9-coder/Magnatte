@@ -1,4 +1,5 @@
 import biensJson from './biens.json' with { type: 'json' };
+import batimentsJson from './batiments.json' with { type: 'json' };
 import mondeJson from './monde.json' with { type: 'json' };
 
 /** Types de lieux habités (villes). */
@@ -96,3 +97,16 @@ export function validerContenu(biens: readonly BienData[], monde: MondeData): st
 
 const problemes = validerContenu(BIENS, MONDE_DATA);
 if (problemes.length > 0) throw new Error(`Contenu invalide : ${problemes.join(' ; ')}`);
+
+/** Règle d'implantation d'un niveau de bâtiment : lieux où il peut être construit (« site » = site de ressources). */
+export interface NiveauBatiment {
+  libelle: string;
+  lieux: ('site' | TypeVille)[];
+  description: string;
+}
+
+export const NIVEAUX_BATIMENTS = batimentsJson.niveaux as unknown as Record<
+  '1' | '2' | '3',
+  NiveauBatiment
+>;
+export const MAGASIN_REPORTE: string = batimentsJson.magasin;

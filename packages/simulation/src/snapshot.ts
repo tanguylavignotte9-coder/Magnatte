@@ -38,6 +38,35 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       cumExport: 0,
     })),
   }),
+  /** 3 → 4 : sociétés supplémentaires, entrepôts, bâtiments, modes et ordres des véhicules, files de chargement, événements. */
+  3: (brut) => ({
+    ...brut,
+    version: 4,
+    societes: ((brut['societes'] as Record<string, unknown>[] | undefined) ?? []).map((x, i) => ({
+      ...x,
+      offerte: !(brut['societes'] as { proprietaire: unknown }[])
+        .slice(0, i)
+        .some((y) => y.proprietaire === x['proprietaire']),
+      prochaineFacture: 0,
+      deficitDepuis: null,
+    })),
+    vehicules: ((brut['vehicules'] as Record<string, unknown>[] | undefined) ?? []).map((v) => ({
+      ...v,
+      mode: 'route',
+      boucle: false,
+      curseur: 0,
+      statut: v['expedition'] === null ? 'arret' : 'ordres',
+      message: '',
+      attenteDepuis: null,
+    })),
+    entrepots: [],
+    batiments: [],
+    chargements: [],
+    evenements: [],
+    prochainIdEntrepot: 1,
+    prochainIdBatiment: 1,
+    prochainIdEvenement: 1,
+  }),
 };
 
 export function serialiser(etat: Etat): string {

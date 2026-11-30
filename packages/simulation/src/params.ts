@@ -6,6 +6,14 @@ import {
   type VariableValues,
 } from '@magnatte/shared';
 import type { Mode } from './types.js';
+import type { TypeLieu } from '@magnatte/shared';
+
+export interface ParamsVehicule {
+  locationJour: number;
+  prixAchat: number;
+  entretienJour: number;
+  revente: number;
+}
 
 export interface ParamsBien {
   id: string;
@@ -60,9 +68,27 @@ export interface Params {
   partComblee: number;
   reserveOrigine: number;
   lotMin: number;
-  /** Camions des joueurs : location et entretien par jour de jeu, prix d'achat, revente (fraction du prix). */
-  camion: { locationJour: number; prixAchat: number; entretienJour: number; revente: number };
+  /** Véhicules des joueurs par mode : location et entretien par jour de jeu, prix d'achat, revente (fraction du prix). */
+  vehicule: Record<Mode, ParamsVehicule>;
+  /** Carburant consommé par kilomètre, par mode. */
+  consoCarburant: Record<Mode, number>;
+  /** Indice du bien carburant. */
+  carburant: number;
+  /** Volume chargeable par jour dans un port (mer) ou un aéroport (air) ; sans objet pour la route. */
+  chargementJour: Record<Mode, number>;
+  /** Nombre maximal d'ordres dans la liste d'un véhicule. */
+  ordresMax: number;
   capitalDepart: number;
+  societe: { creationCout: number; fraisJour: number; faillite: number; capitalFaillite: number };
+  entrepot: { loyerJour: number; capacite: number; joursImpayes: number };
+  batiment: {
+    cout: Record<1 | 2 | 3, number>;
+    volumeJour: Record<1 | 2 | 3, number>;
+    facteurSalaire: Record<TypeLieu | 'site', number>;
+    stockEntreeJours: number;
+    stockSortieJours: number;
+    revente: number;
+  };
   historiqueMax: number;
   monde: {
     nbGrandesVilles: number;
@@ -88,6 +114,12 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
     route: n(`${prefixe}_route`),
     mer: n(`${prefixe}_mer`),
     air: n(`${prefixe}_air`),
+  });
+  const vehicule = (cle: string): ParamsVehicule => ({
+    locationJour: n(`transport.${cle}_location_jour`),
+    prixAchat: n(`transport.${cle}_prix_achat`),
+    entretienJour: n(`transport.${cle}_entretien_jour`),
+    revente: pct(`transport.${cle}_revente`),
   });
   const niveauSalaire = (niveau: 1 | 2 | 3): number => pct(`production.salaire_niveau${niveau}`);
 
@@ -133,13 +165,57 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
     partComblee: pct('transport.part_comblee'),
     reserveOrigine: n('transport.reserve_origine'),
     lotMin: n('transport.lot_min'),
-    camion: {
-      locationJour: n('transport.camion_location_jour'),
-      prixAchat: n('transport.camion_prix_achat'),
-      entretienJour: n('transport.camion_entretien_jour'),
-      revente: pct('transport.camion_revente'),
+    vehicule: {
+      route: vehicule('camion'),
+      mer: vehicule('cargo'),
+      air: vehicule('avion'),
     },
+    consoCarburant: parMode('transport.conso_carburant'),
+    carburant: INDEX_BIENS['carburant'] as number,
+    chargementJour: {
+      route: Infinity,
+      mer: n('transport.chargement_jour_mer'),
+      air: n('transport.chargement_jour_air'),
+    },
+    ordresMax: Math.max(1, Math.round(n('transport.ordres_max'))),
     capitalDepart: n('societes.capital_depart'),
+    societe: {
+      creationCout: n('societes.creation_cout'),
+      fraisJour: n('societes.frais_jour'),
+      faillite: n('societes.faillite_jours') * 1440,
+      capitalFaillite: n('societes.capital_faillite'),
+    },
+    entrepot: {
+      loyerJour: n('societes.entrepot_loyer_jour'),
+      capacite: n('societes.entrepot_capacite'),
+      joursImpayes: Math.max(1, Math.round(n('societes.entrepot_jours_impayes'))),
+    },
+    batiment: {
+      cout: {
+        1: n('production.batiment_cout_niveau1'),
+        2: n('production.batiment_cout_niveau2'),
+        3: n('production.batiment_cout_niveau3'),
+      },
+      volumeJour: {
+        1: n('production.batiment_volume_niveau1'),
+        2: n('production.batiment_volume_niveau2'),
+        3: n('production.batiment_volume_niveau3'),
+      },
+      facteurSalaire: {
+        megalopole: n('production.batiment_salaire_megalopole'),
+        grande_ville: n('production.batiment_salaire_grande_ville'),
+        ville: n('production.batiment_salaire_ville'),
+        site: n('production.batiment_salaire_site'),
+        mine: n('production.batiment_salaire_site'),
+        puits: n('production.batiment_salaire_site'),
+        ferme: n('production.batiment_salaire_site'),
+        foret: n('production.batiment_salaire_site'),
+        peche: n('production.batiment_salaire_site'),
+      },
+      stockEntreeJours: n('production.batiment_stock_entree_jours'),
+      stockSortieJours: n('production.batiment_stock_sortie_jours'),
+      revente: pct('production.batiment_revente'),
+    },
     historiqueMax: Math.max(1, Math.round(n('societes.historique_max'))),
     monde: {
       nbGrandesVilles: n('monde.nb_grandes_villes'),

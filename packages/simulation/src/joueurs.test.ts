@@ -54,7 +54,8 @@ const tresorerie = (d: Decor): number =>
   (societesDe(d.s, COMPTE)[0] as { tresorerie: number }).tresorerie;
 
 function camionLoue(d: Decor, lieu = d.a): number {
-  return reussi(agir(d.s, { type: 'louer_camion', societe: d.societe, lieu })).vehicule as number;
+  return reussi(agir(d.s, { type: 'louer_vehicule', societe: d.societe, lieu, mode: 'route' }))
+    .vehicule as number;
 }
 
 describe('société et capital', () => {
@@ -78,7 +79,7 @@ describe('location, achat et restitution de camions', () => {
   it('loue un camion dans une ville : le premier jour est payé tout de suite', () => {
     const d = decor();
     const id = camionLoue(d);
-    expect(tresorerie(d)).toBe(p.capitalDepart - p.camion.locationJour);
+    expect(tresorerie(d)).toBe(p.capitalDepart - p.vehicule.route.locationJour);
     const v = d.s.vehicules.find((x) => x.id === id);
     expect(v?.lieu).toBe(d.a);
     expect(v?.acquisition).toBe('location');
@@ -88,41 +89,57 @@ describe('location, achat et restitution de camions', () => {
     const d = decor();
     const site = d.s.carte.lieux.find((l) => !estVille(l));
     expect(
-      erreur(agir(d.s, { type: 'louer_camion', societe: d.societe, lieu: site?.id ?? 0 })),
+      erreur(
+        agir(d.s, {
+          type: 'louer_vehicule',
+          societe: d.societe,
+          lieu: site?.id ?? 0,
+          mode: 'route',
+        }),
+      ),
     ).toMatch(/ville/);
-    expect(erreur(agir(d.s, { type: 'louer_camion', societe: d.societe, lieu: d.a }, 2))).toMatch(
-      /ne vous appartient pas/,
-    );
-    societesDe(d.s, COMPTE)[0].tresorerie = p.camion.prixAchat - 1;
-    expect(erreur(agir(d.s, { type: 'acheter_camion', societe: d.societe, lieu: d.a }))).toMatch(
-      /Trésorerie insuffisante/,
-    );
+    expect(
+      erreur(
+        agir(d.s, { type: 'louer_vehicule', societe: d.societe, lieu: d.a, mode: 'route' }, 2),
+      ),
+    ).toMatch(/ne vous appartient pas/);
+    societesDe(d.s, COMPTE)[0].tresorerie = p.vehicule.route.prixAchat - 1;
+    expect(
+      erreur(agir(d.s, { type: 'acheter_vehicule', societe: d.societe, lieu: d.a, mode: 'route' })),
+    ).toMatch(/Trésorerie insuffisante/);
   });
 
   it('achète un camion puis le revend à la valeur de revente ; rend un camion loué', () => {
     const d = decor();
-    const achete = reussi(agir(d.s, { type: 'acheter_camion', societe: d.societe, lieu: d.a }));
+    const achete = reussi(
+      agir(d.s, { type: 'acheter_vehicule', societe: d.societe, lieu: d.a, mode: 'route' }),
+    );
     const apresAchat = tresorerie(d);
-    expect(apresAchat).toBe(p.capitalDepart - p.camion.prixAchat);
+    expect(apresAchat).toBe(p.capitalDepart - p.vehicule.route.prixAchat);
     expect(
-      erreur(agir(d.s, { type: 'rendre_camion', vehicule: achete.vehicule as number })),
+      erreur(agir(d.s, { type: 'rendre_vehicule', vehicule: achete.vehicule as number })),
     ).toMatch(/revendez-le/);
-    reussi(agir(d.s, { type: 'revendre_camion', vehicule: achete.vehicule as number }));
-    expect(tresorerie(d)).toBeCloseTo(apresAchat + p.camion.prixAchat * p.camion.revente, 2);
+    reussi(agir(d.s, { type: 'revendre_vehicule', vehicule: achete.vehicule as number }));
+    expect(tresorerie(d)).toBeCloseTo(
+      apresAchat + p.vehicule.route.prixAchat * p.vehicule.route.revente,
+      2,
+    );
     expect(d.s.vehicules).toHaveLength(0);
     const loue = camionLoue(d);
-    expect(erreur(agir(d.s, { type: 'revendre_camion', vehicule: loue }))).toMatch(/rendez-le/);
-    reussi(agir(d.s, { type: 'rendre_camion', vehicule: loue }));
+    expect(erreur(agir(d.s, { type: 'revendre_vehicule', vehicule: loue }))).toMatch(/rendez-le/);
+    reussi(agir(d.s, { type: 'rendre_vehicule', vehicule: loue }));
     expect(d.s.vehicules).toHaveLength(0);
   });
 
   it('ne rend pas un camion chargé ou en route', () => {
     const d = decor();
     const id = camionLoue(d);
-    reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 5 }));
-    expect(erreur(agir(d.s, { type: 'rendre_camion', vehicule: id }))).toMatch(/chargé/);
+    reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 5 }),
+    );
+    expect(erreur(agir(d.s, { type: 'rendre_vehicule', vehicule: id }))).toMatch(/chargé/);
     reussi(agir(d.s, { type: 'deplacer', vehicule: id, destination: d.b }));
-    expect(erreur(agir(d.s, { type: 'rendre_camion', vehicule: id }))).toMatch(/en route/);
+    expect(erreur(agir(d.s, { type: 'rendre_vehicule', vehicule: id }))).toMatch(/en route/);
   });
 });
 
@@ -132,7 +149,9 @@ describe('achat et vente avec impact immédiat sur le prix', () => {
     const id = camionLoue(d);
     const { stock, prix } = { ...marche(d.s, d.a) };
     const tresoAvant = tresorerie(d);
-    const r = reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 10 }));
+    const r = reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 10 }),
+    );
     expect(marche(d.s, d.a).stock).toBeCloseTo(stock - 10, 6);
     expect(marche(d.s, d.a).prix).toBeGreaterThan(prix);
     expect(d.s.vehicules[0].cargaison?.quantite).toBe(10);
@@ -145,10 +164,12 @@ describe('achat et vente avec impact immédiat sur le prix', () => {
     const d = decor();
     const a = camionLoue(d);
     const b = camionLoue(d);
-    const premier = -reussi(agir(d.s, { type: 'acheter', vehicule: a, bien: BIEN, quantite: 20 }))
-      .montant;
-    const second = -reussi(agir(d.s, { type: 'acheter', vehicule: b, bien: BIEN, quantite: 20 }))
-      .montant;
+    const premier = -reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: a }, bien: BIEN, quantite: 20 }),
+    ).montant;
+    const second = -reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: b }, bien: BIEN, quantite: 20 }),
+    ).montant;
     expect(second).toBeGreaterThan(premier);
   });
 
@@ -157,9 +178,12 @@ describe('achat et vente avec impact immédiat sur le prix', () => {
     const id = camionLoue(d);
     const prixInitial = marche(d.s, d.a).prix;
     const stockInitial = marche(d.s, d.a).stock;
-    const depense = -reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 15 }))
-      .montant;
-    const recette = reussi(agir(d.s, { type: 'vendre', vehicule: id, quantite: 15 })).montant;
+    const depense = -reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 15 }),
+    ).montant;
+    const recette = reussi(
+      agir(d.s, { type: 'vendre', source: { type: 'vehicule', id: id }, bien: BIEN, quantite: 15 }),
+    ).montant;
     expect(recette).toBeCloseTo(depense, 1);
     expect(marche(d.s, d.a).prix).toBeCloseTo(prixInitial, 6);
     expect(marche(d.s, d.a).stock).toBeCloseTo(stockInitial, 6);
@@ -170,29 +194,42 @@ describe('achat et vente avec impact immédiat sur le prix', () => {
   it('vend une partie de la cargaison', () => {
     const d = decor();
     const id = camionLoue(d);
-    reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 10 }));
-    reussi(agir(d.s, { type: 'vendre', vehicule: id, quantite: 4 }));
-    expect(d.s.vehicules[0].cargaison?.quantite).toBe(6);
-    expect(erreur(agir(d.s, { type: 'vendre', vehicule: id, quantite: 7 }))).toMatch(
-      /ne porte que/,
+    reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 10 }),
     );
+    reussi(
+      agir(d.s, { type: 'vendre', source: { type: 'vehicule', id: id }, bien: BIEN, quantite: 4 }),
+    );
+    expect(d.s.vehicules[0].cargaison?.quantite).toBe(6);
+    expect(
+      erreur(
+        agir(d.s, {
+          type: 'vendre',
+          source: { type: 'vehicule', id: id },
+          bien: BIEN,
+          quantite: 7,
+        }),
+      ),
+    ).toMatch(/ne contient que/);
   });
 
   it('refuse : stock local dépassé, capacité du camion, trésorerie, autre bien, quantité invalide', () => {
     const d = decor();
     const id = camionLoue(d);
     const acheter = (quantite: number, bien = BIEN) =>
-      erreur(agir(d.s, { type: 'acheter', vehicule: id, bien, quantite }));
+      erreur(agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien, quantite }));
     marche(d.s, d.a).stock = 3;
     expect(acheter(4)).toMatch(/Stock local insuffisant/);
     marche(d.s, d.a).stock = 1e6;
-    expect(acheter(p.capacite.route / p.biens[BIEN].volume + 1)).toMatch(/Capacité du camion/);
+    expect(acheter(p.capacite.route / p.biens[BIEN].volume + 1)).toMatch(/Capacité du véhicule/);
     societesDe(d.s, COMPTE)[0].tresorerie = 1;
     expect(acheter(10)).toMatch(/Trésorerie insuffisante/);
     societesDe(d.s, COMPTE)[0].tresorerie = 1e6;
     expect(acheter(0)).toMatch(/Quantité invalide/);
     expect(acheter(1, 9999)).toMatch(/Bien inconnu/);
-    reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 2 }));
+    reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 2 }),
+    );
     expect(acheter(1, INDEX_BIENS['ble'])).toMatch(/déjà chargé/);
   });
 
@@ -200,9 +237,24 @@ describe('achat et vente avec impact immédiat sur le prix', () => {
     const d = decor();
     const id = camionLoue(d);
     expect(
-      erreur(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 1 }, 2)),
+      erreur(
+        agir(
+          d.s,
+          { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 1 },
+          2,
+        ),
+      ),
     ).toMatch(/ne vous appartient pas/);
-    expect(erreur(agir(d.s, { type: 'vendre', vehicule: id, quantite: 1 }))).toMatch(/vide/);
+    expect(
+      erreur(
+        agir(d.s, {
+          type: 'vendre',
+          source: { type: 'vehicule', id: id },
+          bien: BIEN,
+          quantite: 1,
+        }),
+      ),
+    ).toMatch(/vide/);
   });
 
   it('refuse une commande qui n’est pas datée du tick courant', () => {
@@ -211,7 +263,7 @@ describe('achat et vente avec impact immédiat sur le prix', () => {
       tick: d.s.tick - 1,
       compte: COMPTE,
       admin: false,
-      action: { type: 'louer_camion', societe: d.societe, lieu: d.a },
+      action: { type: 'louer_vehicule', societe: d.societe, lieu: d.a, mode: 'route' },
     });
     expect(erreur(r)).toMatch(/périmée/);
   });
@@ -235,7 +287,7 @@ describe('déplacement', () => {
     step(d.s, p);
     expect(d.s.vehicules[0].lieu).toBe(d.b);
     expect(d.s.vehicules[0].expedition).toBeNull();
-    expect(d.s.vehicules[0].ordres).toEqual([]);
+    expect(d.s.vehicules[0].statut).toBe('arret');
     expect(d.s.chargeLiaisons.every((c) => c < 1e-9)).toBe(true);
     expect(verifierInvariants(d.s, p)).toEqual([]);
   });
@@ -243,13 +295,22 @@ describe('déplacement', () => {
   it('compte dans la capacité des liaisons pendant le trajet et refuse si une route est saturée', () => {
     const d = decor();
     const id = camionLoue(d);
-    reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 10 }));
+    reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 10 }),
+    );
     reussi(agir(d.s, { type: 'deplacer', vehicule: id, destination: d.b }));
     expect(d.s.chargeLiaisons.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
 
     const e = decor();
     const idE = camionLoue(e);
-    reussi(agir(e.s, { type: 'acheter', vehicule: idE, bien: BIEN, quantite: 10 }));
+    reussi(
+      agir(e.s, {
+        type: 'acheter',
+        cible: { type: 'vehicule', id: idE },
+        bien: BIEN,
+        quantite: 10,
+      }),
+    );
     e.s.chargeLiaisons.fill(1e12);
     expect(erreur(agir(e.s, { type: 'deplacer', vehicule: idE, destination: e.b }))).toMatch(
       /saturées/,
@@ -276,13 +337,17 @@ describe('déplacement', () => {
     marche(d.s, d.a).prix = p.biens[BIEN].prixBase * 0.8;
     marche(d.s, d.b).prix = p.biens[BIEN].prixBase * 1.4;
     const prixB = marche(d.s, d.b).prix;
-    reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 40 }));
+    reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 40 }),
+    );
     const r = reussi(agir(d.s, { type: 'deplacer', vehicule: id, destination: d.b }));
     while (d.s.tick < (r.arrivee as number)) step(d.s, p);
-    const vente = reussi(agir(d.s, { type: 'vendre', vehicule: id, quantite: 40 }));
+    const vente = reussi(
+      agir(d.s, { type: 'vendre', source: { type: 'vehicule', id: id }, bien: BIEN, quantite: 40 }),
+    );
     expect(marche(d.s, d.b).prix).toBeLessThan(prixB);
     expect(vente.montant).toBeGreaterThan(0);
-    expect(tresorerie(d)).toBeGreaterThan(p.capitalDepart - p.camion.locationJour);
+    expect(tresorerie(d)).toBeGreaterThan(p.capitalDepart - p.vehicule.route.locationJour);
     expect(verifierInvariants(d.s, p)).toEqual([]);
   });
 });
@@ -291,10 +356,13 @@ describe('coûts récurrents', () => {
   it('débite la location chaque jour et l’entretien d’un camion acheté', () => {
     const d = decor();
     camionLoue(d);
-    reussi(agir(d.s, { type: 'acheter_camion', societe: d.societe, lieu: d.a }));
+    reussi(agir(d.s, { type: 'acheter_vehicule', societe: d.societe, lieu: d.a, mode: 'route' }));
     const avant = tresorerie(d);
     for (let i = 0; i < TICKS_PAR_JOUR; i++) step(d.s, p);
-    expect(tresorerie(d)).toBeCloseTo(avant - p.camion.locationJour - p.camion.entretienJour, 2);
+    expect(tresorerie(d)).toBeCloseTo(
+      avant - p.vehicule.route.locationJour - p.vehicule.route.entretienJour,
+      2,
+    );
     expect(d.s.vehicules).toHaveLength(2);
   });
 
@@ -302,10 +370,12 @@ describe('coûts récurrents', () => {
     const d = decor();
     const id = camionLoue(d);
     while (d.s.tick < TICKS_PAR_JOUR - 2) step(d.s, p);
-    reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 10 }));
+    reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 10 }),
+    );
     reussi(agir(d.s, { type: 'deplacer', vehicule: id, destination: d.b }));
     expect(d.s.vehicules[0].expedition).not.toBeNull();
-    societesDe(d.s, COMPTE)[0].tresorerie = p.camion.locationJour - 1;
+    societesDe(d.s, COMPTE)[0].tresorerie = p.vehicule.route.locationJour - 1;
     for (let i = 0; i < 3; i++) step(d.s, p);
     expect(d.s.vehicules).toHaveLength(0);
     expect(d.s.expeditions.filter((e) => e.vehicule !== null)).toHaveLength(0);
@@ -322,11 +392,16 @@ describe('valeur nette et administration', () => {
     const d = decor();
     const x = societesDe(d.s, COMPTE)[0];
     expect(valeurNette(d.s, p, x)).toBe(p.capitalDepart);
-    const id = reussi(agir(d.s, { type: 'acheter_camion', societe: d.societe, lieu: d.a }))
-      .vehicule as number;
-    reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 10 }));
+    const id = reussi(
+      agir(d.s, { type: 'acheter_vehicule', societe: d.societe, lieu: d.a, mode: 'route' }),
+    ).vehicule as number;
+    reussi(
+      agir(d.s, { type: 'acheter', cible: { type: 'vehicule', id: id }, bien: BIEN, quantite: 10 }),
+    );
     const attendu =
-      x.tresorerie + p.camion.prixAchat * p.camion.revente + 10 * marche(d.s, d.a).prix;
+      x.tresorerie +
+      p.vehicule.route.prixAchat * p.vehicule.route.revente +
+      10 * marche(d.s, d.a).prix;
     expect(valeurNette(d.s, p, x)).toBeCloseTo(attendu, 2);
   });
 
@@ -347,7 +422,14 @@ describe('simulation avec des véhicules de joueurs', () => {
     const d = decor();
     const ids = [camionLoue(d), camionLoue(d)];
     for (const id of ids)
-      reussi(agir(d.s, { type: 'acheter', vehicule: id, bien: BIEN, quantite: 20 }));
+      reussi(
+        agir(d.s, {
+          type: 'acheter',
+          cible: { type: 'vehicule', id: id },
+          bien: BIEN,
+          quantite: 20,
+        }),
+      );
     reussi(agir(d.s, { type: 'deplacer', vehicule: ids[0], destination: d.b }));
     societesDe(d.s, COMPTE)[0].tresorerie = 1e6;
     for (let i = 0; i < 3 * TICKS_PAR_JOUR; i++) step(d.s, p);

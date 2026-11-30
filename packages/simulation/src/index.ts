@@ -7,7 +7,16 @@ export { creerMonde, habitants, estVille, productionStructurelle, VERSION_SCHEMA
 export { stockCible, prixCible } from './marche.js';
 export { step, avancer, cloner } from './step.js';
 export * from './commandes.js';
-export { societesDe, creerSociete, valeurNette, valeurVehicule } from './societes.js';
+export {
+  societesDe,
+  creerSociete,
+  valeurNette,
+  valeurVehicule,
+  valeurBatiment,
+} from './societes.js';
+export { salaireJour } from './actifs.js';
+export { trajetDirect, kmTrajet, positionFile } from './ordres.js';
+export { notifier } from './evenements.js';
 export {
   creerExpedition,
   annulerExpedition,

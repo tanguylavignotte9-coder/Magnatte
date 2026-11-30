@@ -1,24 +1,62 @@
-import { BIENS, arrondiCentime, devisTransaction } from '@magnatte/shared';
-import { stockCible } from './marche.js';
-import type { Params } from './params.js';
-import { indexTrajet, trajetsDe } from './routes.js';
-import { enregistrer, retirerVehicule, valeurVehicule } from './societes.js';
-import { creerExpedition } from './transport.js';
-import { TICKS_PAR_JOUR, type Etat, type Societe, type Vehicule } from './types.js';
+import { arrondiCentime } from '@magnatte/shared';
+import { construireBatiment, demolirBatiment, louerEntrepot, rendreEntrepot } from './actifs.js';
 import { estVille } from './init.js';
+import { avancerOrdres, positionFile } from './ordres.js';
+import type { Params } from './params.js';
+import { creerSociete, enregistrer, noter, retirerVehicule, valeurVehicule } from './societes.js';
+import {
+  acheterVers,
+  contenant,
+  euros,
+  nomLieu,
+  refus,
+  transferer,
+  vendreDepuis,
+  type Emplacement,
+  type Resultat,
+} from './stocks.js';
+import {
+  TICKS_PAR_JOUR,
+  type Etat,
+  type Mode,
+  type Ordre,
+  type Societe,
+  type Vehicule,
+} from './types.js';
 
 /** Plafond technique d'un don admin (évite de sortir de la plage des nombres exacts). */
 export const MONTANT_ADMIN_MAX = 1_000_000_000_000;
+/** Longueur maximale du nom d'une société. */
+export const NOM_SOCIETE_MAX = 40;
+
+export type { Emplacement, Resultat as ResultatCommande };
 
 export type Action =
-  | { type: 'louer_camion'; societe: number; lieu: number }
-  | { type: 'acheter_camion'; societe: number; lieu: number }
-  | { type: 'rendre_camion'; vehicule: number }
-  | { type: 'revendre_camion'; vehicule: number }
-  /** `bien` : indice du bien dans les données. */
-  | { type: 'acheter'; vehicule: number; bien: number; quantite: number }
-  | { type: 'vendre'; vehicule: number; quantite: number }
+  | { type: 'louer_vehicule'; societe: number; lieu: number; mode: Mode }
+  | { type: 'acheter_vehicule'; societe: number; lieu: number; mode: Mode }
+  | { type: 'rendre_vehicule'; vehicule: number }
+  | { type: 'revendre_vehicule'; vehicule: number }
+  /** Achat au marché de la ville du stock : véhicule, entrepôt ou entrée d'un bâtiment. `bien` : indice du bien. */
+  | { type: 'acheter'; cible: Emplacement; bien: number; quantite: number }
+  /** Vente au marché : cargaison d'un véhicule, stock d'un entrepôt ou sortie d'un bâtiment (`null` : tout). */
+  | { type: 'vendre'; source: Emplacement; bien: number; quantite: number | null }
+  | {
+      type: 'transferer';
+      de: Emplacement;
+      vers: Emplacement;
+      bien: number;
+      quantite: number | null;
+    }
   | { type: 'deplacer'; vehicule: number; destination: number }
+  | { type: 'definir_ordres'; vehicule: number; ordres: Ordre[]; boucle: boolean }
+  | { type: 'lancer_ordres'; vehicule: number }
+  | { type: 'arreter_ordres'; vehicule: number }
+  | { type: 'louer_entrepot'; societe: number; lieu: number }
+  | { type: 'rendre_entrepot'; entrepot: number }
+  | { type: 'construire_batiment'; societe: number; lieu: number; bien: number }
+  | { type: 'demolir_batiment'; batiment: number }
+  | { type: 'creer_societe'; nom: string; payeur: number }
+  | { type: 'virer_argent'; de: number; vers: number; montant: number }
   | { type: 'donner_argent'; societe: number; montant: number };
 
 /**
@@ -33,14 +71,8 @@ export interface Commande {
   action: Action;
 }
 
-export type ResultatCommande =
-  | { ok: true; message: string; montant: number; vehicule?: number; arrivee?: number }
-  | { ok: false; erreur: string };
-
-const refus = (erreur: string): ResultatCommande => ({ ok: false, erreur });
-const nomCamion = (v: Vehicule): string => `camion n° ${v.id}`;
-const euros = (x: number): string =>
-  `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x)} €`;
+const NOMS_VEHICULES: Record<Mode, string> = { route: 'camion', mer: 'cargo', air: 'avion-cargo' };
+const nomVehicule = (v: Vehicule): string => `${NOMS_VEHICULES[v.mode]} n° ${v.id}`;
 
 function societeDuCompte(s: Etat, c: Commande, id: number): Societe | string {
   const societe = s.societes.find((x) => x.id === id);
@@ -61,218 +93,204 @@ function vehiculeDuCompte(
   return { vehicule, societe };
 }
 
-const nomBien = (bien: number): string => BIENS[bien].nom;
-const nomLieu = (s: Etat, id: number): string => s.carte.lieux[id].nom;
+/** Société propriétaire d'un emplacement de stock, si elle appartient bien au compte. */
+function societeDeEmplacement(s: Etat, c: Commande, e: Emplacement): Societe | string {
+  const id =
+    e.type === 'vehicule'
+      ? s.vehicules.find((x) => x.id === e.id)?.societe
+      : e.type === 'entrepot'
+        ? s.entrepots.find((x) => x.id === e.id)?.societe
+        : s.batiments.find((x) => x.id === e.id)?.societe;
+  if (id === undefined) return 'Stock introuvable.';
+  return societeDuCompte(s, c, id);
+}
 
-function ajouterCamion(
+const emplacementValide = (e: unknown): e is Emplacement =>
+  typeof e === 'object' &&
+  e !== null &&
+  ['vehicule', 'entrepot', 'batiment'].includes((e as Emplacement).type) &&
+  Number.isInteger((e as Emplacement).id);
+
+function ajouterVehicule(
   s: Etat,
   p: Params,
   societe: Societe,
   lieu: number,
+  mode: Mode,
   acquisition: 'location' | 'achat',
-): ResultatCommande {
+): Resultat {
   const l = s.carte.lieux[lieu] as (typeof s.carte.lieux)[number] | undefined;
   if (l === undefined || !estVille(l))
-    return refus('Un camion ne peut apparaître que dans une ville.');
-  const montant = acquisition === 'location' ? p.camion.locationJour : p.camion.prixAchat;
+    return refus('Un véhicule ne peut apparaître que dans une ville.');
+  if (mode === 'mer' && !l.port)
+    return refus(`${l.nom} n’a pas de port : un cargo y est impossible.`);
+  if (mode === 'air' && !l.aeroport)
+    return refus(`${l.nom} n’a pas d’aéroport : un avion-cargo y est impossible.`);
+  const tarif = p.vehicule[mode];
+  const montant = acquisition === 'location' ? tarif.locationJour : tarif.prixAchat;
   if (societe.tresorerie < montant)
     return refus(`Trésorerie insuffisante : il faut ${euros(montant)}.`);
   const vehicule: Vehicule = {
     id: s.prochainIdVehicule++,
     societe: societe.id,
+    mode,
     acquisition,
     lieu,
     cargaison: null,
     ordres: [],
+    boucle: false,
+    curseur: 0,
+    statut: 'arret',
+    message: '',
+    attenteDepuis: null,
     expedition: null,
     prochaineFacture: s.tick + TICKS_PAR_JOUR,
   };
   s.vehicules.push(vehicule);
   const verbe = acquisition === 'location' ? 'Location' : 'Achat';
-  enregistrer(s, p, societe, `${verbe} du ${nomCamion(vehicule)} à ${l.nom}`, -montant);
+  enregistrer(s, p, societe, `${verbe} du ${nomVehicule(vehicule)} à ${l.nom}`, -montant);
   return {
     ok: true,
-    message: `${verbe} du ${nomCamion(vehicule)} à ${l.nom} : ${euros(montant)}.`,
+    message: `${verbe} du ${nomVehicule(vehicule)} à ${l.nom} : ${euros(montant)}.`,
     montant: -montant,
     vehicule: vehicule.id,
   };
 }
 
-function retirerCamion(
+function retirerUnVehicule(
   s: Etat,
   p: Params,
   societe: Societe,
   v: Vehicule,
   acquisition: 'location' | 'achat',
-): ResultatCommande {
+): Resultat {
   if (v.acquisition !== acquisition)
     return refus(
       acquisition === 'location'
-        ? 'Ce camion vous appartient : revendez-le au lieu de le rendre.'
-        : 'Ce camion est loué : rendez-le au lieu de le revendre.',
+        ? 'Ce véhicule vous appartient : revendez-le au lieu de le rendre.'
+        : 'Ce véhicule est loué : rendez-le au lieu de le revendre.',
     );
   if (v.expedition !== null)
-    return refus('Le camion est en route : attendez son arrivée pour le rendre ou le revendre.');
-  if (v.cargaison !== null) return refus('Le camion est chargé : vendez d’abord sa cargaison.');
+    return refus('Le véhicule est en route : attendez son arrivée pour le rendre ou le revendre.');
+  if (v.cargaison !== null) return refus('Le véhicule est chargé : vendez d’abord sa cargaison.');
   const montant = acquisition === 'achat' ? valeurVehicule(v, p) : 0;
+  const nom = nomVehicule(v);
   retirerVehicule(s, v);
-  const lieu = nomLieu(s, v.lieu);
   if (acquisition === 'achat') {
-    enregistrer(s, p, societe, `Revente du ${nomCamion(v)} à ${lieu}`, montant);
-    return { ok: true, message: `Camion revendu : ${euros(montant)}.`, montant };
+    enregistrer(s, p, societe, `Revente du ${nom} à ${nomLieu(s, v.lieu)}`, montant);
+    return { ok: true, message: `Véhicule revendu : ${euros(montant)}.`, montant };
   }
-  societe.historique.push({ tick: s.tick, libelle: `Restitution du ${nomCamion(v)}`, montant: 0 });
-  if (societe.historique.length > p.historiqueMax) societe.historique.shift();
-  return { ok: true, message: 'Camion rendu.', montant: 0 };
+  noter(s, p, societe, `Restitution du ${nom}`, 0);
+  return { ok: true, message: 'Véhicule rendu.', montant: 0 };
 }
 
-function entreeMarche(s: Etat, p: Params, lieu: number, bien: number) {
-  const g = p.biens.length;
-  const m = s.marches[lieu * g + bien];
-  return {
-    m,
-    entree: {
-      stock: m.stock,
-      prix: m.prix,
-      cible: stockCible(m, p),
-      prixBase: p.biens[bien].prixBase,
-      sensibilite: p.sensibilitePrix,
-      prixMin: p.prixMin,
-      prixMax: p.prixMax,
-    },
-  };
+/** Valide une liste d'ordres : types, indices et longueur. Renvoie le motif du refus, sinon `null`. */
+function verifierOrdres(s: Etat, p: Params, ordres: Ordre[]): string | null {
+  if (!Array.isArray(ordres) || ordres.length > p.ordresMax)
+    return `Une liste compte au plus ${p.ordresMax} ordres.`;
+  const lieux = s.carte.lieux.length;
+  for (const [i, o] of ordres.entries()) {
+    const n = `Ordre ${i + 1}`;
+    switch (o.type) {
+      case 'aller':
+        if (!Number.isInteger(o.destination) || o.destination < 0 || o.destination >= lieux)
+          return `${n} : destination inconnue.`;
+        break;
+      case 'acheter':
+        if (!Number.isInteger(o.bien) || o.bien < 0 || o.bien >= p.biens.length)
+          return `${n} : bien inconnu.`;
+        if (!(o.quantite > 0) || !Number.isFinite(o.quantite)) return `${n} : quantité invalide.`;
+        break;
+      case 'vendre':
+        if (o.quantite !== null && !(o.quantite > 0)) return `${n} : quantité invalide.`;
+        break;
+      case 'charger':
+        if (
+          !Number.isInteger(o.entrepot) ||
+          !Number.isInteger(o.bien) ||
+          o.bien < 0 ||
+          o.bien >= p.biens.length
+        )
+          return `${n} : entrepôt ou bien inconnu.`;
+        if (!(o.quantite > 0)) return `${n} : quantité invalide.`;
+        break;
+      case 'decharger':
+        if (!Number.isInteger(o.entrepot)) return `${n} : entrepôt inconnu.`;
+        if (o.quantite !== null && !(o.quantite > 0)) return `${n} : quantité invalide.`;
+        break;
+      default:
+        return `${n} : type d’ordre inconnu.`;
+    }
+  }
+  return null;
 }
 
-function acheter(
-  s: Etat,
-  p: Params,
-  societe: Societe,
-  v: Vehicule,
-  bien: number,
-  quantite: number,
-): ResultatCommande {
-  if (!Number.isInteger(bien) || bien < 0 || bien >= p.biens.length) return refus('Bien inconnu.');
-  if (!(quantite > 0) || !Number.isFinite(quantite)) return refus('Quantité invalide.');
-  if (v.expedition !== null)
-    return refus('Le camion est en route : il ne peut acheter qu’à l’arrêt dans une ville.');
-  if (v.cargaison !== null && v.cargaison.bien !== bien)
-    return refus(
-      `Le camion est déjà chargé de « ${nomBien(v.cargaison.bien)} » : vendez-le avant de charger autre chose.`,
-    );
-  const params = p.biens[bien];
-  const deja = v.cargaison?.quantite ?? 0;
-  const libre = Math.floor(((p.capacite.route - deja * params.volume) / params.volume) * 1e6) / 1e6;
-  if (quantite > libre + 1e-9)
-    return refus(`Capacité du camion dépassée : ${Math.max(0, Math.floor(libre))} unités au plus.`);
-  const { m, entree } = entreeMarche(s, p, v.lieu, bien);
-  if (quantite > m.stock)
-    return refus(`Stock local insuffisant : ${Math.floor(m.stock)} unités disponibles.`);
-  const devis = devisTransaction(entree, quantite, 'achat');
-  if (devis.total > societe.tresorerie)
-    return refus(`Trésorerie insuffisante : il faut ${euros(devis.total)}.`);
-  m.stock = devis.stockApres;
-  m.prix = devis.prixApres;
-  v.cargaison = {
-    bien,
-    quantite: deja + quantite,
-    cout: arrondiCentime((v.cargaison?.cout ?? 0) + devis.total),
-  };
-  enregistrer(
-    s,
-    p,
-    societe,
-    `Achat de ${quantite} × ${nomBien(bien)} à ${nomLieu(s, v.lieu)}`,
-    -devis.total,
-  );
-  return {
-    ok: true,
-    message: `Achat de ${quantite} × ${nomBien(bien)} : ${euros(devis.total)} (prix moyen ${euros(devis.prixMoyen)}).`,
-    montant: -devis.total,
-  };
+/** Message de situation d'un véhicule juste après le départ de sa liste. */
+function situation(s: Etat, v: Vehicule): Resultat {
+  const nom = nomVehicule(v);
+  if (v.statut === 'bloque') return refus(v.message);
+  if (v.expedition !== null) {
+    const e = s.expeditions.find((x) => x.id === v.expedition);
+    return e === undefined
+      ? { ok: true, message: `${nom} en route.`, montant: 0 }
+      : { ok: true, message: `${nom} en route.`, montant: 0, arrivee: e.arrivee };
+  }
+  if (v.attenteDepuis !== null)
+    return {
+      ok: true,
+      message: `${nom} en file de chargement à ${nomLieu(s, v.lieu)} (position ${positionFile(s, v) ?? 1}) : départ dès qu’il y a de la place.`,
+      montant: 0,
+    };
+  return { ok: true, message: `${nom} : ${v.message}`, montant: 0 };
 }
 
-function vendre(
-  s: Etat,
-  p: Params,
-  societe: Societe,
-  v: Vehicule,
-  quantite: number,
-): ResultatCommande {
-  const cargaison = v.cargaison;
-  if (cargaison === null) return refus('Le camion est vide.');
-  if (v.expedition !== null)
-    return refus('Le camion est en route : il ne peut vendre qu’à l’arrêt dans une ville.');
-  if (!(quantite > 0) || !Number.isFinite(quantite)) return refus('Quantité invalide.');
-  if (quantite > cargaison.quantite + 1e-9)
-    return refus(`Le camion ne porte que ${cargaison.quantite} unités.`);
-  const q = Math.min(quantite, cargaison.quantite);
-  const { m, entree } = entreeMarche(s, p, v.lieu, cargaison.bien);
-  const devis = devisTransaction(entree, q, 'vente');
-  m.stock = devis.stockApres;
-  m.prix = devis.prixApres;
-  const partCout = arrondiCentime((cargaison.cout * q) / cargaison.quantite);
-  const reste = cargaison.quantite - q;
-  v.cargaison =
-    reste > 1e-9
-      ? { bien: cargaison.bien, quantite: reste, cout: arrondiCentime(cargaison.cout - partCout) }
-      : null;
-  const profit = arrondiCentime(devis.total - partCout);
-  enregistrer(
-    s,
-    p,
-    societe,
-    `Vente de ${q} × ${nomBien(cargaison.bien)} à ${nomLieu(s, v.lieu)}`,
-    devis.total,
-  );
-  return {
-    ok: true,
-    message: `Vente de ${q} × ${nomBien(cargaison.bien)} : ${euros(devis.total)} (${profit >= 0 ? 'profit' : 'perte'} ${euros(Math.abs(profit))}).`,
-    montant: devis.total,
-  };
+function lancer(s: Etat, p: Params, v: Vehicule): Resultat {
+  if (v.expedition !== null || v.attenteDepuis !== null)
+    return refus('Le véhicule est déjà en route ou en file de chargement.');
+  if (v.ordres.length === 0) return refus('Aucun ordre à exécuter.');
+  v.statut = 'ordres';
+  v.curseur = 0;
+  v.message = '';
+  avancerOrdres(s, p, v);
+  return situation(s, v);
 }
 
-function deplacer(s: Etat, p: Params, v: Vehicule, destination: number): ResultatCommande {
-  if (v.expedition !== null)
-    return refus('Le camion est déjà en route : il ne peut être redirigé qu’à son arrivée.');
+function deplacer(s: Etat, p: Params, v: Vehicule, destination: number): Resultat {
+  if (v.expedition !== null || v.attenteDepuis !== null)
+    return refus('Le véhicule est déjà en route : il ne peut être redirigé qu’à son arrivée.');
   const n = s.carte.lieux.length;
   if (!Number.isInteger(destination) || destination < 0 || destination >= n)
     return refus('Destination inconnue.');
-  if (destination === v.lieu) return refus('Le camion est déjà dans ce lieu.');
-  if (trajetsDe(s.carte).trajets[indexTrajet(n, v.lieu, destination, 'route')] == null)
-    return refus(
-      `Aucune route ne relie ${nomLieu(s, v.lieu)} à ${nomLieu(s, destination)} : elles sont sur des masses terrestres différentes.`,
-    );
-  const expedition = creerExpedition(s, p, {
-    proprietaire: `societe:${v.societe}`,
-    origine: v.lieu,
-    destination,
-    bien: v.cargaison?.bien ?? -1,
-    quantite: v.cargaison?.quantite ?? 0,
-    mode: 'route',
-    vehicules: 0,
-    vehicule: v.id,
-  });
-  if (expedition === null) return refus('Les routes sont saturées : réessayez plus tard.');
-  v.expedition = expedition.id;
+  if (destination === v.lieu) return refus('Le véhicule est déjà dans ce lieu.');
   v.ordres = [{ type: 'aller', destination }];
-  return {
-    ok: true,
-    message: `Camion n° ${v.id} en route vers ${nomLieu(s, destination)}.`,
-    montant: 0,
-    arrivee: expedition.arrivee,
-  };
+  v.boucle = false;
+  const r = lancer(s, p, v);
+  if (!r.ok) {
+    v.ordres = [];
+    v.statut = 'arret';
+    v.message = '';
+  }
+  return r;
 }
 
 /** Applique une commande à l'état (modifié en place si elle réussit) et dit pourquoi elle est refusée sinon. */
-export function appliquerCommande(s: Etat, p: Params, c: Commande): ResultatCommande {
+export function appliquerCommande(s: Etat, p: Params, c: Commande): Resultat {
   if (c.tick !== s.tick) return refus('Commande périmée : le monde a avancé, réessayez.');
   const a = c.action;
   switch (a.type) {
-    case 'louer_camion':
-    case 'acheter_camion': {
+    case 'louer_vehicule':
+    case 'acheter_vehicule': {
       const societe = societeDuCompte(s, c, a.societe);
       if (typeof societe === 'string') return refus(societe);
-      return ajouterCamion(s, p, societe, a.lieu, a.type === 'louer_camion' ? 'location' : 'achat');
+      if (!['route', 'mer', 'air'].includes(a.mode)) return refus('Mode de transport inconnu.');
+      return ajouterVehicule(
+        s,
+        p,
+        societe,
+        a.lieu,
+        a.mode,
+        a.type === 'louer_vehicule' ? 'location' : 'achat',
+      );
     }
     case 'donner_argent': {
       if (!c.admin) return refus('Action réservée aux administrateurs.');
@@ -286,21 +304,135 @@ export function appliquerCommande(s: Etat, p: Params, c: Commande): ResultatComm
         montant: a.montant,
       };
     }
+    case 'louer_entrepot':
+    case 'construire_batiment': {
+      const societe = societeDuCompte(s, c, a.societe);
+      if (typeof societe === 'string') return refus(societe);
+      return a.type === 'louer_entrepot'
+        ? louerEntrepot(s, p, societe, a.lieu)
+        : construireBatiment(s, p, societe, a.lieu, a.bien);
+    }
+    case 'rendre_entrepot':
+    case 'demolir_batiment': {
+      const id = a.type === 'rendre_entrepot' ? a.entrepot : a.batiment;
+      const societe = societeDeEmplacement(s, c, {
+        type: a.type === 'rendre_entrepot' ? 'entrepot' : 'batiment',
+        id,
+      });
+      if (typeof societe === 'string') return refus(societe);
+      return a.type === 'rendre_entrepot'
+        ? rendreEntrepot(s, p, societe, id)
+        : demolirBatiment(s, p, societe, id);
+    }
+    case 'creer_societe': {
+      const payeur = societeDuCompte(s, c, a.payeur);
+      if (typeof payeur === 'string') return refus(payeur);
+      const nom = typeof a.nom === 'string' ? a.nom.trim() : '';
+      if (nom.length < 2 || nom.length > NOM_SOCIETE_MAX)
+        return refus(`Le nom d’une société compte de 2 à ${NOM_SOCIETE_MAX} caractères.`);
+      if (
+        s.societes.some(
+          (x) => x.proprietaire === c.compte && x.nom.toLowerCase() === nom.toLowerCase(),
+        )
+      )
+        return refus('Vous avez déjà une société de ce nom.');
+      const cout = p.societe.creationCout;
+      if (payeur.tresorerie < cout)
+        return refus(
+          `Trésorerie insuffisante : la création coûte ${euros(cout)}, à payer par ${payeur.nom}.`,
+        );
+      enregistrer(s, p, payeur, `Création de la société « ${nom} »`, -cout);
+      const nouvelle = creerSociete(s, p, c.compte, nom);
+      return {
+        ok: true,
+        message: `Société « ${nom} » créée : ${euros(cout)}.`,
+        montant: -cout,
+        vehicule: nouvelle.id,
+      };
+    }
+    case 'virer_argent': {
+      const de = societeDuCompte(s, c, a.de);
+      const vers = societeDuCompte(s, c, a.vers);
+      if (typeof de === 'string') return refus(de);
+      if (typeof vers === 'string') return refus(vers);
+      if (de.id === vers.id) return refus('Choisissez deux sociétés différentes.');
+      const montant = arrondiCentime(a.montant);
+      if (!(montant > 0) || !Number.isFinite(montant)) return refus('Montant invalide.');
+      if (de.tresorerie < montant) return refus(`Trésorerie insuffisante dans ${de.nom}.`);
+      enregistrer(s, p, de, `Virement vers « ${vers.nom} »`, -montant);
+      enregistrer(s, p, vers, `Virement de « ${de.nom} »`, montant);
+      return {
+        ok: true,
+        message: `${euros(montant)} virés de ${de.nom} vers ${vers.nom}.`,
+        montant: 0,
+      };
+    }
+    case 'acheter':
+    case 'vendre':
+    case 'transferer': {
+      const emplacements =
+        a.type === 'acheter' ? [a.cible] : a.type === 'vendre' ? [a.source] : [a.de, a.vers];
+      if (!emplacements.every(emplacementValide)) return refus('Emplacement de stock invalide.');
+      const societes = emplacements.map((e) => societeDeEmplacement(s, c, e));
+      for (const x of societes) if (typeof x === 'string') return refus(x);
+      const societe = societes[0] as Societe;
+      if (a.type === 'acheter') {
+        const cible = contenant(s, p, a.cible, 'destination');
+        return typeof cible === 'string'
+          ? refus(cible)
+          : acheterVers(s, p, societe, cible, a.bien, a.quantite);
+      }
+      if (a.type === 'vendre') {
+        const source = contenant(s, p, a.source, 'source');
+        return typeof source === 'string'
+          ? refus(source)
+          : vendreDepuis(s, p, societe, source, a.bien, a.quantite);
+      }
+      const de = contenant(s, p, a.de, 'source');
+      const vers = contenant(s, p, a.vers, 'destination');
+      if (typeof de === 'string') return refus(de);
+      if (typeof vers === 'string') return refus(vers);
+      return transferer(s, p, societe, de, vers, a.bien, a.quantite);
+    }
     default: {
       const cible = vehiculeDuCompte(s, c, a.vehicule);
       if (typeof cible === 'string') return refus(cible);
       const { vehicule, societe } = cible;
       switch (a.type) {
-        case 'rendre_camion':
-          return retirerCamion(s, p, societe, vehicule, 'location');
-        case 'revendre_camion':
-          return retirerCamion(s, p, societe, vehicule, 'achat');
-        case 'acheter':
-          return acheter(s, p, societe, vehicule, a.bien, a.quantite);
-        case 'vendre':
-          return vendre(s, p, societe, vehicule, a.quantite);
+        case 'rendre_vehicule':
+          return retirerUnVehicule(s, p, societe, vehicule, 'location');
+        case 'revendre_vehicule':
+          return retirerUnVehicule(s, p, societe, vehicule, 'achat');
         case 'deplacer':
           return deplacer(s, p, vehicule, a.destination);
+        case 'definir_ordres': {
+          if (vehicule.expedition !== null || vehicule.attenteDepuis !== null)
+            return refus(
+              'Les ordres ne se modifient qu’à l’arrêt ou à la fin de l’ordre en cours : attendez l’arrivée.',
+            );
+          const motif = verifierOrdres(s, p, a.ordres);
+          if (motif !== null) return refus(motif);
+          vehicule.ordres = a.ordres;
+          vehicule.boucle = a.boucle === true;
+          vehicule.curseur = 0;
+          vehicule.statut = 'arret';
+          vehicule.message = '';
+          return { ok: true, message: `${a.ordres.length} ordre(s) enregistré(s).`, montant: 0 };
+        }
+        case 'lancer_ordres':
+          return lancer(s, p, vehicule);
+        case 'arreter_ordres':
+          vehicule.statut = 'arret';
+          vehicule.attenteDepuis = null;
+          vehicule.message = 'ordres arrêtés.';
+          return {
+            ok: true,
+            message:
+              vehicule.expedition === null
+                ? 'Ordres arrêtés.'
+                : 'Ordres arrêtés : le véhicule finit son trajet.',
+            montant: 0,
+          };
       }
     }
   }
