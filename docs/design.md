@@ -138,7 +138,7 @@ Tous les nombres sont des variables du registre (catégories Transport, Sociét�
 
 **Valeur nette.** Trésorerie, plus les camions achetés à leur valeur de revente (un camion loué ne vaut rien), plus les cargaisons au prix local du lieu où se trouve le camion (le lieu de départ s'il est en route).
 
-**Protocole** (`packages/shared/src/protocol.ts`). Le client envoie par WebSocket des intentions numérotées (louer_camion, acheter_camion, rendre_camion, revendre_camion, acheter, vendre, deplacer, donner_argent), le serveur répond par un accusé (`accuse`) portant le même numéro : succès avec message, ou erreur en français. Il envoie : à la connexion, l'heure, le monde figé (lieux, liaisons, producteurs, distances routières), les règles utiles au client, tous les marchés et l'état du joueur ; ensuite les marchés (prix, stock, stock cible, prix de la veille de chaque bien dans chaque lieu) à chaque calcul économique, le marché d'un lieu à tous après une transaction, et à chaque joueur son propre état (sociétés, trésorerie, valeur nette, historique, véhicules et trajets) à chaque tick et après chacune de ses actions. Les joueurs voient les prix de toutes les villes, jamais les véhicules des autres. La session est revérifiée à chaque intention ; un joueur n'agit que sur ses sociétés et véhicules ; le nombre d'intentions par joueur est limité (`systeme.intentions_max` par `systeme.intentions_fenetre`). Après une reconnexion, ou un redémarrage du serveur, le client reçoit de nouveau tout son état (le serveur écrit un snapshot à l'arrêt ; après un crash, les actions depuis le dernier snapshot sont perdues, le journal des actions viendra au prompt 6).
+**Protocole** (`packages/shared/src/protocol.ts`). Le client envoie par WebSocket des intentions numérotées (louer_camion, acheter_camion, rendre_camion, revendre_camion, acheter, vendre, deplacer, donner_argent), le serveur répond par un accusé (`accuse`) portant le même numéro : succès avec message, ou erreur en français. Il envoie : à la connexion, l'heure, le monde figé (lieux, liaisons, producteurs, distances routières), les règles utiles au client, tous les marchés et l'état du joueur ; ensuite les marchés (prix, stock, stock cible, prix de la veille de chaque bien dans chaque lieu) à chaque calcul économique, le marché d'un lieu à tous après une transaction, et à chaque joueur son propre état (sociétés, trésorerie, valeur nette, historique, véhicules et trajets) à chaque tick et après chacune de ses actions. Les joueurs voient les prix de toutes les villes (et, depuis le prompt 5, la position des véhicules de tous les joueurs, sans leur cargaison ni leurs ordres). La session est revérifiée à chaque intention ; un joueur n'agit que sur ses sociétés et véhicules ; le nombre d'intentions par joueur est limité (`systeme.intentions_max` par `systeme.intentions_fenetre`). Après une reconnexion, ou un redémarrage du serveur, le client reçoit de nouveau tout son état (le serveur écrit un snapshot à l'arrêt ; après un crash, les actions depuis le dernier snapshot sont perdues, le journal des actions viendra au prompt 6).
 
 **Client** (TypeScript, DOM et SVG, sans framework, mobile d'abord). Barre de navigation en bas sur mobile, à gauche sur PC : Carte, Marchés, Camions, Société, Wiki. Carte 2D (lieux avec icône selon le type, routes pleines, liaisons maritimes en tirets bleus, aériennes en pointillés violets, camions animés entre deux ticks, zoom et déplacement au doigt, à la souris et aux boutons), fiche de ville (population, équipements, marché local avec prix, écart au prix de base, tendance par rapport à la veille, stock ; achat et vente dans une boîte de dialogue avec estimation exacte du coût et du profit), comparateur de prix par bien avec distance, durée et coût de transport estimé (location d'un camion répartie sur la durée du trajet et sur ce qu'il peut porter), panneau Camions (position, cargaison, ordre en cours, barre de progression, heure d'arrivée estimée à l'heure de Paris, ordre de départ, rendre ou revendre), panneau Société (trésorerie, valeur nette, dernières transactions, compte, don admin). Montants en euros, nombres au format français, bandeau explicite quand la connexion est perdue ou rétablie.
 
@@ -171,7 +171,7 @@ Les valeurs sont des ordres de grandeur à calibrer par simulation : l'important
 - **Coûts réels** : carburant (un bien acheté sur le marché), salaire du conducteur, amortissement du véhicule.
 - **Goulots physiques** : un port ou un aéroport charge un volume limité par jour, donc des files, et une raison de choisir un autre port.
 - **Entrepôts** : stockage par ville avec un loyer, pour attendre le bon prix.
-- **Visibilité** : le joueur voit ses véhicules bouger sur la carte, pas ceux des autres, seulement leurs effets sur les prix.
+- **Visibilité** : le joueur voit tous les véhicules en mouvement sur la carte : les siens de façon marquée, ceux des autres joueurs (position, direction, propriétaire) de façon moins marquée, et les flux des transporteurs PNJ de façon discrète. La cargaison, les ordres et la destination des véhicules des autres joueurs restent privés ; le joueur voit seulement ce qui se voit d'un camion qui roule (position, direction, propriétaire, société).
 - **Pas d'aléas en V1** : ni panne, ni vol, ni douane.
 
 ## Entreprises et production
@@ -317,7 +317,7 @@ Le point clé est le test de simulation : avec une économie émergente, une mod
 
 ## Roadmap des prompts
 
-La roadmap tient en 6 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
+La roadmap tient en 7 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
 
 Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), code et tests par étapes, push direct sur `main`, CI verte, relecture. Aucune étape d'approbation : Claude Code décide, note ses choix et te les rend dans son compte rendu. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
 
@@ -344,15 +344,16 @@ Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et 
 
 ### Prompt 5 – Observatoire, carte et interface diégétique (fait, vérifié par tests et en navigateur)
 
-- **Contenu** : voir « Observatoire, carte et interface diégétique (prompt 5) ».
-- **Vérification** : sur mobile, prix d'un bien sur 30 jours dans plusieurs villes, indice du panier, imports et exports du reste du monde, opportunité repérée sans le comparateur ; la carte montre deux masses terrestres, l'océan, ses camions, ceux des autres joueurs et des flux discrets.
+- **Contenu** : interface diégétique renforcée (le joueur utilise une application de négoce : terminal de marché, tableau de bord, vocabulaire et habillage de l'application) ; outils d'analyse manuels : historique des prix par ville et par bien en graphiques, indices de prix (panier, par catégorie, par ville), bilans d'import et d'export du reste du monde, flux de marchandises entre villes, offre, demande, production et stock par bien, classements de villes ; carte plus crédible (continents, côtes, océan, relief léger, routes, mers et lignes aériennes lisibles) ; affichage des flux PNJ discrets en plus des camions du joueur.
+- **Vérification** : sur mobile, le joueur ouvre un bien, voit son prix sur 30 jours dans plusieurs villes, l'indice du panier, les flux d'import et d'export, et repère une opportunité sans passer par le comparateur ; la carte montre deux masses terrestres, l'océan et les flux.
+### Prompt 6 – Profondeur
+- **Réalisé** : voir « Observatoire, carte et interface diégétique (prompt 5) » et `docs/decisions/009` à `011`.
 
-### Prompt 6 – Profondeur (ancien prompt 5)
 
 - **Contenu** : sociétés supplémentaires (coût de création et coût récurrent), entrepôts, bâtiments de production, recettes et salaires abstraits ; ports et cargo avec files de chargement ; aéroports et avion-cargo ; carburant comme bien consommé par les véhicules ; les avions-cargos PNJ restent inutilisés tant que `transport.cout_km_air`, `transport.valeur_temps` et `transport.vitesse_air` ne sont pas réglés (voir `docs/equilibrage-notes.md`) ; pages de wiki correspondantes.
 - **Vérification** : une chaîne complète du minerai au produit fini est rentable ; chaque mode de transport gagne dans au moins un cas.
 
-### Prompt 7 – Équilibrage et mise en jeu (ancien prompt 6)
+### Prompt 7 – Équilibrage et mise en jeu
 
 - **Contenu** : chocs d'offre régionaux si le monde paraît trop calme ; passe d'équilibrage par l'admin, guidée par le banc d'essai et par ton argent illimité de joueur admin ; notifications, classement par valeur nette, accueil des nouveaux joueurs ; limitation de débit, test de restauration des sauvegardes, redémarrage automatique du serveur.
 - **Vérification** : 20 joueurs pendant 2 semaines, sans reset ni effondrement de l'économie.
@@ -394,5 +395,5 @@ Le risque principal n'est pas technique : c'est une économie émergente qui par
 - **Langage** : TypeScript retenu (un seul langage pour la simulation, le serveur et le client), le plus adapté au développement avec Claude Code.
 - **Fin de partie** : bac à sable sans fin.
 - **Langue** : français exclusivement.
-- **Roadmap** : 6 prompts, sans planning.
+- **Roadmap** : 7 prompts, sans planning (le prompt 5 « Observatoire » a été ajouté après le premier jeu jouable).
 - **Simulation et équilibrage** : 15 minutes maximum par session de simulation, équilibrage grossier.
