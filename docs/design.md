@@ -353,7 +353,7 @@ Le point clé est le test de simulation : avec une économie émergente, une mod
 
 ## Roadmap des prompts
 
-La roadmap tient en 6 prompts à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
+La roadmap tient en 6 prompts pour la V1, puis 2 prompts pour la V2 à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
 
 Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), code et tests par étapes, push direct sur `main`, CI verte, relecture. Aucune étape d'approbation : Claude Code décide, note ses choix et te les rend dans son compte rendu. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
 
@@ -396,6 +396,16 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
 - **Réalisé** : voir « Profondeur… (étape B) » et « Mise en jeu… (étape C) ». Ergonomie : carte à côtes lissées (champ de bruit fractal contouré, `carte-geo.ts`), tableau de bord d'Analyses en panneaux repliables sur PC (≥ 1024 px, onglets sur mobile), fiche de ville en tableau dense avec mini-courbes et analyse de base (`/api/stats/ville`), flotte et société en colonnes. Équilibrage : voir `docs/equilibrage-notes.md`.
 - **Reporté** : magasin (pas de règle distincte de la vente directe), notifications push du navigateur, lien entre le coût des transporteurs PNJ et le carburant, bot d'arbitrage du banc d'essai, redimensionnement libre des panneaux (repli seulement).
 
+### Prompt 7 – V2 : fondations (rythme, prix directs, entreprises simulées, annuaire)
+
+- **Contenu** : pas d'une minute avec décisions étalées par acteur ; prix fonction directe du stock, sans lissage ; référence de demande structurelle ; stocks multipliés (environ ×10, critère « un camion plein = 1 à 3 % du prix d'un marché moyen ») ; producteurs simulés devenus entreprises avec propriétaires fictifs, trésorerie, faillite et remplacement ; transporteurs simulés devenus négociants-transporteurs avec véhicules individuels et mêmes commandes que les joueurs ; annuaire des entreprises ; application « Entreprises » dédiée (sociétés, entrepôts, production, annuaire) ; une session d'équilibrage de 15 minutes.
+- **Vérification** : le monde reste stable (pas de famine, pas de vague de faillites) ; un camion plein ne déplace le prix que de quelques pour cent ; l'annuaire liste les entreprises simulées et celles des joueurs sans révéler leur trésorerie ; la CI est verte.
+
+### Prompt 8 – V2 : croissance des villes
+
+- **Contenu** : population des villes devenue un état qui évolue lentement selon la satisfaction des besoins, avec plafonds, vitesse limitée et coupe-circuit ; installation de nouvelles entreprises simulées là où la demande n'est pas couverte ; critères de stabilité dans le banc d'essai ; une session d'équilibrage dédiée.
+- **Vérification** : sur un an simulé, aucune ville n'explose ni ne s'effondre ; la production locale suit la croissance par des entreprises réelles.
+
 **Après la V1**, par ordre d'intérêt probable :
 
 - générateur de carte avant le début d'une partie ;
@@ -404,9 +414,9 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
 - train, congestion et aléas de transport ;
 - événements climatiques et politiques.
 
-## V2 – chantiers en discussion (brouillon)
+## V2 – chantiers (validés)
 
-La V1 est terminée. La V2 rend le monde plus vivant et plus réaliste. Rien ici n'est encore décidé : ce sont les propositions discutées avant le prochain prompt.
+La V1 est terminée. La V2 rend le monde plus vivant et plus réaliste. Ces chantiers sont validés et répartis en deux prompts (7 et 8).
 
 1. **Rythme d'une minute.** Tout le monde décide à la minute (prix, transporteurs et producteurs simulés), mais sans synchronisation : chaque acteur a sa propre phase dans la période (déduite de son identifiant), donc à chaque minute quelque chose bouge quelque part. Les périodes globales (calcul de l'économie toutes les 30 minutes, affectation des transporteurs toutes les 120 minutes) disparaissent au profit de décisions par acteur. Un profil de demande horaire (jour/nuit) peut s'y ajouter plus tard.
 2. **Échelle des stocks et prix sans lissage.** Les stocks sont trop petits : un camion déplace le prix d'une ville entière. On augmente uniquement les stocks (environ ×10 au départ, par la couverture cible en jours), sans toucher aux flux (populations, paniers, production), aux flottes ni aux capacités des véhicules. Le facteur est choisi d'après un critère : un camion plein déplace le prix d'un marché moyen de 1 à 3 %. Conséquence assumée : les marchés encaissent mieux les à-coups mais rattrapent plus lentement les déséquilibres de flux ; le monde est compensé par une sensibilité du prix au stock plus forte, réglable dans l'admin. Le prix cesse d'être lissé dans le temps : il devient une fonction directe du stock local (prix de base × (stock / stock cible)^(−sensibilité), bornes conservées), le stock jouant lui-même le rôle de tampon. Le lissage actuel (`economie.vitesse_prix`, 3 par jour, soit environ 8 heures de retard) disparaît ; le banc d'essai surveille les oscillations et, si besoin, un lissage très court (quelques minutes) pourra revenir comme variable. Le lissage de la demande (moyenne sur environ 2 jours) est remplacé par une référence structurelle (habitants, capacités installées).
