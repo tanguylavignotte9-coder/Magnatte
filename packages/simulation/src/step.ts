@@ -1,0 +1,28 @@
+import { pasEconomie } from './economie.js';
+import type { Params } from './params.js';
+import { affecterTransporteurs, livrerExpeditions } from './transport.js';
+import type { Etat } from './types.js';
+
+/**
+ * Avance le monde d'un tick (1 minute de jeu). Fonction déterministe de (état, paramètres) :
+ * l'aléatoire vient de `etat.rng`, le temps de `etat.tick`. Pour des raisons de performance,
+ * l'état est modifié en place (1 an de jeu = 525 600 appels) ; copier d'abord avec `cloner` pour conserver l'ancien.
+ */
+export function step(etat: Etat, params: Params): Etat {
+  etat.tick += 1;
+  livrerExpeditions(etat, params);
+  if (etat.tick % params.periodeCalcul === 0) pasEconomie(etat, params);
+  if (etat.tick % params.periodeDispatch === 0) affecterTransporteurs(etat, params);
+  return etat;
+}
+
+/** Avance de plusieurs ticks. */
+export function avancer(etat: Etat, params: Params, ticks: number): Etat {
+  for (let i = 0; i < ticks; i++) step(etat, params);
+  return etat;
+}
+
+/** Copie profonde de l'état (l'état est du JSON pur). */
+export function cloner(etat: Etat): Etat {
+  return JSON.parse(JSON.stringify(etat)) as Etat;
+}

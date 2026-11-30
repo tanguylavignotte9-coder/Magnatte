@@ -22,7 +22,8 @@
     "format:check": "prettier --check .",
     "dev": "npm run build -w @magnatte/shared && npm run dev -w @magnatte/server",
     "start": "node packages/server/dist/index.js",
-    "build:launchers": "node scripts/build-launchers.mjs"
+    "build:launchers": "node scripts/build-launchers.mjs",
+    "bench": "tsc --build packages/shared packages/simulation && tsx scripts/bench.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

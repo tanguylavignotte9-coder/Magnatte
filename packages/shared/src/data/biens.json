@@ -1,0 +1,489 @@
+[
+  {
+    "id": "ble",
+    "nom": "Blé",
+    "niveau": 1,
+    "volume": 1,
+    "prixBase": 10,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["ferme"],
+    "description": "Céréale de base, cultivée dans les fermes."
+  },
+  {
+    "id": "coton",
+    "nom": "Coton",
+    "niveau": 1,
+    "volume": 0.8,
+    "prixBase": 18,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["ferme"],
+    "description": "Fibre végétale destinée au textile."
+  },
+  {
+    "id": "lait",
+    "nom": "Lait",
+    "niveau": 1,
+    "volume": 1.2,
+    "prixBase": 12,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["ferme"],
+    "description": "Lait de ferme, transformé en fromage."
+  },
+  {
+    "id": "bois",
+    "nom": "Bois",
+    "niveau": 1,
+    "volume": 2,
+    "prixBase": 14,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["foret"],
+    "description": "Grumes issues des forêts."
+  },
+  {
+    "id": "poisson",
+    "nom": "Poisson",
+    "niveau": 1,
+    "volume": 0.8,
+    "prixBase": 25,
+    "elasticite": 0.4,
+    "panier": 0.1,
+    "sites": ["peche"],
+    "description": "Prises de la pêche, vendues fraîches ou mises en conserve."
+  },
+  {
+    "id": "minerai_fer",
+    "nom": "Minerai de fer",
+    "niveau": 1,
+    "volume": 2,
+    "prixBase": 15,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["mine"],
+    "description": "Minerai brut extrait des mines."
+  },
+  {
+    "id": "charbon",
+    "nom": "Charbon",
+    "niveau": 1,
+    "volume": 1.5,
+    "prixBase": 12,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["mine"],
+    "description": "Combustible et réducteur industriel."
+  },
+  {
+    "id": "cuivre",
+    "nom": "Minerai de cuivre",
+    "niveau": 1,
+    "volume": 1.5,
+    "prixBase": 30,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["mine"],
+    "description": "Minerai brut destiné aux câbles et à l’électronique."
+  },
+  {
+    "id": "sable",
+    "nom": "Sable",
+    "niveau": 1,
+    "volume": 1.5,
+    "prixBase": 6,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["mine"],
+    "description": "Sable de carrière, base du verre et du ciment."
+  },
+  {
+    "id": "petrole",
+    "nom": "Pétrole brut",
+    "niveau": 1,
+    "volume": 1,
+    "prixBase": 40,
+    "elasticite": 0.3,
+    "panier": 0,
+    "sites": ["puits"],
+    "description": "Pétrole des puits, raffiné en carburant et en plastique."
+  },
+  {
+    "id": "farine",
+    "nom": "Farine",
+    "niveau": 2,
+    "volume": 0.8,
+    "prixBase": 18.5,
+    "elasticite": 0.7,
+    "panier": 0,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "ble": 1.2
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Blé moulu."
+  },
+  {
+    "id": "tissu",
+    "nom": "Tissu",
+    "niveau": 2,
+    "volume": 0.4,
+    "prixBase": 36,
+    "elasticite": 0.7,
+    "panier": 0,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "coton": 1.3
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Étoffe tissée."
+  },
+  {
+    "id": "planches",
+    "nom": "Planches",
+    "niveau": 2,
+    "volume": 1.5,
+    "prixBase": 32,
+    "elasticite": 0.7,
+    "panier": 0,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "bois": 1.5
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Bois scié."
+  },
+  {
+    "id": "acier",
+    "nom": "Acier",
+    "niveau": 2,
+    "volume": 1.5,
+    "prixBase": 52,
+    "elasticite": 0.7,
+    "panier": 0,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "minerai_fer": 1.6,
+        "charbon": 0.8
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Métal de construction."
+  },
+  {
+    "id": "fil_cuivre",
+    "nom": "Fil de cuivre",
+    "niveau": 2,
+    "volume": 0.3,
+    "prixBase": 55,
+    "elasticite": 0.7,
+    "panier": 0,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "cuivre": 1.2
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Câbles et conducteurs."
+  },
+  {
+    "id": "verre",
+    "nom": "Verre",
+    "niveau": 2,
+    "volume": 1,
+    "prixBase": 21,
+    "elasticite": 0.7,
+    "panier": 0,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "sable": 1.5,
+        "charbon": 0.4
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Verre industriel."
+  },
+  {
+    "id": "ciment",
+    "nom": "Ciment",
+    "niveau": 2,
+    "volume": 2,
+    "prixBase": 18.5,
+    "elasticite": 0.7,
+    "panier": 0.05,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "sable": 1,
+        "charbon": 0.5
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Liant des chantiers et de la construction."
+  },
+  {
+    "id": "carburant",
+    "nom": "Carburant",
+    "niveau": 2,
+    "volume": 1,
+    "prixBase": 86,
+    "elasticite": 0.4,
+    "panier": 0.2,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "petrole": 1.4
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Carburant raffiné, consommé par les ménages et les transports."
+  },
+  {
+    "id": "plastique",
+    "nom": "Plastique",
+    "niveau": 2,
+    "volume": 0.5,
+    "prixBase": 74,
+    "elasticite": 0.7,
+    "panier": 0,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "petrole": 1.2
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Matière plastique de synthèse."
+  },
+  {
+    "id": "pain",
+    "nom": "Pain",
+    "niveau": 3,
+    "volume": 0.5,
+    "prixBase": 23,
+    "elasticite": 0.2,
+    "panier": 0.6,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "farine": 0.8
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [2, 3],
+    "description": "Aliment de base des ménages."
+  },
+  {
+    "id": "fromage",
+    "nom": "Fromage",
+    "niveau": 3,
+    "volume": 0.4,
+    "prixBase": 37,
+    "elasticite": 0.5,
+    "panier": 0.15,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "lait": 2
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [2, 3],
+    "description": "Produit laitier affiné."
+  },
+  {
+    "id": "conserves",
+    "nom": "Conserves",
+    "niveau": 3,
+    "volume": 0.4,
+    "prixBase": 54,
+    "elasticite": 0.4,
+    "panier": 0.12,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "poisson": 1.2,
+        "acier": 0.1
+      }
+    },
+    "lieuxProduction": ["ville", "grande_ville", "megalopole"],
+    "nbProducteurs": [2, 3],
+    "description": "Poisson en boîte."
+  },
+  {
+    "id": "vetements",
+    "nom": "Vêtements",
+    "niveau": 3,
+    "volume": 0.2,
+    "prixBase": 78,
+    "elasticite": 0.8,
+    "panier": 0.05,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "tissu": 1,
+        "plastique": 0.2
+      }
+    },
+    "lieuxProduction": ["grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Habillement."
+  },
+  {
+    "id": "meubles",
+    "nom": "Meubles",
+    "niveau": 3,
+    "volume": 3,
+    "prixBase": 76,
+    "elasticite": 1,
+    "panier": 0.01,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "planches": 1.2,
+        "tissu": 0.3
+      }
+    },
+    "lieuxProduction": ["grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Mobilier."
+  },
+  {
+    "id": "electromenager",
+    "nom": "Électroménager",
+    "niveau": 3,
+    "volume": 2.5,
+    "prixBase": 170,
+    "elasticite": 1,
+    "panier": 0.008,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "acier": 1,
+        "fil_cuivre": 0.5,
+        "plastique": 0.4
+      }
+    },
+    "lieuxProduction": ["grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Appareils ménagers."
+  },
+  {
+    "id": "electronique",
+    "nom": "Électronique",
+    "niveau": 3,
+    "volume": 0.15,
+    "prixBase": 89,
+    "elasticite": 1.2,
+    "panier": 0.012,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "fil_cuivre": 0.4,
+        "plastique": 0.4,
+        "verre": 0.3
+      }
+    },
+    "lieuxProduction": ["grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Appareils électroniques, petits et chers."
+  },
+  {
+    "id": "automobiles",
+    "nom": "Automobiles",
+    "niveau": 3,
+    "volume": 8,
+    "prixBase": 340,
+    "elasticite": 1.3,
+    "panier": 0.003,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "acier": 3,
+        "verre": 0.6,
+        "plastique": 0.5,
+        "fil_cuivre": 0.3
+      }
+    },
+    "lieuxProduction": ["grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Véhicules de particuliers."
+  },
+  {
+    "id": "outils",
+    "nom": "Outils",
+    "niveau": 3,
+    "volume": 0.6,
+    "prixBase": 79,
+    "elasticite": 0.8,
+    "panier": 0.01,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "acier": 0.8,
+        "planches": 0.3
+      }
+    },
+    "lieuxProduction": ["grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Outillage manuel et mécanique."
+  },
+  {
+    "id": "medicaments",
+    "nom": "Médicaments",
+    "niveau": 3,
+    "volume": 0.05,
+    "prixBase": 45,
+    "elasticite": 0.1,
+    "panier": 0.02,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "plastique": 0.2,
+        "verre": 0.3,
+        "petrole": 0.2
+      }
+    },
+    "lieuxProduction": ["grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Produits pharmaceutiques."
+  },
+  {
+    "id": "jouets",
+    "nom": "Jouets",
+    "niveau": 3,
+    "volume": 0.3,
+    "prixBase": 100,
+    "elasticite": 1.2,
+    "panier": 0.015,
+    "recette": {
+      "rendement": 1,
+      "intrants": {
+        "plastique": 0.8,
+        "planches": 0.2
+      }
+    },
+    "lieuxProduction": ["grande_ville", "megalopole"],
+    "nbProducteurs": [1, 2],
+    "description": "Jouets pour enfants."
+  }
+]

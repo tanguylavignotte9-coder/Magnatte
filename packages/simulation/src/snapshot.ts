@@ -1,0 +1,75 @@
+import { formatParisTime, type ParisTime } from '@magnatte/shared';
+import { VERSION_SCHEMA } from './init.js';
+import type { Etat } from './types.js';
+
+const MS_PAR_TICK = 60_000;
+
+/** Une migration transforme un snapshot de la version N en version N+1. */
+export type Migration = (brut: Record<string, unknown>) => Record<string, unknown>;
+
+/** Migrations de schéma, indexées par la version de départ. Vide tant que le schéma n'a pas changé. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+
+export function serialiser(etat: Etat): string {
+  return JSON.stringify(etat);
+}
+
+/** Applique les migrations nécessaires pour amener un snapshot brut à `versionCible`. */
+export function migrer(
+  brut: Record<string, unknown>,
+  migrations: Readonly<Record<number, Migration>> = MIGRATIONS,
+  versionCible: number = VERSION_SCHEMA,
+): Record<string, unknown> {
+  let courant = brut;
+  const declaree = courant['version'];
+  if (typeof declaree !== 'number' || !Number.isInteger(declaree))
+    throw new Error('Snapshot : version de schéma absente.');
+  let version: number = declaree;
+  if (version > versionCible)
+    throw new Error(`Snapshot : version ${version} plus récente que le moteur (${versionCible}).`);
+  while (version < versionCible) {
+    const migration = migrations[version];
+    if (migration === undefined)
+      throw new Error(`Snapshot : aucune migration depuis la version ${version}.`);
+    courant = migration(courant);
+    if (courant['version'] !== version + 1)
+      throw new Error(`Migration ${version} : la version doit passer à ${version + 1}.`);
+    version = version + 1;
+  }
+  return courant;
+}
+
+/** Relit un snapshot JSON (avec migration de schéma). */
+export function deserialiser(
+  json: string,
+  migrations: Readonly<Record<number, Migration>> = MIGRATIONS,
+): Etat {
+  const brut: unknown = JSON.parse(json);
+  if (typeof brut !== 'object' || brut === null || Array.isArray(brut))
+    throw new Error('Snapshot illisible : objet attendu.');
+  const etat = migrer(brut as Record<string, unknown>, migrations) as unknown as Etat;
+  for (const champ of ['carte', 'marches', 'producteurs', 'expeditions', 'bilan'] as const) {
+    if (etat[champ] === undefined) throw new Error(`Snapshot incomplet : « ${champ} » manquant.`);
+  }
+  return etat;
+}
+
+/**
+ * Reprise après un arrêt : la simulation repart du dernier tick sauvegardé, sans rattraper le temps
+ * perdu. Les ticks manqués sont sautés : l'horloge de jeu est recalée sur l'instant présent, et les
+ * expéditions en cours gardent leur progression (elle est comptée en ticks de simulation).
+ */
+export function reprendre(etat: Etat, maintenantMs: number): Etat {
+  etat.origineMs = maintenantMs - etat.tick * MS_PAR_TICK;
+  return etat;
+}
+
+/** Instant de jeu (ms depuis l'époque Unix) du tick courant. */
+export function instantDeJeu(etat: Etat): number {
+  return etat.origineMs + etat.tick * MS_PAR_TICK;
+}
+
+/** Date et heure de Paris du tick courant. */
+export function horlogeDeJeu(etat: Etat): ParisTime {
+  return formatParisTime(instantDeJeu(etat));
+}

@@ -34,7 +34,7 @@ describe('déclarations', () => {
   it('les variables déclarées sont toutes valides, uniques et du bon type', () => {
     const registry = createRegistry(VARIABLE_DEFINITIONS);
     expect(registry.definitions.length).toBeGreaterThanOrEqual(3);
-    expect(registry.definitions.every((d) => d.category === 'Système')).toBe(true);
+    expect(new Set(registry.definitions.map((d) => d.category)).size).toBeGreaterThanOrEqual(5);
   });
 
   it.each([

@@ -1,0 +1,57 @@
+import type { Params } from './params.js';
+import type { Etat } from './types.js';
+
+/** Contrôle les invariants de l'état. Retourne les violations (liste vide si tout va bien). */
+export function verifierInvariants(etat: Etat, p: Params): string[] {
+  const erreurs: string[] = [];
+  const g = p.biens.length;
+  const enTransit = new Array<number>(g).fill(0);
+  for (const e of etat.expeditions) enTransit[e.bien] = enTransit[e.bien] + e.quantite;
+
+  const stocks = new Array<number>(g).fill(0);
+  etat.marches.forEach((m, i) => {
+    const b = i % g;
+    const bien = p.biens[b];
+    const nom = `${etat.carte.lieux[Math.floor(i / g)].nom} / ${bien.id}`;
+    for (const [champ, valeur] of Object.entries(m)) {
+      if (!Number.isFinite(valeur)) erreurs.push(`${nom} : ${champ} non fini.`);
+    }
+    if (m.stock < 0) erreurs.push(`${nom} : stock négatif (${m.stock}).`);
+    const eps = 1e-9;
+    if (
+      m.prix < bien.prixBase * p.prixMin * (1 - eps) ||
+      m.prix > bien.prixBase * p.prixMax * (1 + eps)
+    ) {
+      erreurs.push(`${nom} : prix hors bornes (${m.prix}).`);
+    }
+    stocks[b] = stocks[b] + m.stock;
+  });
+
+  const bilan = etat.bilan;
+  for (let b = 0; b < g; b++) {
+    const attendu =
+      bilan.initial[b] +
+      bilan.produit[b] +
+      bilan.importe[b] -
+      bilan.consommeMenages[b] -
+      bilan.consommeIntrants[b] -
+      bilan.exporte[b];
+    const reel = stocks[b] + enTransit[b];
+    if (Math.abs(attendu - reel) > 1e-6 * Math.max(1, Math.abs(attendu))) {
+      erreurs.push(
+        `${p.biens[b].id} : quantités non conservées (attendu ${attendu}, réel ${reel}).`,
+      );
+    }
+  }
+  for (const f of etat.producteurs) {
+    if (!(f.capacite >= 0) || !Number.isFinite(f.capacite))
+      erreurs.push(`Producteur ${f.lieu}/${f.bien} : capacité invalide.`);
+  }
+  for (const [i, c] of etat.chargeLiaisons.entries()) {
+    if (c < -1e-6 || !Number.isFinite(c)) erreurs.push(`Liaison ${i} : charge invalide (${c}).`);
+  }
+  for (const mode of ['route', 'mer', 'air'] as const) {
+    if (etat.flotteEnRoute[mode] < 0) erreurs.push(`Flotte ${mode} négative.`);
+  }
+  return erreurs;
+}

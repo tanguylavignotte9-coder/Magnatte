@@ -1,7 +1,14 @@
-/** Version du schéma de l'état du monde (sera migrée à chaque changement de schéma). */
-export const SIMULATION_SCHEMA_VERSION = 1;
-
-/** Le moteur de simulation arrive au prompt 2 : ce paquet ne contient aucune logique de jeu. */
-export function simulationInfo(): { schemaVersion: number } {
-  return { schemaVersion: SIMULATION_SCHEMA_VERSION };
-}
+export * from './types.js';
+export * from './rng.js';
+export * from './params.js';
+export * from './worldgen.js';
+export * from './routes.js';
+export { creerMonde, habitants, estVille, productionStructurelle, VERSION_SCHEMA } from './init.js';
+export { stockCible, prixCible } from './marche.js';
+export { step, avancer, cloner } from './step.js';
+export { creerExpedition, PROPRIETAIRE_PNJ, type DemandeExpedition } from './transport.js';
+export * from './snapshot.js';
+export { verifierInvariants } from './invariants.js';
+export * from './bench/metriques.js';
+export * from './bench/lancer.js';
+export * from './bench/rapport.js';

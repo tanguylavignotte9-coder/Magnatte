@@ -1,0 +1,43 @@
+// Banc d'essai : simule le monde de façon accélérée et écrit un rapport Markdown dans rapports/.
+// Usage : npm run bench -- --graines 1,2,3 --jours 365 --budget 15
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { lancerBanc, paramsParDefaut, rapportMarkdown } from '@magnatte/simulation';
+
+function option(nom: string, defaut: string): string {
+  const i = process.argv.indexOf(`--${nom}`);
+  return i >= 0 ? (process.argv[i + 1] ?? defaut) : defaut;
+}
+
+const graines = option('graines', '1,2,3').split(',').map(Number);
+const jours = Number(option('jours', '365'));
+const budgetMinutes = Number(option('budget', '15'));
+const dossier = option('sortie', 'rapports');
+if (graines.some((g) => !Number.isInteger(g)) || !(jours > 0) || !(budgetMinutes > 0)) {
+  console.error(
+    'Paramètres invalides. Exemple : npm run bench -- --graines 1,2,3 --jours 365 --budget 15',
+  );
+  process.exit(1);
+}
+
+console.log(
+  `Banc d'essai : graines ${graines.join(', ')}, ${jours} jours, budget ${budgetMinutes} min`,
+);
+const resultat = lancerBanc(paramsParDefaut(), {
+  graines,
+  jours,
+  budgetMs: budgetMinutes * 60_000,
+  maintenant: () => performance.now(),
+  origineMs: Date.UTC(2026, 0, 1),
+  surProgres: (m) => console.log(`  ${m}`),
+});
+const maintenant = new Date();
+const rapport = rapportMarkdown(resultat, jours, maintenant.toISOString());
+mkdirSync(dossier, { recursive: true });
+const fichier = join(dossier, `banc-${maintenant.toISOString().replace(/[:.]/g, '-')}.md`);
+writeFileSync(fichier, rapport, 'utf8');
+writeFileSync(join(dossier, 'dernier.md'), rapport, 'utf8');
+console.log(
+  `Terminé en ${(resultat.tempsMs / 1000).toFixed(1)} s${resultat.budgetAtteint ? ' (budget atteint : rapport partiel)' : ''}.`,
+);
+console.log(`Rapport : ${fichier}`);
