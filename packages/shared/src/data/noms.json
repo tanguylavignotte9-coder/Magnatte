@@ -1,0 +1,40 @@
+{
+  "prenoms": [
+    "Adèle", "Alban", "Aline", "Anatole", "Anouk", "Armand", "Aurèle", "Barnabé", "Basile", "Blanche",
+    "Camille", "Célestin", "Clémence", "Colette", "Cyrille", "Dalila", "Désiré", "Dorian", "Éléonore", "Élias",
+    "Émeric", "Faustine", "Félicien", "Flavie", "Gaspard", "Gilberte", "Hélène", "Hippolyte", "Honorine", "Ignace",
+    "Irène", "Isidore", "Jocelyne", "Joachim", "Justine", "Lazare", "Léonie", "Lucien", "Mahaut", "Marceline",
+    "Médard", "Mélisande", "Noémie", "Octave", "Odile", "Ophélie", "Pascaline", "Prosper", "Quentin", "Rosalie",
+    "Rodrigue", "Sabine", "Séraphin", "Solène", "Sylvain", "Tanguy", "Thaïs", "Théodule", "Ursule", "Valère",
+    "Victoire", "Wilfried", "Yolande", "Zacharie", "Ysolde", "Bastien", "Capucine", "Domitille", "Évariste", "Gwenaëlle"
+  ],
+  "noms": [
+    "Valmont", "Dorsane", "Estrelle", "Montavan", "Carvelle", "Brisaut", "Lemaury", "Fontacier", "Ravenel", "Sourbieu",
+    "Taillanges", "Verdoret", "Oradour-Lys", "Belcastel", "Marchenoir", "Quillevic", "Rochebrune", "Saint-Aurel", "Tourmeline", "Vauclerc",
+    "Aubenasse", "Bardolin", "Cassivel", "Dubreuilh", "Escarpin", "Falgueyrac", "Grandsire", "Hautecombe", "Issartel", "Jolivance",
+    "Kerhoal", "Lavergnac", "Maupertuy", "Nogaret-Vial", "Ormesson-Clair", "Pélissard", "Quiberon-Sey", "Rivalenc", "Sabatery", "Terrassou",
+    "Urbanel", "Vignerolle", "Wasselin", "Yvernault", "Zampiel", "Amblard-Roux", "Boisclair", "Chantemerle", "Delaunoy", "Eymeric",
+    "Fauvelet", "Gaubertin", "Hennequart", "Isambard", "Jaubertie", "Lacoudray", "Manceron", "Noirmoutel", "Oudinet", "Pierrefeu",
+    "Roquelaure-Sy", "Soulacroix", "Trévennec", "Valcourtois", "Vermandel", "Bressolles", "Castelgrand", "Dumontel", "Ferrandou", "Guillemard"
+  ],
+  "secteurs": {
+    "agriculture": "Agriculture",
+    "mines": "Mines",
+    "energie": "Énergie",
+    "sylviculture": "Sylviculture",
+    "peche": "Pêche",
+    "industrie": "Industrie",
+    "assemblage": "Assemblage",
+    "transport": "Transport"
+  },
+  "gabarits": {
+    "agriculture": ["Ferme {nom}", "Domaine {nom}", "Les Exploitations {nom}", "Coopérative de {ville}", "Terres de {ville}"],
+    "mines": ["Mines {nom}", "Extraction de {ville}", "Compagnie minière {nom}", "Les Carrières de {ville}", "Gisements {nom}"],
+    "energie": ["Pétroles {nom}", "Forage de {ville}", "Énergies {nom}", "Compagnie des Puits de {ville}"],
+    "sylviculture": ["Scierie {nom}", "Forêts de {ville}", "Bois {nom}", "Exploitation forestière {nom}"],
+    "peche": ["Pêcheries {nom}", "Armement {nom}", "Les Pêcheurs de {ville}", "Criée de {ville}"],
+    "industrie": ["Usines {nom}", "Manufacture de {ville}", "{nom} Industries", "Ateliers {nom} et Associés", "Société industrielle de {ville}"],
+    "assemblage": ["Assemblages {nom}", "{nom} Manufactures", "Ateliers de {ville}", "Fabrique {nom}", "Compagnie générale de {ville}"],
+    "transport": ["Transports {nom}", "{nom} Logistique", "Messageries de {ville}", "Convois {nom}", "Fret {nom} et Fils", "Armement {nom}"]
+  }
+}
