@@ -47,6 +47,8 @@ export function creerSociete(s: Etat, p: Params, proprietaire: number, nom: stri
     creeTick: s.tick,
     etat: 'active',
     finTick: null,
+    capital: 0,
+    prelevements: 0,
     nom,
     tresorerie: 0,
     offerte,
@@ -119,7 +121,8 @@ export function facturerVehicules(s: Etat, p: Params): void {
     const loue = v.acquisition === 'location';
     const montant = loue ? p.vehicule[v.mode].locationJour : p.vehicule[v.mode].entretienJour;
     const nom = `véhicule n° ${v.id}`;
-    if (societe.tresorerie >= montant) {
+    // Un négociant paie toujours : c'est la faillite, pas la reprise du véhicule, qui sanctionne un déficit prolongé.
+    if (societe.genre === 'simule' || societe.tresorerie >= montant) {
       enregistrer(s, p, societe, `${loue ? 'Location' : 'Entretien'} du ${nom}`, -montant);
       v.prochaineFacture += TICKS_PAR_JOUR;
     } else {

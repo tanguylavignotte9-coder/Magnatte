@@ -1,13 +1,14 @@
 import { BIENS, type TypeVille } from '@magnatte/shared';
 import { recalculerReferences } from './economie.js';
 import { fonderEntreprisesInitiales } from './entreprises.js';
+import { fonderNegociantsInitiaux } from './negociants.js';
 import { nouveauMarche, stockCible } from './marche.js';
 import type { Params } from './params.js';
 import { createRng, nextInt, nextRange, seedToState, shuffle } from './rng.js';
 import { genererCarte } from './worldgen.js';
 import { AUCUNE_ARRIVEE, type Carte, type Etat, type Lieu } from './types.js';
 
-export const VERSION_SCHEMA = 6;
+export const VERSION_SCHEMA = 7;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';
@@ -117,12 +118,17 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     compteurs: {
       faillitesEntreprises: 0,
       creationsEntreprises: 0,
+      creationsNegociants: 0,
+      faillitesNegociants: 0,
+      voyagesNegociants: 0,
+      ordresBloquesNegociants: 0,
       expeditionsCreees: 0,
       refusFlotte: 0,
       refusLiaison: 0,
     },
   };
   fonderEntreprisesInitiales(etat, p, rng, sites);
+  if (p.negociants.actifs) fonderNegociantsInitiaux(etat, p, rng);
   recalculerReferences(etat, p);
   for (let i = 0; i < etat.marches.length; i++) {
     const m = etat.marches[i];

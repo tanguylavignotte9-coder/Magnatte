@@ -81,7 +81,7 @@ describe('snapshot, reprise et migration', () => {
     expect(() => migrer({ version: 1 }, {}, 3)).toThrow(/aucune migration/);
     expect(() => migrer({ version: 9 }, migrations, 3)).toThrow(/plus récente/);
     expect(() => migrer({}, migrations, 3)).toThrow(/version/);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5']);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5', '6']);
   });
 
   it('migre un snapshot du schéma 1 vers l’état des joueurs', () => {

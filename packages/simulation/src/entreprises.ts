@@ -97,6 +97,8 @@ export function creerEntrepriseSimulee(
     creeTick: s.tick,
     etat: 'active',
     finTick: null,
+    capital: tresorerie,
+    prelevements: 0,
     nom: nomUnique(s, nomEntreprise(s.graine, id, secteur, proprio.nom, s.carte.lieux[siege].nom)),
     tresorerie,
     offerte: false,
@@ -172,6 +174,12 @@ function choisirPersonne(s: Etat, p: Params, rng: RngState): number {
   return creerPersonne(s);
 }
 
+/** Le propriétaire prélève une part de la trésorerie. */
+export function prelever(societe: Societe, montant: number): void {
+  societe.tresorerie -= montant;
+  societe.prelevements += montant;
+}
+
 /** Faillite d'une entreprise simulée : elle disparaît, ses sites se libèrent, ses véhicules sont retirés. */
 export function faillite(s: Etat, societe: Societe): void {
   s.producteurs = s.producteurs.filter((f) => f.societe !== societe.id);
@@ -231,7 +239,7 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
   }
   const reserve = e.reserveJours * (coutPeriode / jours);
   if (societe.tresorerie > reserve)
-    societe.tresorerie -= (societe.tresorerie - reserve) * e.partPrelevement;
+    prelever(societe, (societe.tresorerie - reserve) * e.partPrelevement);
   if (societe.tresorerie >= 0) societe.deficitDepuis = null;
   else if (societe.deficitDepuis === null) societe.deficitDepuis = s.tick;
   else if (s.tick - societe.deficitDepuis >= e.faillite) faillite(s, societe);

@@ -106,6 +106,20 @@ export interface Params {
     creationMaxJour: number;
     creationTaille: number;
   };
+  /** Négociants-transporteurs (entreprises de transport simulées). */
+  negociants: {
+    actifs: boolean;
+    nombre: number;
+    asymetrie: number;
+    fondsVehicule: number;
+    periodeDecision: number;
+    creationProbabilite: number;
+    creationSeuil: number;
+    creationMaxJour: number;
+    creationTaille: number;
+    flottePlafond: number;
+    faillite: number;
+  };
   historiqueMax: number;
   monde: {
     nbGrandesVilles: number;
@@ -250,6 +264,19 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       creationProbabilite: pct('entreprises.creation_probabilite'),
       creationMaxJour: Math.max(0, Math.round(n('entreprises.creation_max_jour'))),
       creationTaille: n('entreprises.creation_taille'),
+    },
+    negociants: {
+      actifs: n('transport.negociants_actifs') >= 1,
+      nombre: Math.max(1, Math.round(n('transport.negociants_nombre'))),
+      asymetrie: n('transport.negociants_asymetrie'),
+      fondsVehicule: n('transport.negociants_fonds_vehicule'),
+      periodeDecision: Math.max(1, Math.round(n('transport.periode_decision'))),
+      creationProbabilite: pct('transport.negociants_creation_probabilite'),
+      creationSeuil: pct('transport.negociants_creation_seuil'),
+      creationMaxJour: Math.max(0, Math.round(n('transport.negociants_creation_max_jour'))),
+      creationTaille: Math.max(1, Math.round(n('transport.negociants_creation_taille'))),
+      flottePlafond: n('transport.negociants_flotte_plafond'),
+      faillite: n('transport.negociants_faillite_jours') * 1440,
     },
     historiqueMax: Math.max(1, Math.round(n('societes.historique_max'))),
     monde: {

@@ -180,6 +180,26 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       compteurs: { faillitesEntreprises: 0, creationsEntreprises: 0, ...compteurs },
     };
   },
+  /**
+   * 6 → 7 : négociants-transporteurs. Les entreprises gardent leur capital (la trésorerie du moment pour les
+   * simulées) et le total prélevé par leur propriétaire ; nouveaux compteurs de l'activité des négociants.
+   */
+  6: (brut) => ({
+    ...brut,
+    version: 7,
+    societes: ((brut['societes'] as Record<string, unknown>[] | undefined) ?? []).map((x) => ({
+      ...x,
+      capital: x['genre'] === 'simule' ? x['tresorerie'] : 0,
+      prelevements: 0,
+    })),
+    compteurs: {
+      creationsNegociants: 0,
+      faillitesNegociants: 0,
+      voyagesNegociants: 0,
+      ordresBloquesNegociants: 0,
+      ...((brut['compteurs'] ?? {}) as Record<string, number>),
+    },
+  }),
 };
 
 export function serialiser(etat: Etat): string {

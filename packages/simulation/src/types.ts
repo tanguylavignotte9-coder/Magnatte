@@ -133,6 +133,11 @@ export interface Compteurs {
   /** Entreprises simulées : faillites et fondations depuis la création du monde. */
   faillitesEntreprises: number;
   creationsEntreprises: number;
+  /** Négociants : fondations, faillites, voyages décidés, listes d'ordres bloquées. */
+  creationsNegociants: number;
+  faillitesNegociants: number;
+  voyagesNegociants: number;
+  ordresBloquesNegociants: number;
   expeditionsCreees: number;
   refusFlotte: number;
   refusLiaison: number;
@@ -169,6 +174,9 @@ export interface Societe {
   etat: 'active' | 'faillite';
   /** Tick de la faillite, `null` tant qu'elle est active. */
   finTick: number | null;
+  /** Capital de départ d'une entreprise simulée (0 pour un joueur) et total prélevé depuis par son propriétaire. */
+  capital: number;
+  prelevements: number;
   nom: string;
   tresorerie: number;
   /** Première société du compte : offerte, sans frais récurrents. */

@@ -10,6 +10,8 @@ export function notifier(
   type: EvenementJeu['type'],
   message: string,
 ): void {
+  // Les entreprises simulées (compte 0) n'ont personne à notifier.
+  if (compte === 0) return;
   s.evenements.push({ id: s.prochainIdEvenement++, tick: s.tick, compte, type, message });
   if (s.evenements.length > EVENEMENTS_MAX)
     s.evenements.splice(0, s.evenements.length - EVENEMENTS_MAX);
