@@ -17,6 +17,7 @@
     "carte": "Carte",
     "analyses": "Analyses",
     "vehicules": "Flotte",
+    "entreprises": "Entreprises",
     "plus": "Plus"
   },
   "cotations": {
@@ -56,7 +57,11 @@
   },
   "plus": {
     "titre": "Plus",
-    "societe": "Société et compte",
-    "manuel": "Manuel du terminal"
+    "manuel": "Manuel du terminal",
+    "classement": "Classement",
+    "notifications": "Messages et alertes",
+    "visite": "Visite guidée",
+    "parametres": "Paramètres et compte",
+    "deconnexion": "Se déconnecter"
   }
 }

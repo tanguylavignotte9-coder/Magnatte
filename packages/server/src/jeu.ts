@@ -1,6 +1,7 @@
 import {
   BIENS,
   INDEX_BIENS,
+  getNumber,
   type BatimentPublic,
   type CompteInfo,
   type Confidentialite,
@@ -214,25 +215,51 @@ export class Jeu {
     return null;
   }
 
-  /** Véhicules en mouvement de tous les joueurs : position (tronçon) et propriétaire, rien d'autre. */
+  /**
+   * Véhicules en mouvement de tous les joueurs : position (tronçon) et propriétaire, rien d'autre. Ceux des
+   * négociants simulés ne sont envoyés qu'en échantillon stable (`systeme.negociants_affiches`) : voir
+   * `docs/decisions/019`.
+   */
   vehiculesVisibles(): VehiculeVisible[] {
     const noms = new Map<number, string>();
     const out: VehiculeVisible[] = [];
+    const maxSimules = Math.max(
+      0,
+      Math.round(getNumber(this.d.moteur.registre, 'systeme.negociants_affiches')),
+    );
+    const nbSimules = this.etat.vehicules.reduce(
+      (t, v) =>
+        this.etat.societes.find((x) => x.id === v.societe)?.genre === 'simule' ? t + 1 : t,
+      0,
+    );
+    const pas = maxSimules === 0 ? Infinity : Math.max(1, Math.ceil(nbSimules / maxSimules));
+    const societes = new Map(this.etat.societes.map((x) => [x.id, x]));
+    const expeditions = new Map(this.etat.expeditions.map((e) => [e.id, e]));
     for (const v of this.etat.vehicules) {
-      const e =
-        v.expedition === null
-          ? undefined
-          : this.etat.expeditions.find((x) => x.id === v.expedition);
-      const societe = this.etat.societes.find((s) => s.id === v.societe);
-      const seg = e === undefined ? null : this.troncon(e);
-      if (e === undefined || seg === null || societe === undefined) continue;
-      if (!noms.has(societe.proprietaire))
-        noms.set(societe.proprietaire, this.d.nomCompte(societe.proprietaire) ?? '?');
+      const e = v.expedition === null ? undefined : expeditions.get(v.expedition);
+      const societe = societes.get(v.societe);
+      if (e === undefined || societe === undefined) continue;
+      const simule = societe.genre === 'simule';
+      if (simule && v.id % pas !== 0) continue;
+      const seg = this.troncon(e);
+      if (seg === null) continue;
+      if (!noms.has(societe.id)) {
+        const personne = this.etat.personnes.find((q) => q.id === societe.personne);
+        noms.set(
+          societe.id,
+          simule
+            ? personne === undefined
+              ? '?'
+              : `${personne.prenom} ${personne.nom}`
+            : (this.d.nomCompte(societe.proprietaire) ?? '?'),
+        );
+      }
       out.push({
         id: v.id,
         societe: societe.id,
         nomSociete: societe.nom,
-        proprietaire: noms.get(societe.proprietaire) as string,
+        proprietaire: noms.get(societe.id) as string,
+        simule,
         a: e.chemin[seg.i] as number,
         b: e.chemin[seg.i + 1] as number,
         t0: e.ticks[seg.i] as number,
@@ -294,7 +321,11 @@ export class Jeu {
       graine: this.etat.graine,
       lieux,
       liaisons: carte.liaisons.map((l) => ({ a: l.a, b: l.b, mode: l.mode, km: arrondi(l.km, 1) })),
-      producteurs: this.etat.producteurs.map((f) => ({ lieu: f.lieu, bien: f.bien })),
+      producteurs: [
+        ...new Map(
+          this.etat.producteurs.map((f) => [`${f.lieu}/${f.bien}`, { lieu: f.lieu, bien: f.bien }]),
+        ).values(),
+      ],
       routeKm,
     };
     this.mondeEnCache = { carte, monde };

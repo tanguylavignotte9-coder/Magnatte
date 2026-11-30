@@ -105,6 +105,9 @@ export interface Params {
     creationProbabilite: number;
     creationMaxJour: number;
     creationTaille: number;
+    tailleMoyenne: number;
+    tailleGrande: number;
+    tailleTresGrande: number;
   };
   /** Négociants-transporteurs (entreprises de transport simulées). */
   negociants: {
@@ -264,6 +267,9 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       creationProbabilite: pct('entreprises.creation_probabilite'),
       creationMaxJour: Math.max(0, Math.round(n('entreprises.creation_max_jour'))),
       creationTaille: n('entreprises.creation_taille'),
+      tailleMoyenne: n('entreprises.taille_moyenne'),
+      tailleGrande: n('entreprises.taille_grande'),
+      tailleTresGrande: n('entreprises.taille_tres_grande'),
     },
     negociants: {
       actifs: n('transport.negociants_actifs') >= 1,

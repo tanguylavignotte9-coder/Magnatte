@@ -38,6 +38,12 @@ import {
 } from './http-utils.js';
 import type { CodeInitialisation } from './initialisation.js';
 import type { SortieLog } from './journalisation.js';
+import {
+  ficheEntreprise,
+  lireFiltre,
+  listerEntreprises,
+  type ContexteAnnuaire,
+} from './annuaire.js';
 import { Limiteur, messageAttente } from './limiteur.js';
 import type { Moteur } from './moteur.js';
 import { listPresets, loadPreset } from './presets-files.js';
@@ -317,6 +323,26 @@ export function creerApi(
           )
           .run(compte.id, conf, visite ? 1 : 0);
         return { ok: true };
+      },
+    },
+    // ---------- Annuaire des entreprises (lecture seule, sans trésorerie ni compte) ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/annuaire$/,
+      gestionnaire: async (c) => {
+        const compte = limiterStats(c, 'annuaire');
+        const filtre = lireFiltre(c.parametres, d.moteur.etat.carte.lieux.length);
+        return Promise.resolve(listerEntreprises(contexteAnnuaire(compte), filtre));
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/annuaire\/entreprise$/,
+      gestionnaire: async (c) => {
+        const compte = limiterStats(c, 'annuaire');
+        const brut = c.parametres.get('id') ?? '';
+        if (!/^\d{1,9}$/.test(brut)) throw new ErreurMetier('« id » doit être un entier positif.');
+        return Promise.resolve(ficheEntreprise(contexteAnnuaire(compte), Number(brut)));
       },
     },
     // ---------- Statistiques (lecture seule) ----------
@@ -632,9 +658,19 @@ export function creerApi(
   ];
 
   /** Session valide et débit des requêtes de statistiques limité par joueur. */
-  function limiterStats(c: Contexte): CompteInfo {
+  function contexteAnnuaire(compte: CompteInfo): ContexteAnnuaire {
+    return {
+      etat: d.moteur.etat,
+      params: d.moteur.parametres,
+      compte: compte.id,
+      nomCompte: (id) => d.comptes.trouver(id)?.nom ?? null,
+      confidentialite: (id) => lireReglages(id).confidentialite,
+    };
+  }
+
+  function limiterStats(c: Contexte, famille = 'stats'): CompteInfo {
     const compte = exiger(c);
-    const cle = `stats:${compte.id}`;
+    const cle = `${famille}:${compte.id}`;
     const attente = d.limiteStats.attente(cle);
     if (attente > 0)
       throw new ErreurMetier(`Trop de requêtes : patientez ${Math.ceil(attente / 1000)} s.`, 429);

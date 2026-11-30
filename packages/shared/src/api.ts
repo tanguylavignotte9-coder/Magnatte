@@ -255,3 +255,56 @@ export interface ReglagesCompte {
   confidentialite: Confidentialite;
   visiteFaite: boolean;
 }
+
+// ---------- Annuaire des entreprises (lecture seule, sessions valides) ----------
+
+export type TailleEntreprise = 'petite' | 'moyenne' | 'grande' | 'tres_grande';
+
+/**
+ * Ce que l'annuaire dit d'une entreprise. Jamais exposés : trésorerie, comptes, cargaison, ordres, prix d'achat.
+ */
+export interface EntrepriseResume {
+  id: number;
+  nom: string;
+  genre: 'joueur' | 'simule';
+  /** Nom du joueur (selon son réglage de confidentialité) ou de la personne fictive propriétaire. */
+  proprietaire: string;
+  secteur: string;
+  secteurLibelle: string;
+  siegeId: number | null;
+  siege: string;
+  etat: 'active' | 'faillite';
+  taille: TailleEntreprise;
+  tailleLibelle: string;
+  nbSites: number;
+  nbVehicules: number;
+  /** Vrai pour une entreprise du joueur qui interroge (ses détails complets sont dans « Entreprises »). */
+  moi: boolean;
+}
+
+export interface SiteAnnuaire {
+  lieuId: number;
+  lieu: string;
+  /** Type d'installation : « production » ou « entrepôt ». */
+  type: 'production' | 'entrepot';
+  /** Bien produit (nom), `null` pour un entrepôt. */
+  bien: string | null;
+}
+
+export interface EntrepriseFiche extends EntrepriseResume {
+  /** Jour de la création, en tick de jeu (converti par le client en date de Paris). */
+  creeTick: number;
+  /** Tick de la faillite pour une entreprise disparue, `null` sinon. */
+  finTick: number | null;
+  sites: SiteAnnuaire[];
+  vehicules: { route: number; mer: number; air: number };
+}
+
+export interface ReponseAnnuaire {
+  total: number;
+  page: number;
+  parPage: number;
+  entreprises: EntrepriseResume[];
+  /** Secteurs présents, pour le filtre (clé et libellé). */
+  secteurs: { cle: string; libelle: string }[];
+}

@@ -1,3 +1,4 @@
+import { entreprisesDeLaVille } from './annuaire.js';
 import { BIENS, indicePanier } from '@magnatte/shared';
 import { estimerTrajet } from '../analyse/estimation.js';
 import * as api from '../analyse/api.js';
@@ -205,6 +206,7 @@ function analyse(jeu: Jeu, lieu: number): HTMLElement {
     h('p', {}, h('strong', {}, 'Les moins chers : '), extremes(rapports.slice(-3).reverse())),
     echanges,
     h('p', {}, h('strong', {}, 'Production locale : '), production),
+    entreprisesDeLaVille(lieu),
     h('strong', {}, 'Écarts rentables au départ'),
     ecarts.length === 0
       ? h('p', { class: 'aide' }, 'Aucun écart rentable depuis ce lieu pour le moment.')

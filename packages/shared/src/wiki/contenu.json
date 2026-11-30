@@ -23,6 +23,10 @@
     {
       "id": "villes",
       "titre": "Villes et sites"
+    },
+    {
+      "id": "monde",
+      "titre": "Un monde vivant"
     }
   ],
   "pages": [
@@ -315,6 +319,102 @@
         {
           "type": "paragraphe",
           "texte": "Si un ordre est impossible (fonds, stock, capacité, liaison), la liste s’arrête avec un message et une notification. La liste ne se modifie qu’à l’arrêt ou à l’arrivée d’un trajet."
+        }
+      ]
+    },
+    {
+      "id": "rythme",
+      "theme": "monde",
+      "titre": "Le rythme du monde",
+      "resume": "Un tick par minute, des acteurs qui décident chacun à leur heure.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Le monde est recalculé à chaque minute de jeu : consommation des ménages, production, reste du monde et prix. Il n’existe plus de période globale où tout bougerait d’un coup."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Les décisions ponctuelles sont étalées. Un producteur décide d’investir une fois toutes les {{production.periode_decision}}, un négociant choisit ses affaires toutes les {{transport.periode_decision}}, chacun à un moment qui lui est propre (un décalage calculé depuis son identifiant). À chaque minute, quelque part, quelqu’un décide."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Les prix, eux, sont recalculés à chaque minute à partir du stock local (voir [[prix|la formation des prix]]). Votre écran reçoit les marchés à intervalles réguliers ; une transaction, elle, met à jour le marché de sa ville pour tout le monde aussitôt."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Un tick fait toujours une minute de jeu, l’heure de jeu suit l’heure réelle de Paris, et un arrêt du serveur ne rattrape pas le temps perdu."
+        }
+      ]
+    },
+    {
+      "id": "entreprises-simulees",
+      "theme": "monde",
+      "titre": "Les entreprises simulées",
+      "resume": "Chaque producteur du monde est une entreprise avec un propriétaire, une trésorerie et un risque de faillite.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Chaque site de production du monde appartient à une entreprise fictive : un nom, une personne fictive propriétaire (une même personne peut en posséder plusieurs), un siège, un secteur et une trésorerie. Les noms sont tirés de la graine du monde ; aucune personne ni marque réelle. Certaines grandes entreprises possèdent plusieurs sites du même secteur."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Un site obéit aux mêmes règles que votre [[production|bâtiment de production]] : même recette, même salaire abstrait, même capacité de référence. Chaque jour de décision, l’entreprise encaisse ses recettes, paie ses intrants et ses salaires, puis investit si sa marge dépasse {{production.seuil_investissement}} (l’extension est payée sur sa trésorerie, dans la limite de ses moyens) ou réduit sa capacité si elle passe sous {{production.seuil_desinvestissement}}."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Le propriétaire prélève {{entreprises.part_prelevement}} du surplus de trésorerie au-delà d’une réserve de {{entreprises.reserve_jours}} de coûts : une entreprise n’accumule pas sans fin."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Une entreprise dont la trésorerie reste négative plus de {{entreprises.faillite_jours}} fait faillite : elle disparaît et son emplacement se libère. Un joueur peut y construire normalement ; sinon, chaque jour, un emplacement éligible dont la marge dépasse {{entreprises.creation_marge_min}} peut attirer une nouvelle entreprise (probabilité {{entreprises.creation_probabilite}} par jour, au plus {{entreprises.creation_plafond}} entreprises par emplacement et {{entreprises.creation_max_jour}} fondations par jour), avec un nouveau propriétaire et un capital de départ de {{entreprises.capital_jours}} de coûts."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Toutes les entreprises, les vôtres comme les simulées, figurent dans l’[[annuaire|annuaire]]."
+        }
+      ]
+    },
+    {
+      "id": "negociants",
+      "theme": "monde",
+      "titre": "Les négociants-transporteurs",
+      "resume": "Des entreprises de transport simulées, avec de vrais véhicules et les mêmes commandes que vous.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Le transport simulé est assuré par {{transport.negociants_nombre}} négociants, des entreprises de taille variable, d’un seul camion à plusieurs dizaines de véhicules. Ils possèdent de vrais véhicules du même modèle que les vôtres et agissent par les mêmes commandes : acheter, se déplacer, charger, vendre, avec les [[files|files de chargement]] des ports, le [[carburant|carburant]] et l’entretien. Chacun a sa propre trésorerie."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "À sa phase, un négociant regarde les prix et les stocks publics et choisit pour chaque véhicule libre l’affaire la plus rentable : le prix de destination, moins le prix d’origine, moins le coût du trajet, doit dépasser {{transport.marge_min}}. Il privilégie les marchés en déficit, en comptant les marchandises déjà en route pour ne pas se ruer à plusieurs sur le même manque, n’achète que le stock au-delà de {{transport.reserve_origine}} du stock cible, et seulement dans la limite de sa trésorerie."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Cargos et avions-cargos circulent entre ports et entre aéroports, et passent par les marchés des villes portuaires ; les camions distribuent à l’intérieur d’une masse terrestre. Les liaisons entre masses terrestres naissent donc du jeu des prix des villes portuaires."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Un négociant à la trésorerie négative depuis plus de {{transport.negociants_faillite_jours}} fait faillite : ses véhicules quittent la flotte et sa cargaison est perdue. De nouveaux négociants se fondent quand des marchés restent en déficit et que la flotte est sous son plafond. Ils laissent des occasions aux joueurs : un négociant ne voit que ce que vous voyez."
+        }
+      ]
+    },
+    {
+      "id": "annuaire",
+      "theme": "monde",
+      "titre": "L’annuaire des entreprises",
+      "resume": "Qui possède quoi, sans jamais révéler l’argent.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "L’annuaire, dans l’application Entreprises, liste les entreprises des joueurs et les entreprises simulées : nom, propriétaire, secteur, ville du siège, date de création, sites, nombre de véhicules par mode et taille approximative. On le filtre par secteur, ville, type et état, et on y cherche par nom ou propriétaire."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "La taille se lit en quatre tranches : petite, puis moyenne à partir de {{entreprises.taille_moyenne}}, grande à partir de {{entreprises.taille_grande}} et très grande à partir de {{entreprises.taille_tres_grande}}, en comptant les sites et les véhicules."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Jamais affichés : la trésorerie, les comptes, les cargaisons, les ordres et les prix d’achat. Les détails complets de vos propres sociétés se trouvent dans « Mes sociétés ». Un joueur peut choisir d’apparaître sous son nom, sous le nom de sa société ou anonymement, comme dans le classement."
         }
       ]
     }

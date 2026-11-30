@@ -25,7 +25,8 @@
     "peche": "Pêche",
     "industrie": "Industrie",
     "assemblage": "Assemblage",
-    "transport": "Transport"
+    "transport": "Transport",
+    "commerce": "Commerce"
   },
   "gabarits": {
     "agriculture": ["Ferme {nom}", "Domaine {nom}", "Les Exploitations {nom}", "Coopérative de {ville}", "Terres de {ville}"],

@@ -132,75 +132,85 @@ function gestionSocietes(jeu: Jeu, active: number): HTMLElement {
   );
 }
 
-export function vueSociete(jeu: Jeu, compte: CompteInfo, rappels: RappelsAccueil): HTMLElement {
-  const societes =
-    jeu.societe() === undefined ? [] : [jeu.societe() as NonNullable<ReturnType<Jeu['societe']>>];
+/** Mes sociétés : finances de la société active, historique, création et virements (deux colonnes sur PC). */
+export function vueMesSocietes(jeu: Jeu, compte: CompteInfo): HTMLElement {
+  const s = jeu.societe();
   const tickMaintenant = jeu.etat.joueur?.tick ?? 0;
   const instant = jeu.etat.joueur?.instantMs ?? Date.now();
+  if (s === undefined)
+    return h('section', { class: 'vue' }, h('p', { class: 'aide' }, 'Aucune société.'));
+  const chiffre = (libelle: string, valeur: string | number): HTMLElement =>
+    h('div', {}, h('span', { class: 'aide' }, libelle), h('strong', { class: 'grand' }, valeur));
+  const transactions =
+    s.historique.length === 0
+      ? h('p', { class: 'aide' }, 'Aucune transaction.')
+      : h(
+          'ul',
+          { class: 'transactions' },
+          ...[...s.historique]
+            .reverse()
+            .map((t) =>
+              h(
+                'li',
+                {},
+                h(
+                  'span',
+                  { class: 'aide' },
+                  dateHeure(instant - (tickMaintenant - t.tick) * 60_000),
+                ),
+                h('span', {}, t.libelle),
+                h(
+                  'strong',
+                  { class: t.montant > 0 ? 'gain' : t.montant < 0 ? 'perte' : '' },
+                  t.montant === 0
+                    ? '—'
+                    : `${t.montant > 0 ? '+' : '−'}${euros(Math.abs(t.montant))}`,
+                ),
+              ),
+            ),
+        );
   return h(
     'section',
     { class: 'vue' },
     selecteurSociete(jeu),
-    ...societes.flatMap((s) => [
-      h('h2', {}, s.nom),
+    h('h2', {}, s.nom),
+    h(
+      'div',
+      { class: 'deux-colonnes' },
       h(
         'div',
-        { class: 'chiffres' },
+        {},
         h(
           'div',
-          {},
-          h('span', { class: 'aide' }, 'Trésorerie'),
-          h('strong', { class: 'grand' }, euros(s.tresorerie)),
+          { class: 'chiffres' },
+          chiffre('Trésorerie', euros(s.tresorerie)),
+          chiffre('Valeur nette', euros(s.valeurNette)),
+          chiffre('Véhicules', s.vehicules.length),
         ),
         h(
-          'div',
-          {},
-          h('span', { class: 'aide' }, 'Valeur nette'),
-          h('strong', { class: 'grand' }, euros(s.valeurNette)),
+          'p',
+          { class: 'aide' },
+          'Valeur nette = trésorerie + véhicules achetés (à leur valeur de revente) + bâtiments (valeur comptable) + marchandises (cargaisons, entrepôts, stocks) au prix local.',
         ),
-        h(
-          'div',
-          {},
-          h('span', { class: 'aide' }, 'Véhicules'),
-          h('strong', { class: 'grand' }, s.vehicules.length),
-        ),
+        h('h3', {}, 'Dernières transactions'),
+        transactions,
       ),
       h(
-        'p',
-        { class: 'aide' },
-        'Valeur nette = trésorerie + véhicules achetés (à leur valeur de revente) + bâtiments (valeur comptable) + marchandises (cargaisons, entrepôts, stocks) au prix local.',
+        'div',
+        {},
+        gestionSocietes(jeu, s.id),
+        compte.role === 'admin' ? donAdmin(jeu, s.id) : null,
       ),
-      h('h3', {}, 'Dernières transactions'),
-      s.historique.length === 0
-        ? h('p', { class: 'aide' }, 'Aucune transaction.')
-        : h(
-            'ul',
-            { class: 'transactions' },
-            ...[...s.historique]
-              .reverse()
-              .map((t) =>
-                h(
-                  'li',
-                  {},
-                  h(
-                    'span',
-                    { class: 'aide' },
-                    dateHeure(instant - (tickMaintenant - t.tick) * 60_000),
-                  ),
-                  h('span', {}, t.libelle),
-                  h(
-                    'strong',
-                    { class: t.montant > 0 ? 'gain' : t.montant < 0 ? 'perte' : '' },
-                    t.montant === 0
-                      ? '—'
-                      : `${t.montant > 0 ? '+' : '−'}${euros(Math.abs(t.montant))}`,
-                  ),
-                ),
-              ),
-          ),
-      gestionSocietes(jeu, s.id),
-      compte.role === 'admin' ? donAdmin(jeu, s.id) : null,
-    ]),
+    ),
+  );
+}
+
+/** Paramètres : compte, administration, mot de passe et déconnexion. */
+export function vueParametres(compte: CompteInfo, rappels: RappelsAccueil): HTMLElement {
+  return h(
+    'section',
+    { class: 'vue' },
+    h('h2', {}, 'Paramètres et compte'),
     h(
       'div',
       { class: 'bloc' },

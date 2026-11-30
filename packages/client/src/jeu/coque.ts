@@ -1,4 +1,5 @@
-import type { CompteInfo } from '@magnatte/shared';
+import type { CompteInfo, SessionInfo } from '@magnatte/shared';
+import { envoyer } from '../api.js';
 import type { RappelsAccueil } from '../accueil.js';
 import { vueAnalyses } from '../analyse/vue.js';
 import { connect, webSocketUrl, type ConnectionState } from '../connection.js';
@@ -10,11 +11,11 @@ import { creerBandeau } from './bandeau.js';
 import { creerCarte, type Carte } from './carte.js';
 import { Jeu } from './etat.js';
 import { euros } from './format.js';
-import { vueActifs } from './actifs.js';
+import { vueEntreprises } from './entreprises.js';
 import { vueClassement } from './classement.js';
 import { vueNotifications } from './notifications-vue.js';
-import { marquerVu, visiteSiNouveau } from './visite.js';
-import { vueSociete } from './societe.js';
+import { lancerVisite, marquerVu, visiteSiNouveau } from './visite.js';
+import { vueParametres } from './societe.js';
 import { vueVehicules } from './vehicules.js';
 import { ficheLieu } from './ville.js';
 
@@ -23,19 +24,20 @@ type Vue =
   | 'carte'
   | 'analyses'
   | 'vehicules'
+  | 'entreprises'
   | 'plus'
-  | 'societe'
-  | 'actifs'
+  | 'parametres'
   | 'notifications'
   | 'classement'
   | 'wiki';
-type Onglet = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'plus';
+type Onglet = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'entreprises' | 'plus';
 
 const ONGLETS: { cle: Onglet; icone: string }[] = [
   { cle: 'accueil', icone: '🏠' },
   { cle: 'carte', icone: '🗺️' },
   { cle: 'analyses', icone: '📊' },
   { cle: 'vehicules', icone: '🚚' },
+  { cle: 'entreprises', icone: '🏢' },
   { cle: 'plus', icone: '☰' },
 ];
 
@@ -44,9 +46,9 @@ const VUES: Vue[] = [
   'carte',
   'analyses',
   'vehicules',
+  'entreprises',
   'plus',
-  'societe',
-  'actifs',
+  'parametres',
   'notifications',
   'classement',
   'wiki',
@@ -56,13 +58,12 @@ const route = (): { vue: Vue; sous: string; onglet: Onglet } => {
   const segments = location.hash.replace(/^#\/?/, '').split('/');
   const cle = segments[0] ?? '';
   if (cle === 'marches') return { vue: 'analyses', sous: 'comparateur', onglet: 'analyses' };
+  // Anciens liens : sociétés, entrepôts et production vivent désormais dans l'application « Entreprises ».
+  if (cle === 'societe') return { vue: 'entreprises', sous: 'societes', onglet: 'entreprises' };
+  if (cle === 'actifs') return { vue: 'entreprises', sous: 'entrepots', onglet: 'entreprises' };
   const vue = VUES.find((v) => v === cle) ?? 'accueil';
   const onglet: Onglet =
-    vue === 'societe' ||
-    vue === 'actifs' ||
-    vue === 'notifications' ||
-    vue === 'classement' ||
-    vue === 'wiki'
+    vue === 'parametres' || vue === 'notifications' || vue === 'classement' || vue === 'wiki'
       ? 'plus'
       : vue;
   return { vue, sous: segments.slice(1).join('/'), onglet };
@@ -183,17 +184,38 @@ export function pageJeu(
       h(
         'div',
         { class: 'cartes' },
-        h(
-          'a',
-          { class: 'bloc lien-menu', href: '#/societe' },
-          h('strong', {}, TEXTES.plus.societe),
-        ),
-        h(
-          'a',
-          { class: 'bloc lien-menu', href: '#/actifs' },
-          h('strong', {}, 'Entrepôts et production'),
-        ),
         h('a', { class: 'bloc lien-menu', href: '#/wiki' }, h('strong', {}, TEXTES.plus.manuel)),
+        h(
+          'a',
+          { class: 'bloc lien-menu', href: '#/classement' },
+          h('strong', {}, TEXTES.plus.classement),
+        ),
+        h(
+          'a',
+          { class: 'bloc lien-menu', href: '#/notifications' },
+          h('strong', {}, TEXTES.plus.notifications),
+        ),
+        h(
+          'button',
+          { type: 'button', class: 'bloc lien-menu', onclick: () => lancerVisite() },
+          h('strong', {}, TEXTES.plus.visite),
+        ),
+        h(
+          'a',
+          { class: 'bloc lien-menu', href: '#/parametres' },
+          h('strong', {}, TEXTES.plus.parametres),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'bloc lien-menu',
+            onclick: () => {
+              void envoyer<SessionInfo>('/api/deconnexion').then(rappels.surSession);
+            },
+          },
+          h('strong', {}, TEXTES.plus.deconnexion),
+        ),
       ),
     );
 
@@ -241,6 +263,13 @@ export function pageJeu(
     }
     // Les analyses se chargent elles-mêmes : un message du serveur ne les redessine pas (le graphique garde son curseur).
     if (vue === 'analyses' && vueAffichee === 'analyses' && hashAffiche === location.hash) return;
+    if (
+      vue === 'entreprises' &&
+      sous.startsWith('annuaire') &&
+      vueAffichee === 'entreprises' &&
+      hashAffiche === location.hash
+    )
+      return;
     if (vue !== 'carte') abandonnerCarte();
     vueAffichee = vue;
     hashAffiche = location.hash;
@@ -262,11 +291,11 @@ export function pageJeu(
       case 'plus':
         contenu.replaceChildren(vuePlus());
         break;
-      case 'societe':
-        contenu.replaceChildren(vueSociete(jeu, compte, rappels));
+      case 'entreprises':
+        contenu.replaceChildren(vueEntreprises(jeu, compte, sous, selectionner));
         break;
-      case 'actifs':
-        contenu.replaceChildren(vueActifs(jeu));
+      case 'parametres':
+        contenu.replaceChildren(vueParametres(compte, rappels));
         break;
       case 'notifications':
         contenu.replaceChildren(vueNotifications(jeu));
@@ -329,12 +358,7 @@ export function pageJeu(
   // Les véhicules avancent à l'écran entre deux ticks ; les durées affichées se mettent à jour.
   const minuteur = window.setInterval(() => carte?.animer(), 1000);
   const minuteurVues = window.setInterval(() => {
-    if (
-      vueAffichee === 'vehicules' ||
-      vueAffichee === 'societe' ||
-      vueAffichee === 'actifs' ||
-      vueAffichee === 'accueil'
-    )
+    if (vueAffichee === 'vehicules' || vueAffichee === 'entreprises' || vueAffichee === 'accueil')
       demanderDessin();
   }, 30_000);
   dessiner();

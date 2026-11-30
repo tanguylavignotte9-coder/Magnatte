@@ -373,6 +373,8 @@ describe('sauvegarde', () => {
       creeTick: 0,
       etat: 'active',
       finTick: null,
+      capital: 0,
+      prelevements: 0,
       proprietaire: 1,
       nom: 'X',
       tresorerie: 5,
@@ -390,7 +392,17 @@ describe('sauvegarde', () => {
 });
 
 describe('observatoire : véhicules visibles et statistiques', () => {
-  const CLES_AUTORISEES = ['id', 'societe', 'nomSociete', 'proprietaire', 'a', 'b', 't0', 't1'];
+  const CLES_AUTORISEES = [
+    'id',
+    'societe',
+    'nomSociete',
+    'proprietaire',
+    'simule',
+    'a',
+    'b',
+    't0',
+    't1',
+  ];
 
   it('un second joueur voit le camion du premier en mouvement, sans cargaison, ordres ni argent', async () => {
     const alice = await nouveauJoueur('Alice');

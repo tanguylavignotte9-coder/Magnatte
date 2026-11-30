@@ -421,28 +421,33 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
       }
     }
 
-    // Camions des autres joueurs : points colorés, moins marqués que les vôtres.
+    // Camions des autres joueurs : points colorés, moins marqués que les vôtres ; véhicules des négociants
+    // simulés : petits points discrets (échantillon), rattachés à la couche des flux.
     const miens = new Set(jeu.vehicules().map((v) => v.id));
     for (const v of jeu.etat.vehiculesVisibles) {
       if (miens.has(v.id)) continue;
       const g = s(
         'g',
         {
-          class: 'autre',
+          class: v.simule ? 'autre autre-negociant' : 'autre',
           role: 'button',
-          'aria-label': `Camion de ${v.nomSociete}`,
+          'aria-label': `${v.simule ? 'Véhicule' : 'Camion'} de ${v.nomSociete}`,
           onclick: (e) => {
             e.stopPropagation();
             infobulle.hidden = false;
             infobulle.textContent = `${v.nomSociete} — ${v.proprietaire}`;
           },
         },
-        s('circle', { r: 9, class: 'autre-zone' }),
-        s('circle', { r: 4.5, fill: couleurSociete(v.societe), class: 'autre-point' }),
+        s('circle', { r: v.simule ? 6 : 9, class: 'autre-zone' }),
+        s('circle', {
+          r: v.simule ? 2.4 : 4.5,
+          fill: couleurSociete(v.societe),
+          class: 'autre-point',
+        }),
         s('path', { d: 'M5 0 L9 0', class: 'autre-cap', stroke: couleurSociete(v.societe) }),
       );
       autres.set(v.id, { g, v });
-      calqueAutres.append(g);
+      (v.simule ? calquePnj : calqueAutres).append(g);
     }
 
     // Vos camions : bien visibles, avec le sens du déplacement et la destination.

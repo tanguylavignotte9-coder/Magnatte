@@ -333,13 +333,26 @@ function batiments(jeu: Jeu, s: SocietePublique): HTMLElement {
 }
 
 /** Entrepôts et production de la société active. */
-export function vueActifs(jeu: Jeu): HTMLElement {
+/** Entrepôts de la société active (loyer, stocks, chargement). */
+export function vueEntrepots(jeu: Jeu): HTMLElement {
   const s = jeu.societe();
   return h(
     'section',
     { class: 'vue' },
-    h('h2', {}, 'Entrepôts et production'),
+    h('h2', {}, 'Entrepôts'),
     selecteurSociete(jeu),
-    s === undefined ? null : h('div', { class: 'cartes' }, entrepots(jeu, s), batiments(jeu, s)),
+    s === undefined ? null : h('div', { class: 'cartes' }, entrepots(jeu, s)),
+  );
+}
+
+/** Bâtiments de production de la société active. */
+export function vueProduction(jeu: Jeu): HTMLElement {
+  const s = jeu.societe();
+  return h(
+    'section',
+    { class: 'vue' },
+    h('h2', {}, 'Production'),
+    selecteurSociete(jeu),
+    s === undefined ? null : h('div', { class: 'cartes' }, batiments(jeu, s)),
   );
 }

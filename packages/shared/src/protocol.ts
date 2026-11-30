@@ -381,6 +381,8 @@ export interface VehiculeVisible {
   societe: number;
   nomSociete: string;
   proprietaire: string;
+  /** Véhicule d'un négociant simulé (affiché plus discrètement, en échantillon). */
+  simule: boolean;
   a: number;
   b: number;
   t0: number;
