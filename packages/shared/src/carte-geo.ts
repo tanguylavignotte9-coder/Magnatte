@@ -402,7 +402,7 @@ export function genererGeographie(entree: EntreeGeo): Geographie {
       const angle = debut + (k * Math.PI * 2) / essais;
       const ux = Math.cos(angle);
       const uy = Math.sin(angle);
-      let longueur = depart;
+      let longueur: number = depart;
       while (terreBrute(port.x + ux * longueur, port.y + uy * longueur) && longueur < 600)
         longueur += 4;
       if (longueur >= 600) continue;

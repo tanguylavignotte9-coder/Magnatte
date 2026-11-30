@@ -71,7 +71,7 @@ export function ecranPrix(jeu: Jeu): HTMLElement {
   const charger = (): void => {
     zone.replaceChildren(h('p', { class: 'chargement' }, TEXTES.chargement.analyse));
     if (selection.lieux.length === 0) {
-      zone.replaceChildren(h('p', { class: 'aide' }, TEXTES.vide.selection));
+      zone.replaceChildren(h('p', { class: 'aide vide' }, TEXTES.vide.selection));
       return;
     }
     const bien = selection.bien;
@@ -107,7 +107,7 @@ export function ecranPrix(jeu: Jeu): HTMLElement {
           stock: c.s.stock.at(-1) ?? 0,
         }));
         zone.replaceChildren(
-          ...(pasDeDonnees ? [h('p', { class: 'aide' }, TEXTES.vide.serie)] : []),
+          ...(pasDeDonnees ? [h('p', { class: 'aide vide' }, TEXTES.vide.serie)] : []),
           graphique({
             series: cases.map((c) => ({
               nom: c.nom,

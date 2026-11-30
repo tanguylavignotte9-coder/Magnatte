@@ -6,8 +6,10 @@ import { ecranFlux } from './flux.js';
 import { ecranIndices } from './indices.js';
 import { ecranOffre } from './offre.js';
 import { ecranPrix } from './prix.js';
+import { REQUETE_LARGE, tableauDeBord } from './tableau-de-bord.js';
 
 const ECRANS = [
+  { cle: 'tableau', titre: 'Tableau de bord' },
   { cle: 'prix', titre: 'Prix' },
   { cle: 'indices', titre: 'Indices' },
   { cle: 'offre', titre: 'Offre et demande' },
@@ -18,9 +20,13 @@ const ECRANS = [
 
 /** L'observatoire : les outils d'analyse du terminal, avec le comparateur existant en dernier écran. */
 export function vueAnalyses(jeu: Jeu, sous: string, versLieu: (lieu: number) => void): HTMLElement {
-  const courant = ECRANS.find((e) => e.cle === sous) ?? ECRANS[0];
+  const large = window.matchMedia(REQUETE_LARGE).matches;
+  const ecrans = ECRANS.filter((e) => large || e.cle !== 'tableau');
+  const courant = ecrans.find((e) => e.cle === sous) ?? ecrans[0];
   const ecran = ((): HTMLElement => {
     switch (courant.cle) {
+      case 'tableau':
+        return tableauDeBord(jeu);
       case 'prix':
         return ecranPrix(jeu);
       case 'indices':
@@ -39,11 +45,11 @@ export function vueAnalyses(jeu: Jeu, sous: string, versLieu: (lieu: number) => 
   })();
   return h(
     'section',
-    { class: 'vue vue-large' },
+    { class: `vue vue-large${courant.cle === 'tableau' ? ' vue-dense' : ''}` },
     h(
       'nav',
       { class: 'sous-nav', 'aria-label': 'Écrans d’analyse' },
-      ...ECRANS.map((e) =>
+      ...ecrans.map((e) =>
         h(
           'a',
           {

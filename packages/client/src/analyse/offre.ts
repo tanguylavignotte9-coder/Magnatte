@@ -44,7 +44,9 @@ export function ecranOffre(jeu: Jeu): HTMLElement {
             y: (total?.[cle] as number[] | undefined) ?? [],
           }));
         zone.replaceChildren(
-          ...(!total || total.t.length < 2 ? [h('p', { class: 'aide' }, TEXTES.vide.serie)] : []),
+          ...(!total || total.t.length < 2
+            ? [h('p', { class: 'aide vide' }, TEXTES.vide.serie)]
+            : []),
           h(
             'div',
             { class: 'chiffres' },

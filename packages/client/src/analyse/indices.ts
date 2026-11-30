@@ -155,7 +155,7 @@ export function ecranIndices(jeu: Jeu): HTMLElement {
       .indices(selection.periode)
       .then((r) =>
         zone.replaceChildren(
-          r.t.length < 2 ? h('p', { class: 'aide' }, TEXTES.vide.serie) : resume(r, jeu),
+          r.t.length < 2 ? h('p', { class: 'aide vide' }, TEXTES.vide.serie) : resume(r, jeu),
         ),
       )
       .catch((e: unknown) => zone.replaceChildren(h('p', { class: 'erreur' }, messageErreur(e))));

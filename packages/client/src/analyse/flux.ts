@@ -82,7 +82,7 @@ export function ecranFlux(jeu: Jeu): HTMLElement {
             'Marchandises acheminées par les transporteurs du réseau. Les mouvements des autres joueurs n’apparaissent pas : seuls leurs effets sur les prix se voient.',
           ),
           r.paires.length === 0
-            ? h('p', { class: 'aide' }, TEXTES.vide.flux)
+            ? h('p', { class: 'aide vide' }, TEXTES.vide.flux)
             : h('div', {}, table(r.paires), r.liaisons.length > 0 ? surCarte : null),
           h('h3', {}, 'Vos propres courants'),
           r.miens.length === 0
