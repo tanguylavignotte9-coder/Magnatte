@@ -672,7 +672,7 @@ describe('snapshot', () => {
     const etat = deserialiser(JSON.stringify(brut));
     expect(etat.version).toBe(VERSION_SCHEMA);
     expect(etat.vehicules[0].mode).toBe('route');
-    expect(etat.societes[0].offerte).toBe(true);
+    expect(etat.societes.find((x) => x.genre === 'joueur')?.offerte).toBe(true);
     expect(etat.entrepots).toEqual([]);
     expect(verifierInvariants(etat, p)).toEqual([]);
   });

@@ -90,6 +90,22 @@ export interface Params {
     stockSortieJours: number;
     revente: number;
   };
+  /** Entreprises simulées : capital, prélèvement, faillite et fondation de remplaçantes. */
+  entreprises: {
+    capitalJours: number;
+    reserveJours: number;
+    partPrelevement: number;
+    faillite: number;
+    memoireFaillite: number;
+    grandesPart: number;
+    sitesMax: number;
+    proprietaireExistant: number;
+    creationMargeMin: number;
+    creationPlafond: number;
+    creationProbabilite: number;
+    creationMaxJour: number;
+    creationTaille: number;
+  };
   historiqueMax: number;
   monde: {
     nbGrandesVilles: number;
@@ -219,6 +235,21 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       stockEntreeJours: n('production.batiment_stock_entree_jours'),
       stockSortieJours: n('production.batiment_stock_sortie_jours'),
       revente: pct('production.batiment_revente'),
+    },
+    entreprises: {
+      capitalJours: n('entreprises.capital_jours'),
+      reserveJours: n('entreprises.reserve_jours'),
+      partPrelevement: pct('entreprises.part_prelevement'),
+      faillite: n('entreprises.faillite_jours') * 1440,
+      memoireFaillite: n('entreprises.memoire_faillite_jours') * 1440,
+      grandesPart: pct('entreprises.grandes_part'),
+      sitesMax: Math.max(2, Math.round(n('entreprises.sites_max'))),
+      proprietaireExistant: pct('entreprises.proprietaire_existant'),
+      creationMargeMin: pct('entreprises.creation_marge_min'),
+      creationPlafond: Math.max(1, Math.round(n('entreprises.creation_plafond'))),
+      creationProbabilite: pct('entreprises.creation_probabilite'),
+      creationMaxJour: Math.max(0, Math.round(n('entreprises.creation_max_jour'))),
+      creationTaille: n('entreprises.creation_taille'),
     },
     historiqueMax: Math.max(1, Math.round(n('societes.historique_max'))),
     monde: {

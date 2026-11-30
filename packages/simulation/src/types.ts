@@ -71,7 +71,22 @@ export interface Marche {
   prixHier: number;
 }
 
+/** Personne fictive, propriétaire d'entreprises simulées (nom tiré de la graine du monde). */
+export interface Personne {
+  id: number;
+  prenom: string;
+  nom: string;
+}
+
+/**
+ * Site de production d'une entreprise simulée : même modèle que le bâtiment d'un joueur (niveau, recette,
+ * salaire abstrait), mais il traite directement avec le marché local. `capacite` est en unités par jour ;
+ * un bâtiment standard du niveau de son bien a pour capacité `production.batiment_volume_niveau*`.
+ */
 export interface Producteur {
+  id: number;
+  /** Entreprise propriétaire. */
+  societe: number;
   lieu: number;
   bien: number;
   capacite: number;
@@ -115,6 +130,9 @@ export interface Bilan {
 }
 
 export interface Compteurs {
+  /** Entreprises simulées : faillites et fondations depuis la création du monde. */
+  faillitesEntreprises: number;
+  creationsEntreprises: number;
   expeditionsCreees: number;
   refusFlotte: number;
   refusLiaison: number;
@@ -130,10 +148,27 @@ export interface Transaction {
   montant: number;
 }
 
+/**
+ * Une entreprise : objet unique pour les joueurs (société) et les simulées. Pour un joueur, `proprietaire` est
+ * le compte ; pour une entreprise simulée, `proprietaire` vaut 0 et `personne` désigne le propriétaire fictif.
+ */
 export interface Societe {
   id: number;
-  /** Identifiant du compte joueur propriétaire (une société a un seul propriétaire). */
+  genre: 'joueur' | 'simule';
+  /** Identifiant du compte joueur propriétaire (0 pour une entreprise simulée). */
   proprietaire: number;
+  /** Propriétaire fictif d'une entreprise simulée (`null` pour un joueur). */
+  personne: number | null;
+  /** Ville ou site du siège (`null` pour une société de joueur). */
+  siege: number | null;
+  /** Secteur d'activité (voir `secteurDeBien`, ou « transport »). */
+  secteur: string;
+  /** Tick de création. */
+  creeTick: number;
+  /** `faillite` : l'entreprise a disparu (elle reste dans l'annuaire quelque temps) ; seules les simulées y passent. */
+  etat: 'active' | 'faillite';
+  /** Tick de la faillite, `null` tant qu'elle est active. */
+  finTick: number | null;
   nom: string;
   tresorerie: number;
   /** Première société du compte : offerte, sans frais récurrents. */
@@ -277,6 +312,10 @@ export interface Etat {
   /** Indice = lieu × nombre de biens + bien. */
   marches: Marche[];
   producteurs: Producteur[];
+  /** Personnes fictives propriétaires des entreprises simulées. */
+  personnes: Personne[];
+  prochainIdPersonne: number;
+  prochainIdProducteur: number;
   expeditions: Expedition[];
   prochainIdExpedition: number;
   prochaineArrivee: number;

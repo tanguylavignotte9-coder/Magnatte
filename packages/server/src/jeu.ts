@@ -453,6 +453,7 @@ export class Jeu {
       ).map((r) => [r.compte, r.confidentialite]),
     );
     return this.etat.societes
+      .filter((s) => s.genre === 'joueur')
       .map((s) => ({ s, net: valeurNette(this.etat, p, s) }))
       .sort((a, b) => b.net - a.net)
       .map(({ s, net }, i) => {
@@ -475,14 +476,16 @@ export class Jeu {
 
   societesAdmin(): SocieteAdmin[] {
     const p = this.d.moteur.parametres;
-    return this.etat.societes.map((s) => ({
-      id: s.id,
-      nom: s.nom,
-      proprietaire: this.d.nomCompte(s.proprietaire) ?? 'compte supprimé',
-      tresorerie: s.tresorerie,
-      valeurNette: valeurNette(this.etat, p, s),
-      nbVehicules: this.etat.vehicules.filter((v) => v.societe === s.id).length,
-    }));
+    return this.etat.societes
+      .filter((s) => s.genre === 'joueur')
+      .map((s) => ({
+        id: s.id,
+        nom: s.nom,
+        proprietaire: this.d.nomCompte(s.proprietaire) ?? 'compte supprimé',
+        tresorerie: s.tresorerie,
+        valeurNette: valeurNette(this.etat, p, s),
+        nbVehicules: this.etat.vehicules.filter((v) => v.societe === s.id).length,
+      }));
   }
 
   /** Variables lisibles par tous (wiki) : tout sauf la catégorie Système. */

@@ -365,7 +365,14 @@ describe('sauvegarde', () => {
     const dir = await mkdtemp(join(tmpdir(), 'magnatte-jeu-'));
     const t = await demarrerTest({ dir });
     t.server.moteur.etat.societes.push({
-      id: 1,
+      id: 100000,
+      genre: 'joueur',
+      personne: null,
+      siege: null,
+      secteur: 'commerce',
+      creeTick: 0,
+      etat: 'active',
+      finTick: null,
       proprietaire: 1,
       nom: 'X',
       tresorerie: 5,
@@ -376,7 +383,7 @@ describe('sauvegarde', () => {
     });
     await t.server.close();
     const t2 = await demarrerTest({ dir });
-    expect(t2.server.moteur.etat.societes[0]?.nom).toBe('X');
+    expect(t2.server.moteur.etat.societes.find((x) => x.nom === 'X')).toBeDefined();
     await t2.server.close();
     await rm(dir, { recursive: true, force: true });
   });

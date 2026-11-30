@@ -81,7 +81,7 @@ describe('snapshot, reprise et migration', () => {
     expect(() => migrer({ version: 1 }, {}, 3)).toThrow(/aucune migration/);
     expect(() => migrer({ version: 9 }, migrations, 3)).toThrow(/plus récente/);
     expect(() => migrer({}, migrations, 3)).toThrow(/version/);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4']);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5']);
   });
 
   it('migre un snapshot du schéma 1 vers l’état des joueurs', () => {
@@ -91,7 +91,7 @@ describe('snapshot, reprise et migration', () => {
     const ancien = { ...reste, version: 1 };
     const etat = deserialiser(JSON.stringify(ancien));
     expect(etat.version).toBe(VERSION_SCHEMA);
-    expect(etat.societes).toEqual([]);
+    expect(etat.societes.filter((x) => x.genre === 'joueur')).toEqual([]);
     expect(etat.prochainIdVehicule).toBe(1);
     expect(verifierInvariants(etat, p)).toEqual([]);
   });

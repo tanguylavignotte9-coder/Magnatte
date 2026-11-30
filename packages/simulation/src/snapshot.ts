@@ -1,4 +1,11 @@
-import { formatParisTime, type ParisTime } from '@magnatte/shared';
+import {
+  BIENS,
+  formatParisTime,
+  nomEntreprise,
+  personneFictive,
+  secteurDeBien,
+  type ParisTime,
+} from '@magnatte/shared';
 import { VERSION_SCHEMA } from './init.js';
 import type { Etat } from './types.js';
 
@@ -99,6 +106,78 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       version: 5,
       marches: nouveaux,
       ...(brut['bilan'] === undefined ? {} : { bilan: { ...bilan, initial } }),
+    };
+  },
+  /**
+   * 5 → 6 : modèle d'entreprise unifié. Chaque site de production devient une entreprise simulée possédée par
+   * une personne fictive tirée de la graine (nom d'après les fichiers de données), avec une trésorerie
+   * approximative (40 jours de coûts estimés aux prix de base) ; les sociétés des joueurs gagnent leurs
+   * nouveaux champs. Les noms de lieux sont lus dans la carte du snapshot.
+   */
+  5: (brut) => {
+    const graine = Number(brut['graine'] ?? 0);
+    const lieux = ((brut['carte'] as { lieux?: { nom: string }[] } | undefined)?.lieux ?? []) as {
+      nom: string;
+    }[];
+    const joueurs = ((brut['societes'] as Record<string, unknown>[] | undefined) ?? []).map(
+      (x) => ({
+        ...x,
+        genre: 'joueur',
+        personne: null,
+        siege: null,
+        secteur: 'commerce',
+        creeTick: 0,
+        etat: 'active',
+        finTick: null,
+      }),
+    );
+    let idSociete = Number(brut['prochainIdSociete'] ?? joueurs.length + 1);
+    const personnes: { id: number; prenom: string; nom: string }[] = [];
+    const simulees: Record<string, unknown>[] = [];
+    const producteurs = ((brut['producteurs'] as Record<string, unknown>[] | undefined) ?? []).map(
+      (f, i) => {
+        const bien = BIENS[f['bien'] as number];
+        const personne = { id: i + 1, ...personneFictive(graine, i + 1) };
+        personnes.push(personne);
+        const secteur = secteurDeBien(bien);
+        const id = idSociete++;
+        simulees.push({
+          id,
+          genre: 'simule',
+          proprietaire: 0,
+          personne: personne.id,
+          siege: f['lieu'],
+          secteur,
+          creeTick: 0,
+          etat: 'active',
+          finTick: null,
+          nom: nomEntreprise(
+            graine,
+            id,
+            secteur,
+            personne.nom,
+            lieux[f['lieu'] as number]?.nom ?? '',
+          ),
+          tresorerie: 40 * (f['capacite'] as number) * bien.prixBase * 0.5,
+          offerte: false,
+          prochaineFacture: 0,
+          deficitDepuis: null,
+          historique: [],
+        });
+        return { ...f, id: i + 1, societe: id };
+      },
+    );
+    const compteurs = (brut['compteurs'] ?? {}) as Record<string, number>;
+    return {
+      ...brut,
+      version: 6,
+      societes: [...simulees, ...joueurs],
+      personnes,
+      prochainIdPersonne: personnes.length + 1,
+      prochainIdProducteur: producteurs.length + 1,
+      prochainIdSociete: idSociete,
+      producteurs,
+      compteurs: { faillitesEntreprises: 0, creationsEntreprises: 0, ...compteurs },
     };
   },
 };

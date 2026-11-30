@@ -87,7 +87,7 @@ export function verifierInvariants(etat: Etat, p: Params): string[] {
     if (c < -1e-6 || !Number.isFinite(c)) erreurs.push(`Liaison ${i} : charge invalide (${c}).`);
   }
   for (const mode of ['route', 'mer', 'air'] as const) {
-    if (etat.flotteEnRoute[mode] < 0) erreurs.push(`Flotte ${mode} négative.`);
+    if (etat.flotteEnRoute[mode] < -1e-9) erreurs.push(`Flotte ${mode} négative.`);
   }
   return erreurs;
 }

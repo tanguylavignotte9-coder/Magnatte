@@ -1,6 +1,7 @@
 import biensJson from './biens.json' with { type: 'json' };
 import batimentsJson from './batiments.json' with { type: 'json' };
 import mondeJson from './monde.json' with { type: 'json' };
+import nomsJson from './noms.json' with { type: 'json' };
 
 /** Types de lieux habités (villes). */
 export type TypeVille = 'megalopole' | 'grande_ville' | 'ville';
@@ -110,3 +111,55 @@ export const NIVEAUX_BATIMENTS = batimentsJson.niveaux as unknown as Record<
   NiveauBatiment
 >;
 export const MAGASIN_REPORTE: string = batimentsJson.magasin;
+
+/** Secteurs d'activité des entreprises : un par type de site de ressources, un par niveau de transformation, plus le transport. */
+export const SECTEURS_NOMS = nomsJson.secteurs as Record<string, string>;
+export const GABARITS_NOMS = nomsJson.gabarits as Record<string, string[]>;
+export const PRENOMS: readonly string[] = nomsJson.prenoms;
+export const NOMS_FAMILLE: readonly string[] = nomsJson.noms;
+
+const SECTEUR_PAR_SITE: Record<TypeSite, string> = {
+  ferme: 'agriculture',
+  mine: 'mines',
+  puits: 'energie',
+  foret: 'sylviculture',
+  peche: 'peche',
+};
+
+/** Secteur de l'entreprise qui produit un bien : le type de site pour une matière première, sinon le niveau de transformation. */
+export function secteurDeBien(b: BienData): string {
+  if (b.niveau === 1) return SECTEUR_PAR_SITE[(b.sites ?? ['ferme'])[0] as TypeSite];
+  return b.niveau === 2 ? 'industrie' : 'assemblage';
+}
+
+/** Mélange déterministe de trois entiers (fonction de hachage, sans état ni aléa). */
+export function melanger(a: number, b: number, c = 0): number {
+  let h = Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca6b) ^ Math.imul(c | 0, 0xc2b2ae35);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  h = Math.imul(h, 0x297a2d39);
+  h ^= h >>> 15;
+  return h >>> 0;
+}
+
+/** Personne fictive tirée de la graine du monde : prénom et nom pris dans les fichiers de données. */
+export function personneFictive(graine: number, id: number): { prenom: string; nom: string } {
+  return {
+    prenom: PRENOMS[melanger(graine, id, 1) % PRENOMS.length] as string,
+    nom: NOMS_FAMILLE[melanger(graine, id, 2) % NOMS_FAMILLE.length] as string,
+  };
+}
+
+/** Nom d'entreprise tiré d'un gabarit du secteur, avec le nom de famille du propriétaire et la ville du siège. */
+export function nomEntreprise(
+  graine: number,
+  id: number,
+  secteur: string,
+  nomFamille: string,
+  ville: string,
+): string {
+  const gabarits = GABARITS_NOMS[secteur] ?? GABARITS_NOMS['industrie'] ?? ['Société {nom}'];
+  const g = gabarits[melanger(graine, id, 3) % gabarits.length] as string;
+  return g.replace('{nom}', nomFamille).replace('{ville}', ville);
+}

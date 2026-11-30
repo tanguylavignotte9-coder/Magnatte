@@ -1,12 +1,13 @@
 import { BIENS, type TypeVille } from '@magnatte/shared';
 import { recalculerReferences } from './economie.js';
+import { fonderEntreprisesInitiales } from './entreprises.js';
 import { nouveauMarche, stockCible } from './marche.js';
 import type { Params } from './params.js';
 import { createRng, nextInt, nextRange, seedToState, shuffle } from './rng.js';
 import { genererCarte } from './worldgen.js';
-import { AUCUNE_ARRIVEE, type Carte, type Etat, type Lieu, type Producteur } from './types.js';
+import { AUCUNE_ARRIVEE, type Carte, type Etat, type Lieu } from './types.js';
 
-export const VERSION_SCHEMA = 5;
+export const VERSION_SCHEMA = 6;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';
@@ -41,23 +42,11 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
   const g = p.biens.length;
   const besoin = productionStructurelle(carte, p);
 
-  // Producteurs : sites de ressources pour le niveau 1, villes éligibles pour les autres.
-  const producteurs: Producteur[] = [];
-  const productionPrevue = new Array<number>(carte.lieux.length * g).fill(0);
+  // Sites de production : sites de ressources pour le niveau 1, villes éligibles pour les autres.
+  const sites: { lieu: number; bien: number; capacite: number }[] = [];
   const ajouter = (lieu: number, bien: number, part: number): void => {
     const prevue = besoin[bien] * part;
-    const capacite =
-      (prevue * p.margeCapacite) / (p.biens[bien] as { rendement: number }).rendement;
-    productionPrevue[lieu * g + bien] = prevue;
-    producteurs.push({
-      lieu,
-      bien,
-      capacite,
-      capaciteInitiale: capacite,
-      marge: 0.1,
-      revenuJour: 0,
-      coutJour: 0,
-    });
+    sites.push({ lieu, bien, capacite: (prevue * p.margeCapacite) / p.biens[bien].rendement });
   };
   BIENS.forEach((data, bien) => {
     if (data.niveau === 1) {
@@ -95,7 +84,10 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     jour: 0,
     carte,
     marches,
-    producteurs,
+    producteurs: [],
+    personnes: [],
+    prochainIdPersonne: 1,
+    prochainIdProducteur: 1,
     expeditions: [],
     prochainIdExpedition: 1,
     prochaineArrivee: AUCUNE_ARRIVEE,
@@ -122,8 +114,15 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
       consommeMenages: zeros(),
       consommeIntrants: zeros(),
     },
-    compteurs: { expeditionsCreees: 0, refusFlotte: 0, refusLiaison: 0 },
+    compteurs: {
+      faillitesEntreprises: 0,
+      creationsEntreprises: 0,
+      expeditionsCreees: 0,
+      refusFlotte: 0,
+      refusLiaison: 0,
+    },
   };
+  fonderEntreprisesInitiales(etat, p, rng, sites);
   recalculerReferences(etat, p);
   for (let i = 0; i < etat.marches.length; i++) {
     const m = etat.marches[i];

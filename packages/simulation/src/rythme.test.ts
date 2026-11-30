@@ -7,7 +7,7 @@ import { fixerPrix, stockCible, prixCible } from './marche.js';
 import { paramsParDefaut } from './params.js';
 import { decalage, estSaPhase } from './phases.js';
 import { step } from './step.js';
-import { TICKS_PAR_JOUR } from './types.js';
+import { TICKS_PAR_JOUR, type Etat } from './types.js';
 
 const p = paramsParDefaut();
 
@@ -149,7 +149,8 @@ describe('échelle des stocks : un camion plein déplace le prix d’un marché 
 
 describe('migration du schéma 4 vers 5', () => {
   it('conserve les marchés, met les stocks à l’échelle et garde les invariants', async () => {
-    const { deserialiser, serialiser, ECHELLE_STOCKS_MIGRATION } = await import('./snapshot.js');
+    const { migrer, serialiser, ECHELLE_STOCKS_MIGRATION, MIGRATIONS } =
+      await import('./snapshot.js');
     const neuf = JSON.parse(serialiser(creerMonde(1, p, 0))) as {
       marches: Record<string, number>[];
       bilan: { initial: number[] };
@@ -168,7 +169,11 @@ describe('migration du schéma 4 vers 5', () => {
       neuf.marches.reduce((t, m, i) => (i % g === b ? t + m['stock'] : t), 0),
     );
     neuf.version = 4;
-    const etat = deserialiser(JSON.stringify(neuf));
+    const etat = migrer(
+      JSON.parse(JSON.stringify(neuf)) as Record<string, unknown>,
+      MIGRATIONS,
+      5,
+    ) as unknown as Etat;
     expect(etat.version).toBe(5);
     expect(etat.marches[0]).not.toHaveProperty('demAcc');
     expect(etat.marches[0].stock).toBeCloseTo(neuf.marches[0]['stock'] * k, 6);

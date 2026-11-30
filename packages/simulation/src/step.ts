@@ -1,4 +1,5 @@
-import { decisionsProducteurs, pasEconomie } from './economie.js';
+import { pasEconomie } from './economie.js';
+import { decisionsEntreprises } from './entreprises.js';
 import { estSaPhase } from './phases.js';
 import type { Params } from './params.js';
 import { facturerBatiments, facturerEntrepots, produireBatiments } from './actifs.js';
@@ -23,7 +24,7 @@ export function step(etat: Etat, params: Params): Etat {
   facturerBatiments(etat, params);
   verifierFaillites(etat, params);
   pasEconomie(etat, params);
-  decisionsProducteurs(etat, params);
+  decisionsEntreprises(etat, params);
   for (let bien = 0; bien < params.biens.length; bien++) {
     if (estSaPhase(etat.tick, bien, params.periodeDispatch))
       affecterTransporteurs(etat, params, bien);

@@ -90,7 +90,7 @@ describe('sauvegarde et restauration', () => {
         log: silencieux,
       });
       expect(second.etat.tick).toBe(12);
-      expect(second.etat.societes[0]?.nom).toBe('Alice SA');
+      expect(second.etat.societes.find((x) => x.genre === 'joueur')?.nom).toBe('Alice SA');
       expect(second.invariants()).toEqual([]);
       expect(INDEX_BIENS['ble']).toBeDefined();
     } finally {

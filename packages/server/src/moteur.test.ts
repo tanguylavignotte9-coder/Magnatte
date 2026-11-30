@@ -173,7 +173,7 @@ describe('journal des actions et reprise après crash', () => {
     const agir = (tick: number, action: Parameters<Moteur['appliquer']>[0]['action']) =>
       moteur.appliquer({ tick, compte, admin: true, action });
     expect(agir(moteur.etat.tick, { type: 'offrir_societe', nom: 'Société X' }).ok).toBe(true);
-    const societe = moteur.etat.societes[0]?.id as number;
+    const societe = moteur.etat.societes.find((x) => x.genre === 'joueur')?.id as number;
     const ville = moteur.etat.carte.lieux.find((l) =>
       ['ville', 'grande_ville', 'megalopole'].includes(l.type),
     );

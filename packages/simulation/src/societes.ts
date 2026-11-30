@@ -6,7 +6,7 @@ import { TICKS_PAR_JOUR, type Etat, type Societe, type Vehicule } from './types.
 
 /** Sociétés d'un compte joueur. */
 export const societesDe = (s: Etat, compte: number): Societe[] =>
-  s.societes.filter((x) => x.proprietaire === compte);
+  s.societes.filter((x) => x.genre === 'joueur' && x.proprietaire === compte);
 
 /** Ajoute une ligne à l'historique d'une société (taille limitée par la variable) et met à jour sa trésorerie. */
 export function enregistrer(
@@ -39,7 +39,14 @@ export function creerSociete(s: Etat, p: Params, proprietaire: number, nom: stri
   const offerte = !s.societes.some((x) => x.proprietaire === proprietaire);
   const societe: Societe = {
     id: s.prochainIdSociete++,
+    genre: 'joueur',
     proprietaire,
+    personne: null,
+    siege: null,
+    secteur: 'commerce',
+    creeTick: s.tick,
+    etat: 'active',
+    finTick: null,
     nom,
     tresorerie: 0,
     offerte,
@@ -131,7 +138,7 @@ export function facturerVehicules(s: Etat, p: Params): void {
 /** Frais récurrents des sociétés supplémentaires : prélevés chaque jour, la trésorerie peut devenir négative. */
 export function facturerSocietes(s: Etat, p: Params): void {
   for (const x of s.societes) {
-    if (x.offerte || s.tick < x.prochaineFacture) continue;
+    if (x.genre !== 'joueur' || x.offerte || s.tick < x.prochaineFacture) continue;
     enregistrer(s, p, x, 'Frais de société', -p.societe.fraisJour);
     x.prochaineFacture += TICKS_PAR_JOUR;
   }
@@ -172,6 +179,7 @@ export function liquider(s: Etat, p: Params, societe: Societe): void {
 /** Faillite : une trésorerie négative au-delà de la durée fixée par la variable entraîne la liquidation. */
 export function verifierFaillites(s: Etat, p: Params): void {
   for (const x of s.societes) {
+    if (x.genre !== 'joueur') continue;
     if (x.tresorerie >= 0) {
       x.deficitDepuis = null;
       continue;

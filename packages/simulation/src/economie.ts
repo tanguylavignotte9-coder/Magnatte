@@ -1,5 +1,4 @@
 import { facteurChoc, tirerChocs } from './chocs.js';
-import { estSaPhase } from './phases.js';
 import { nextGauss } from './rng.js';
 import { habitants, estVille } from './init.js';
 import { prixCible, stockCible } from './marche.js';
@@ -145,28 +144,4 @@ export function pasEconomie(s: Etat, p: Params): void {
   consommation(s, p, dt);
   production(s, p, dt);
   marches(s, p, dt);
-}
-
-/** Décision d'investissement d'un site : à sa phase, selon la marge lissée de la période écoulée. */
-export function decisionsProducteurs(s: Etat, p: Params): void {
-  s.producteurs.forEach((f, index) => {
-    if (!estSaPhase(s.tick, index, p.periodeDecisionProducteur)) return;
-    if (f.revenuJour > 0) {
-      const marge = (f.revenuJour - f.coutJour) / f.revenuJour;
-      f.marge += p.lissageMarge * (marge - f.marge);
-      if (f.marge > p.seuilInvestissement) {
-        f.capacite = Math.min(
-          f.capaciteInitiale * p.capaciteMax,
-          f.capacite * (1 + p.tauxInvestissement),
-        );
-      } else if (f.marge < p.seuilDesinvestissement) {
-        f.capacite = Math.max(
-          f.capaciteInitiale * p.capaciteMin,
-          f.capacite * (1 - p.tauxDesinvestissement),
-        );
-      }
-    }
-    f.revenuJour = 0;
-    f.coutJour = 0;
-  });
 }
