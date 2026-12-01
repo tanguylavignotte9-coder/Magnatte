@@ -13,6 +13,11 @@ export interface SeuilsMesure {
   couvertureIntrouvable: number;
   /** Nombre de jours consécutifs d'introuvabilité jugé anormal. */
   joursIntrouvable: number;
+  /**
+   * Épaisseur d'un marché : il est « mince » quand son flux de référence ne dépasse pas ce multiple du flux plancher
+   * (`economie.stock_cible_min`), c'est-à-dire quand il n'a presque pas d'activité propre.
+   */
+  epaisseurMarche: number;
 }
 
 export const SEUILS_MESURE: SeuilsMesure = {
@@ -20,6 +25,7 @@ export const SEUILS_MESURE: SeuilsMesure = {
   joursFamineDurable: 7,
   couvertureIntrouvable: 0.01,
   joursIntrouvable: 3,
+  epaisseurMarche: 1,
 };
 
 export interface Collecteur {
@@ -48,6 +54,10 @@ export interface Collecteur {
   echantillonsPrix: number;
   sommeLogPrixRelatif: number;
   arbitrageParBienJour: number[];
+  /** Même mesure sur les paires dont au moins un marché est mince. */
+  arbitrageMincesParBienJour: number[];
+  /** Marchés épais (au sens de `SeuilsMesure.epaisseurMarche`), indexés comme `etat.marches`. */
+  epais: Uint8Array;
   utilisationFlotte: Record<string, number>;
   expeditionsEnVol: number;
   /** Oscillation des prix, échantillonnée à l'heure : dernier prix, dernier sens, inversions, mouvements, amplitude cumulée. */
@@ -120,6 +130,12 @@ export function creerCollecteur(
     echantillonsPrix: 0,
     sommeLogPrixRelatif: 0,
     arbitrageParBienJour: [],
+    arbitrageMincesParBienJour: [],
+    epais: Uint8Array.from(etat.marches, (m) =>
+      Math.max(m.demande, p.poidsOffre * m.offre) > seuils.epaisseurMarche * p.stockCibleMin
+        ? 1
+        : 0,
+    ),
     utilisationFlotte: { route: 0, mer: 0, air: 0 },
     expeditionsEnVol: 0,
     prixHoraire: Float64Array.from(etat.marches, (m) => m.prix),
@@ -131,8 +147,17 @@ export function creerCollecteur(
   };
 }
 
-/** Meilleure marge d'arbitrage nette (en part du prix d'achat) pour un bien, transport compris. */
-function meilleureMargeArbitrage(etat: Etat, p: Params, bien: number): number {
+/**
+ * Meilleure marge d'arbitrage nette (en part du prix d'achat) pour un bien, transport compris. `minces` = faux :
+ * seulement les paires dont les deux marchés sont épais ; vrai : les paires dont au moins un marché est mince.
+ */
+function meilleureMargeArbitrage(
+  etat: Etat,
+  p: Params,
+  bien: number,
+  epais: Uint8Array,
+  minces: boolean,
+): number {
   const g = p.biens.length;
   const n = etat.carte.lieux.length;
   const couts = coutsTrajets(etat.carte, p);
@@ -142,6 +167,7 @@ function meilleureMargeArbitrage(etat: Etat, p: Params, bien: number): number {
     const prixO = etat.marches[o * g + bien].prix;
     for (let d = 0; d < n; d++) {
       if (o === d) continue;
+      if ((epais[o * g + bien] === 1 && epais[d * g + bien] === 1) === minces) continue;
       let rendu = Infinity;
       for (const m of MODES) {
         const idx = indexTrajet(n, o, d, m);
@@ -193,7 +219,10 @@ export function collecterJour(c: Collecteur, etat: Etat, p: Params): void {
     c.echantillonsVolatilite++;
     c.prixPrecedent[i] = m.prix;
   });
-  for (let b = 0; b < g; b++) c.arbitrageParBienJour.push(meilleureMargeArbitrage(etat, p, b));
+  for (let b = 0; b < g; b++) {
+    c.arbitrageParBienJour.push(meilleureMargeArbitrage(etat, p, b, c.epais, false));
+    c.arbitrageMincesParBienJour.push(meilleureMargeArbitrage(etat, p, b, c.epais, true));
+  }
   for (const mode of MODES) {
     c.utilisationFlotte[mode] =
       c.utilisationFlotte[mode] +
@@ -227,6 +256,10 @@ export interface MetriquesGraine {
     max: number;
     partOpportunites: number;
     partExplosives: number;
+    /** Paires dont au moins un marché est mince : 95e centile, mesuré à part. */
+    p95Minces: number;
+    /** Part des marchés minces dans le monde. */
+    partMinces: number;
   };
   volatilite: { moyenne: number; parBien: { id: string; valeur: number }[] };
   /**
@@ -268,6 +301,21 @@ export interface MetriquesGraine {
     ordresBloques: number;
     /** Rentabilité médiane : (trésorerie + prélèvements + valeur de revente des véhicules − capital) / capital. */
     rentabiliteMediane: number;
+    /** Faillites rapportées aux négociants ayant existé (départ + fondations). */
+    partFaillites: number;
+    /** Causes de faillite : flux cumulés de l'ensemble des négociants (voir `Compteurs`). */
+    diagnostic: {
+      ventes: number;
+      ventesAPerte: number;
+      pertesVentes: number;
+      gainsVentes: number;
+      carburant: number;
+      entretien: number;
+      cargaisonsPerdues: number;
+      decisions: number;
+      sansAffaire: number;
+      reevaluations: number;
+    };
   };
   impactCamion: number;
   production: {
@@ -335,6 +383,22 @@ function statsEntreprises(
       voyages: k.voyagesNegociants,
       ordresBloques: k.ordresBloquesNegociants,
       rentabiliteMediane: mediane(rentabilites),
+      partFaillites:
+        c.negociantsDepart + k.creationsNegociants > 0
+          ? k.faillitesNegociants / (c.negociantsDepart + k.creationsNegociants)
+          : 0,
+      diagnostic: {
+        ventes: k.negoVentes,
+        ventesAPerte: k.negoVentesAPerte,
+        pertesVentes: k.negoPertesVentes,
+        gainsVentes: k.negoGainsVentes,
+        carburant: k.negoCarburant,
+        entretien: k.negoEntretien,
+        cargaisonsPerdues: k.negoCargaisonsPerdues,
+        decisions: k.negoDecisions,
+        sansAffaire: k.negoSansAffaire,
+        reevaluations: k.negoReevaluations,
+      },
     },
   };
 }
@@ -398,6 +462,9 @@ export function calculerMetriques(
     arbitrage: {
       mediane: centile(arbitrage, 0.5),
       p95: centile(arbitrage, 0.95),
+      p95Minces: centile(c.arbitrageMincesParBienJour, 0.95),
+      partMinces:
+        c.epais.length > 0 ? 1 - [...c.epais].reduce((a, b) => a + b, 0) / c.epais.length : 0,
       max: arbitrage.length > 0 ? Math.max(...arbitrage) : 0,
       partOpportunites:
         arbitrage.length > 0 ? arbitrage.filter((x) => x > 0).length / arbitrage.length : 0,

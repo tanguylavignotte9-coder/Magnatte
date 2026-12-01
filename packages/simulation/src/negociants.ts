@@ -14,6 +14,7 @@ import {
   TICKS_PAR_JOUR,
   type Etat,
   type Mode,
+  type Ordre,
   type Societe,
   type Vehicule,
 } from './types.js';
@@ -113,19 +114,39 @@ function carburantSuffisant(s: Etat, p: Params, mode: Mode, lieu: number, km: nu
   return s.marches[lieu * p.biens.length + p.carburant].stock >= 2 * p.consoCarburant[mode] * km;
 }
 
-/** Marchandises déjà en route vers chaque marché (cargaisons des véhicules et expéditions de l'ancien répartiteur). */
-function enRouteVers(s: Etat, p: Params): Float64Array {
+/**
+ * Marchandises déjà en route vers chaque marché, tous acteurs confondus (négociants, joueurs, ancien répartiteur) :
+ * cargaisons des véhicules en trajet, cargaisons chargées qui vont partir, achats programmés dans une liste d'ordres
+ * (acheter puis aller), expéditions de l'ancien répartiteur.
+ */
+export function enRouteVers(s: Etat, p: Params): Float64Array {
   const g = p.biens.length;
   const out = new Float64Array(s.carte.lieux.length * g);
   for (const e of s.expeditions) {
     if (e.vehicule === null && e.bien >= 0)
       out[e.chemin[e.chemin.length - 1] * g + e.bien] += e.quantite;
   }
-  const cargaisons = new Map<number, { bien: number; quantite: number }>();
-  for (const v of s.vehicules) if (v.cargaison !== null) cargaisons.set(v.id, v.cargaison);
-  for (const e of s.expeditions) {
-    const c = e.vehicule === null ? undefined : cargaisons.get(e.vehicule);
-    if (c !== undefined) out[e.chemin[e.chemin.length - 1] * g + c.bien] += c.quantite;
+  const expeditions = new Map(s.expeditions.map((e) => [e.id, e]));
+  for (const v of s.vehicules) {
+    const expedition = v.expedition === null ? undefined : expeditions.get(v.expedition);
+    if (expedition !== undefined) {
+      if (v.cargaison !== null)
+        out[expedition.chemin[expedition.chemin.length - 1] * g + v.cargaison.bien] +=
+          v.cargaison.quantite;
+      continue;
+    }
+    if (v.statut !== 'ordres') continue;
+    let bien = v.cargaison?.bien ?? -1;
+    let quantite = v.cargaison?.quantite ?? 0;
+    for (const o of v.ordres.slice(v.curseur)) {
+      if (o.type === 'acheter' && bien < 0) {
+        bien = o.bien;
+        quantite = o.quantite;
+      } else if (o.type === 'aller') {
+        if (bien >= 0) out[o.destination * g + bien] += quantite;
+        break;
+      }
+    }
   }
   return out;
 }
@@ -155,9 +176,13 @@ function meilleureAffaire(
     if (!carburantSuffisant(s, p, v.mode, origine, kmTrajet(trajet))) continue;
     const duree = dureesTroncons(trajet, p).reduce((a, b) => a + b, 0);
     const jours = duree / TICKS_PAR_JOUR;
+    // Carburant, entretien et amortissement du véhicule pendant l'aller-retour.
     const fixes =
       p.consoCarburant[v.mode] * kmTrajet(trajet) * prixCarburant +
-      p.vehicule[v.mode].entretienJour * jours * 2;
+      (p.vehicule[v.mode].entretienJour +
+        p.negociants.amortissementJour * p.vehicule[v.mode].prixAchat) *
+        jours *
+        2;
     for (let b = 0; b < g; b++) {
       const bien = p.biens[b];
       const mo = s.marches[origine * g + b];
@@ -176,7 +201,11 @@ function meilleureAffaire(
         courbe: p.courbe,
       };
       let achat = devisTransaction(entreeO, q, 'achat').total;
-      const dispoArgent = Math.max(0, tresorerie - fixes);
+      // Jamais plus d'une part de la trésorerie dans une cargaison (réserve contre un mauvais voyage).
+      const dispoArgent = Math.max(
+        0,
+        Math.min(tresorerie * p.negociants.partCargaison, tresorerie - fixes),
+      );
       if (achat > dispoArgent) {
         q = arrondiBas((q * dispoArgent) / achat);
         if (q * bien.volume < p.lotMin) continue;
@@ -228,49 +257,113 @@ function meilleurePosition(
 const estLibre = (v: Vehicule): boolean =>
   v.expedition === null && v.attenteDepuis === null && v.statut !== 'ordres';
 
+/** Recette attendue de la vente de `quantite` d'un bien dans un lieu, avec les marchandises déjà en route comptées dans le stock. */
+function recetteAttendue(
+  s: Etat,
+  p: Params,
+  lieu: number,
+  bien: number,
+  quantite: number,
+  enRoute: Float64Array,
+): number {
+  const g = p.biens.length;
+  const m = s.marches[lieu * g + bien];
+  return devisTransaction(
+    {
+      stock: m.stock + enRoute[lieu * g + bien],
+      cible: stockCible(m, p),
+      prixBase: (p.biens[bien] as { prixBase: number }).prixBase,
+      courbe: p.courbe,
+    },
+    quantite,
+    'vente',
+  ).total;
+}
+
 /**
- * Décision d'un négociant à sa phase : pour chaque véhicule libre, il vend ce qui reste à bord, ou prend la
- * meilleure affaire du lieu (acheter, aller, vendre), ou va se placer là où une affaire existe. Tout passe par
- * les commandes des joueurs (`definir_ordres`, `lancer_ordres`).
+ * Réévaluation à l'arrivée : si la vente sur place se ferait à perte (recette sous le coût d'achat), cherche parmi
+ * les marchés proches (liaison directe, dans le rayon `transport.negociants_rayon_reevaluation`) celui dont la
+ * recette attendue, déduction faite du trajet (carburant, entretien, amortissement), dépasse la vente locale d'au
+ * moins `transport.marge_min`. Sinon `null` : le négociant vend sur place.
+ */
+function autreDestination(
+  s: Etat,
+  p: Params,
+  v: Vehicule & { cargaison: NonNullable<Vehicule['cargaison']> },
+  enRoute: Float64Array,
+): number | null {
+  const rayon = p.negociants.rayonReevaluation;
+  const { bien, quantite, cout } = v.cargaison;
+  const local = recetteAttendue(s, p, v.lieu, bien, quantite, new Float64Array(enRoute.length));
+  if (!(rayon > 0) || local >= cout) return null;
+  const prixCarburant = s.marches[v.lieu * p.biens.length + p.carburant].prix;
+  let meilleur: { lieu: number; gain: number } | null = null;
+  for (let d = 0; d < s.carte.lieux.length; d++) {
+    if (d === v.lieu) continue;
+    const trajet = trajetDirect(s, v, v.lieu, d);
+    if (trajet === null || kmTrajet(trajet) > rayon) continue;
+    if (!carburantSuffisant(s, p, v.mode, v.lieu, kmTrajet(trajet))) continue;
+    const jours = dureesTroncons(trajet, p).reduce((a, b) => a + b, 0) / TICKS_PAR_JOUR;
+    const frais =
+      p.consoCarburant[v.mode] * kmTrajet(trajet) * prixCarburant +
+      (p.vehicule[v.mode].entretienJour +
+        p.negociants.amortissementJour * p.vehicule[v.mode].prixAchat) *
+        jours;
+    const gain = recetteAttendue(s, p, d, bien, quantite, enRoute) - frais - local;
+    if (gain > p.margeMin * local && (meilleur === null || gain > meilleur.gain))
+      meilleur = { lieu: d, gain };
+  }
+  return meilleur?.lieu ?? null;
+}
+
+/**
+ * Décision d'un négociant à sa phase : pour chaque véhicule libre, arrivé avec sa cargaison il la vend sur place (ou
+ * va la vendre ailleurs si la vente locale serait à perte), à vide il prend la meilleure affaire du lieu (acheter,
+ * aller) ou va se placer là où une affaire existe. Tout passe par les commandes des joueurs (`definir_ordres`,
+ * `lancer_ordres`) ; la vente à l'arrivée est décidée à l'arrivée, avec les prix du moment.
  */
 export function decisionNegociant(s: Etat, p: Params, societe: Societe): void {
   const libres = s.vehicules.filter((v) => v.societe === societe.id && estLibre(v));
   if (libres.length === 0) return;
   const enRoute = enRouteVers(s, p);
   const g = p.biens.length;
+  const lancer = (v: Vehicule, ordres: Ordre[]): boolean =>
+    commander(s, p, { type: 'definir_ordres', vehicule: v.id, ordres, boucle: false }) &&
+    commander(s, p, { type: 'lancer_ordres', vehicule: v.id });
   for (const v of libres) {
     if (v.statut === 'bloque') s.compteurs.ordresBloquesNegociants++;
     if (v.cargaison !== null) {
-      if (
-        commander(s, p, {
-          type: 'definir_ordres',
-          vehicule: v.id,
-          ordres: [{ type: 'vendre', quantite: null }],
-          boucle: false,
-        })
-      )
-        commander(s, p, { type: 'lancer_ordres', vehicule: v.id });
+      const ailleurs = autreDestination(s, p, { ...v, cargaison: v.cargaison }, enRoute);
+      if (ailleurs !== null) {
+        const { bien, quantite } = v.cargaison;
+        if (
+          lancer(v, [
+            { type: 'aller', destination: ailleurs },
+            { type: 'vendre', quantite: null },
+          ])
+        ) {
+          enRoute[ailleurs * g + bien] += quantite;
+          s.compteurs.negoReevaluations++;
+          continue;
+        }
+      }
+      lancer(v, [{ type: 'vendre', quantite: null }]);
       continue;
     }
+    s.compteurs.negoDecisions++;
     const affaire = meilleureAffaire(s, p, v, v.lieu, societe.tresorerie, enRoute);
     if (affaire !== null) {
-      const ok =
-        commander(s, p, {
-          type: 'definir_ordres',
-          vehicule: v.id,
-          ordres: [
-            { type: 'acheter', bien: affaire.bien, quantite: affaire.quantite },
-            { type: 'aller', destination: affaire.destination },
-            { type: 'vendre', quantite: null },
-          ],
-          boucle: false,
-        }) && commander(s, p, { type: 'lancer_ordres', vehicule: v.id });
+      const ok = lancer(v, [
+        { type: 'acheter', bien: affaire.bien, quantite: affaire.quantite },
+        { type: 'aller', destination: affaire.destination },
+      ]);
       if (ok && v.cargaison !== null) {
         enRoute[affaire.destination * g + affaire.bien] += affaire.quantite;
         s.compteurs.voyagesNegociants++;
       }
       continue;
     }
+    s.compteurs.negoSansAffaire++;
     const lieu = meilleurePosition(s, p, v, societe.tresorerie, enRoute);
     if (lieu !== null) commander(s, p, { type: 'deplacer', vehicule: v.id, destination: lieu });
   }
@@ -285,6 +378,9 @@ export function bilanNegociant(s: Etat, p: Params, societe: Societe): void {
   if (societe.tresorerie >= 0) societe.deficitDepuis = null;
   else if (societe.deficitDepuis === null) societe.deficitDepuis = s.tick;
   else if (s.tick - societe.deficitDepuis >= p.negociants.faillite) {
+    for (const v of s.vehicules)
+      if (v.societe === societe.id && v.cargaison !== null)
+        s.compteurs.negoCargaisonsPerdues += v.cargaison.cout;
     faillite(s, societe);
     s.compteurs.faillitesNegociants++;
     s.compteurs.faillitesEntreprises--;
@@ -302,6 +398,7 @@ export function fondationsNegociants(s: Etat, p: Params): void {
   ).length;
   const nominal = p.flotte.route + p.flotte.mer + p.flotte.air;
   if (flotte >= nominal * c.flottePlafond) return;
+  const flotteBasse = flotte < nominal * c.flotteSeuil;
   let marches = 0;
   let deficits = 0;
   s.marches.forEach((m, i) => {
@@ -309,7 +406,7 @@ export function fondationsNegociants(s: Etat, p: Params): void {
     marches++;
     if (m.stock < 0.7 * stockCible(m, p)) deficits++;
   });
-  if (marches === 0 || deficits / marches < c.creationSeuil) return;
+  if (!flotteBasse && (marches === 0 || deficits / marches < c.creationSeuil)) return;
   const villes = villesDuMode(s, 'route');
   let crees = 0;
   while (crees < c.creationMaxJour && next(s) < c.creationProbabilite) {

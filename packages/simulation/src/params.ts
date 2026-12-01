@@ -119,6 +119,10 @@ export interface Params {
     creationMaxJour: number;
     creationTaille: number;
     flottePlafond: number;
+    flotteSeuil: number;
+    partCargaison: number;
+    amortissementJour: number;
+    rayonReevaluation: number;
     faillite: number;
   };
   historiqueMax: number;
@@ -284,6 +288,10 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       creationMaxJour: Math.max(0, Math.round(n('transport.negociants_creation_max_jour'))),
       creationTaille: Math.max(1, Math.round(n('transport.negociants_creation_taille'))),
       flottePlafond: n('transport.negociants_flotte_plafond'),
+      flotteSeuil: n('transport.negociants_flotte_seuil'),
+      partCargaison: pct('transport.negociants_part_cargaison'),
+      amortissementJour: pct('transport.negociants_amortissement_jour'),
+      rayonReevaluation: n('transport.negociants_rayon_reevaluation'),
       faillite: n('transport.negociants_faillite_jours') * 1440,
     },
     historiqueMax: Math.max(1, Math.round(n('societes.historique_max'))),

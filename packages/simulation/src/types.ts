@@ -138,10 +138,35 @@ export interface Compteurs {
   faillitesNegociants: number;
   voyagesNegociants: number;
   ordresBloquesNegociants: number;
+  /** Diagnostic des négociants : ventes (nombre, nombre à perte, pertes et gains cumulés), dépenses de carburant et d'entretien, cargaisons perdues en faillite, décisions de véhicules libres (dont sans affaire), réévaluations à l'arrivée. */
+  negoVentes: number;
+  negoVentesAPerte: number;
+  negoPertesVentes: number;
+  negoGainsVentes: number;
+  negoCarburant: number;
+  negoEntretien: number;
+  negoCargaisonsPerdues: number;
+  negoDecisions: number;
+  negoSansAffaire: number;
+  negoReevaluations: number;
   expeditionsCreees: number;
   refusFlotte: number;
   refusLiaison: number;
 }
+
+/** Valeurs initiales des compteurs de diagnostic des négociants. */
+export const COMPTEURS_DIAGNOSTIC_NEGOCIANTS = {
+  negoVentes: 0,
+  negoVentesAPerte: 0,
+  negoPertesVentes: 0,
+  negoGainsVentes: 0,
+  negoCarburant: 0,
+  negoEntretien: 0,
+  negoCargaisonsPerdues: 0,
+  negoDecisions: 0,
+  negoSansAffaire: 0,
+  negoReevaluations: 0,
+} as const;
 
 /** Nombre de ticks (minutes de jeu) dans un jour de jeu. */
 export const TICKS_PAR_JOUR = 1440;

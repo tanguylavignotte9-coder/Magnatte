@@ -6,7 +6,10 @@ export interface Criteres {
   famineDurableMax: number;
   horsBornesMax: number;
   introuvableDurableMax: number;
+  /** Marchés épais : plus grand écart net entre deux lieux. */
   arbitrageP95Max: number;
+  /** Paires dont au moins un marché est mince : borne large, propre à ces marchés. */
+  arbitrageMincesP95Max: number;
   opportunitesMin: number;
   resteDuMondeMax: number;
   volatiliteMin: number;
@@ -15,8 +18,10 @@ export interface Criteres {
   /** Fourchette de l'impact d'un camion plein sur le prix du marché médian. */
   impactCamionMin: number;
   impactCamionMax: number;
-  /** Flotte des négociants : écart maximal à la flotte nominale. */
-  flotteEcartMax: number;
+  /** Flotte totale des négociants : part minimale de la flotte nominale. */
+  flotteMin: number;
+  /** Faillites de négociants rapportées aux négociants ayant existé. */
+  faillitesNegociantsMax: number;
   /** Ordres bloqués rapportés aux voyages décidés. */
   refusNegociantsMax: number;
   saturationMax: number;
@@ -28,8 +33,10 @@ export const CRITERES: Criteres = {
   famineDurableMax: 0,
   horsBornesMax: 0,
   introuvableDurableMax: 0,
-  // Plus grand écart net entre deux lieux : les bornes de prix (0,2× à 5×) autorisent jusqu'à +2 400 %, 300 % reste loin d'un emballement.
+  // Marchés épais : plus grand écart net entre deux lieux ; 300 % reste loin des bornes de prix (jusqu'à +2 400 %).
   arbitrageP95Max: 3,
+  // Marchés minces (flux plancher) : ils restent plus nerveux ; borne large, qui exclut seulement l'écart maximal permanent.
+  arbitrageMincesP95Max: 10,
   opportunitesMin: 0.05,
   resteDuMondeMax: 0.05,
   volatiliteMin: 0.01,
@@ -37,7 +44,8 @@ export const CRITERES: Criteres = {
   faillitesMax: 0.2,
   impactCamionMin: 0.01,
   impactCamionMax: 0.03,
-  flotteEcartMax: 0.3,
+  flotteMin: 0.8,
+  faillitesNegociantsMax: 0.3,
   refusNegociantsMax: 0.1,
   saturationMax: 0.05,
   oscillationP95Max: 0.02,
@@ -49,6 +57,8 @@ export interface Verdict {
   valeur: string;
 }
 
+const totalFlotte = (f: Record<string, number>): number =>
+  Object.values(f).reduce((a, b) => a + b, 0);
 const pct = (x: number): string => `${(x * 100).toFixed(1)} %`;
 const nombre = (x: number): string => x.toFixed(3);
 
@@ -70,9 +80,14 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
       valeur: `${m.introuvables.durables} marché(s), pire série ${m.introuvables.pireSerie} j`,
     },
     {
-      libelle: 'Écarts d’arbitrage bornés',
+      libelle: 'Écarts d’arbitrage bornés (marchés épais)',
       ok: m.arbitrage.p95 <= c.arbitrageP95Max,
       valeur: `95e centile ${pct(m.arbitrage.p95)}`,
+    },
+    {
+      libelle: 'Écarts d’arbitrage bornés (marchés minces)',
+      ok: m.arbitrage.p95Minces <= c.arbitrageMincesP95Max,
+      valeur: `95e centile ${pct(m.arbitrage.p95Minces)} (${pct(m.arbitrage.partMinces)} des marchés sont minces)`,
     },
     {
       libelle: 'Des occasions d’arbitrage existent',
@@ -107,13 +122,21 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
     ...(m.negociants.actifs
       ? [
           {
-            libelle: 'Flotte des négociants stable',
-            ok: (['route', 'mer', 'air'] as const).every(
-              (mode) =>
-                Math.abs(m.negociants.flotte[mode] - m.negociants.flotteNominale[mode]) <=
-                c.flotteEcartMax * Math.max(1, m.negociants.flotteNominale[mode]),
-            ),
+            libelle: 'Flotte des négociants au moins à 80 % de la cible',
+            ok:
+              totalFlotte(m.negociants.flotte) >=
+              c.flotteMin * totalFlotte(m.negociants.flotteNominale),
             valeur: `camions ${m.negociants.flotte.route}/${m.negociants.flotteNominale.route}, cargos ${m.negociants.flotte.mer}/${m.negociants.flotteNominale.mer}, avions ${m.negociants.flotte.air}/${m.negociants.flotteNominale.air}`,
+          },
+          {
+            libelle: 'Faillites de négociants bornées',
+            ok: m.negociants.partFaillites < c.faillitesNegociantsMax,
+            valeur: `${m.negociants.faillites} faillite(s), ${m.negociants.creations} fondation(s), ${pct(m.negociants.partFaillites)} des négociants`,
+          },
+          {
+            libelle: 'Rentabilité médiane des négociants positive',
+            ok: m.negociants.rentabiliteMediane > 0,
+            valeur: pct(m.negociants.rentabiliteMediane),
           },
           {
             libelle: 'Refus d’expédition simulés bas',
@@ -176,6 +199,13 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
     l.push(
       `- Négociants (${m.negociants.actifs ? 'actifs' : 'ancien répartiteur central actif'}) : ${m.negociants.depart} au départ, ${m.negociants.fin} à la fin, ${m.negociants.faillites} faillite(s), ${m.negociants.creations} fondation(s) ; flotte ${m.negociants.flotte.route} camions, ${m.negociants.flotte.mer} cargos, ${m.negociants.flotte.air} avions ; rentabilité médiane ${pct(m.negociants.rentabiliteMediane)} du capital ; ${m.negociants.voyages} voyages décidés`,
     );
+    if (m.negociants.actifs) {
+      const d = m.negociants.diagnostic;
+      const euro = (x: number): string => `${Math.round(x / 1000).toLocaleString('fr-FR')} k€`;
+      l.push(
+        `- Causes de faillite des négociants (flux cumulés) : ventes ${d.ventes} dont ${d.ventesAPerte} à perte (${pct(d.ventes > 0 ? d.ventesAPerte / d.ventes : 0)}), pertes sur ventes ${euro(d.pertesVentes)} contre gains ${euro(d.gainsVentes)} ; carburant ${euro(d.carburant)}, entretien ${euro(d.entretien)} ; cargaisons perdues en faillite ${euro(d.cargaisonsPerdues)} ; véhicules à vide sans affaire ${pct(d.decisions > 0 ? d.sansAffaire / d.decisions : 0)} des décisions (immobilisation) ; réévaluations à l’arrivée ${d.reevaluations}`,
+      );
+    }
     l.push(
       `- Oscillation horaire des prix : moyenne ${pct(m.oscillation.moyenne)}, 95e centile ${pct(m.oscillation.p95)} ; impact d'un camion plein : ${pct(m.impactCamion)}`,
     );

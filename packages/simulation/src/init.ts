@@ -6,9 +6,15 @@ import { nouveauMarche, stockCible } from './marche.js';
 import type { Params } from './params.js';
 import { createRng, nextInt, nextRange, seedToState, shuffle } from './rng.js';
 import { genererCarte } from './worldgen.js';
-import { AUCUNE_ARRIVEE, type Carte, type Etat, type Lieu } from './types.js';
+import {
+  AUCUNE_ARRIVEE,
+  COMPTEURS_DIAGNOSTIC_NEGOCIANTS,
+  type Carte,
+  type Etat,
+  type Lieu,
+} from './types.js';
 
-export const VERSION_SCHEMA = 7;
+export const VERSION_SCHEMA = 8;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';
@@ -122,6 +128,7 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
       faillitesNegociants: 0,
       voyagesNegociants: 0,
       ordresBloquesNegociants: 0,
+      ...COMPTEURS_DIAGNOSTIC_NEGOCIANTS,
       expeditionsCreees: 0,
       refusFlotte: 0,
       refusLiaison: 0,

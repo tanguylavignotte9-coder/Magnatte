@@ -279,6 +279,13 @@ export function vendreDepuis(
   m.prix = devis.prixApres;
   const partCout = c.retirer(bien, q);
   const profit = arrondiCentime(devis.total - partCout);
+  if (societe.genre === 'simule') {
+    s.compteurs.negoVentes++;
+    if (profit < 0) {
+      s.compteurs.negoVentesAPerte++;
+      s.compteurs.negoPertesVentes -= profit;
+    } else s.compteurs.negoGainsVentes += profit;
+  }
   enregistrer(
     s,
     p,
@@ -313,6 +320,7 @@ export function acheterCarburant(
   m.stock = devis.stockApres;
   m.prix = devis.prixApres;
   s.bilan.consommeIntrants[p.carburant] = s.bilan.consommeIntrants[p.carburant] + q;
+  if (societe.genre === 'simule') s.compteurs.negoCarburant += devis.total;
   enregistrer(s, p, societe, `Carburant (${q} unités) à ${nomLieu(s, lieu)}`, -devis.total);
   return { ok: true, message: `Carburant : ${euros(devis.total)}.`, montant: -devis.total };
 }

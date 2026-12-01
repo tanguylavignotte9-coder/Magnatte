@@ -7,7 +7,7 @@ import {
   type ParisTime,
 } from '@magnatte/shared';
 import { VERSION_SCHEMA } from './init.js';
-import type { Etat } from './types.js';
+import { COMPTEURS_DIAGNOSTIC_NEGOCIANTS, type Etat } from './types.js';
 
 const MS_PAR_TICK = 60_000;
 
@@ -197,6 +197,15 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       faillitesNegociants: 0,
       voyagesNegociants: 0,
       ordresBloquesNegociants: 0,
+      ...((brut['compteurs'] ?? {}) as Record<string, number>),
+    },
+  }),
+  /** 7 → 8 : compteurs de diagnostic des négociants (causes de faillite). */
+  7: (brut) => ({
+    ...brut,
+    version: 8,
+    compteurs: {
+      ...COMPTEURS_DIAGNOSTIC_NEGOCIANTS,
       ...((brut['compteurs'] ?? {}) as Record<string, number>),
     },
   }),

@@ -123,6 +123,7 @@ export function facturerVehicules(s: Etat, p: Params): void {
     const nom = `véhicule n° ${v.id}`;
     // Un négociant paie toujours : c'est la faillite, pas la reprise du véhicule, qui sanctionne un déficit prolongé.
     if (societe.genre === 'simule' || societe.tresorerie >= montant) {
+      if (societe.genre === 'simule') s.compteurs.negoEntretien += montant;
       enregistrer(s, p, societe, `${loue ? 'Location' : 'Entretien'} du ${nom}`, -montant);
       v.prochaineFacture += TICKS_PAR_JOUR;
     } else {
