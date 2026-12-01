@@ -14,7 +14,7 @@ import {
   type ReglesVehicule,
   type MondePublic,
   type ReglesJeu,
-  type FluxPnj,
+  type FluxNegociants,
   type SocieteAdmin,
   type SocietePublique,
   type VehiculePublic,
@@ -271,7 +271,7 @@ export class Jeu {
   }
 
   /** Résumé des transporteurs simulés en route, par liaison : jamais le détail des expéditions. */
-  fluxPnj(): FluxPnj {
+  fluxNegociants(): FluxNegociants {
     const liaisons = this.etat.carte.liaisons;
     const compte = new Map<number, [number, number]>();
     for (const e of expeditionsSimulees(this.etat)) {

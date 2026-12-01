@@ -135,6 +135,13 @@ interface OffresMode {
   valeurDepuis: Float64Array;
   /** Niveau d'entonnoir quand la liste est vide : pourquoi il n'existe aucune offre. */
   niveauVide: number;
+  /**
+   * Offres refusées dans ce tick pour une raison qui ne dépend pas du véhicule (réserve, déficit, lot minimal, marge
+   * après impact des prix) et leur niveau : les choix du tick ne font qu'aggraver ces refus (réservations, marchandises
+   * en route), donc aucun autre véhicule ne les réévalue. Sans cette mémoire, le budget d'évaluations d'un véhicule
+   * s'épuise sur les offres que le classement approché surestime, avant d'atteindre les bonnes (décision 033).
+   */
+  refusees: Map<Offre, number>;
 }
 
 /**
@@ -261,6 +268,7 @@ function construireOffres(s: Etat, p: Params, fret: Fret, mode: Mode): OffresMod
     liste,
     valeurDepuis,
     niveauVide: sources === 0 ? RESERVE : puits === 0 ? DEFICIT : MARGE,
+    refusees: new Map(),
   };
 }
 
@@ -352,10 +360,14 @@ export function evaluerOffre(
   const cibleD = stockCible(md, p);
   const dispo = mo.stock - p.reserveOrigine * cibleO - fret.preleve[o * g + b];
   const deficit = (cibleD - md.stock - fret.enRoute[d * g + b]) * p.partComblee;
-  if (dispo <= 0) return RESERVE;
-  if (deficit <= 0) return DEFICIT;
+  const refuser = (niveau: number): number => {
+    mode.refusees.set(offre, niveau);
+    return niveau;
+  };
+  if (dispo <= 0) return refuser(RESERVE);
+  if (deficit <= 0) return refuser(DEFICIT);
   const q0 = Math.min(p.capacite[v.mode] / bien.volume, dispo, deficit);
-  if (q0 * bien.volume < p.lotMin) return QUANTITE;
+  if (q0 * bien.volume < p.lotMin) return refuser(QUANTITE);
   const jours = offre.duree / TICKS_PAR_JOUR;
   const fixes =
     p.consoCarburant[v.mode] * offre.km * s.marches[o * g + p.carburant].prix +
@@ -371,11 +383,13 @@ export function evaluerOffre(
   const dispoArgent = Math.max(0, Math.min(plafondArgent, tresorerie - fixes - vide.cout));
   let meilleur: { q: number; net: number; brute: number; cout: number } | null = null;
   let niveau = QUANTITE;
+  let limiteParArgent = false;
   for (const f of FRACTIONS) {
     let q = arrondiBas(q0 * f);
     if (q * bien.volume < p.lotMin) continue;
     let achat = devisTransaction(entreeO, q, 'achat').total;
     if (achat > dispoArgent) {
+      limiteParArgent = true;
       q = arrondiBas((q * dispoArgent) / Math.max(achat, 1e-9));
       if (q * bien.volume < p.lotMin) {
         niveau = Math.max(niveau, plafondArgent < tresorerie - fixes - vide.cout ? PLAFOND : FONDS);
@@ -389,7 +403,8 @@ export function evaluerOffre(
     if (meilleur === null || net > meilleur.net) meilleur = { q, net, brute: vente - achat, cout };
   }
   if (meilleur === null) return niveau;
-  if (meilleur.net <= 0 || meilleur.net < p.margeMin * meilleur.cout) return MARGE;
+  if (meilleur.net <= 0 || meilleur.net < p.margeMin * meilleur.cout)
+    return limiteParArgent ? MARGE : refuser(MARGE);
   const valeur = meilleur.net + p.negociants.poidsRetour * mode.valeurDepuis[d] - vide.cout;
   if (valeur <= 0) return MARGE;
   return {
@@ -407,8 +422,13 @@ export function evaluerOffre(
  * acceptables, ou `OFFRES_EXAMINEES` offres examinées (borne technique du coût d'une décision).
  */
 const OFFRES_RETENUES = 4;
-/** Évaluations coûteuses (devis avec impact) par décision. Les refus bon marché (chemin, carburant, réserve, déficit déjà réservés) ne comptent pas. */
-const OFFRES_EXAMINEES = 60;
+/**
+ * Évaluations coûteuses (devis avec impact) par décision. Les refus bon marché (chemin, carburant, réserve, déficit
+ * déjà réservés) ne comptent pas. Égale à la liste approchée : le classement approché surestime beaucoup d'offres
+ * (sur la masse de Sombrelac, 329 sur 404 sont refusées, la bonne est au rang 259), une limite plus basse affame la
+ * masse (décision 033) ; les refus mémorisés dans le tick (`OffresMode.refusees`) bornent le coût.
+ */
+const OFFRES_EXAMINEES = 400;
 /** Taille de la liste d'offres approchées gardée par lieu : assez grande pour que les offres réservées par les camions précédents ne masquent pas les suivantes. */
 const OFFRES_CANDIDATES = 400;
 
@@ -453,6 +473,11 @@ function meilleureAffaire(
   let retenues = 0;
   let couteuses = 0;
   for (const { offre } of approchees) {
+    const dejaRefusee = mode.refusees.get(offre);
+    if (dejaRefusee !== undefined) {
+      niveau = Math.max(niveau, dejaRefusee);
+      continue;
+    }
     const r = evaluerOffre(s, p, v, tresorerie, fret, mode, offre);
     if (typeof r === 'number') {
       niveau = Math.max(niveau, r);

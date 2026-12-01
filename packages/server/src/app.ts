@@ -334,7 +334,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       send(ws, { type: 'marches', tick: moteur.etat.tick, valeurs: jeu.valeursMarches() });
       send(ws, { type: 'joueur', joueur: jeu.etatJoueur(compte.id) });
       send(ws, { type: 'vehicules', tick: moteur.etat.tick, vehicules: jeu.vehiculesVisibles() });
-      send(ws, { type: 'flux', tick: moteur.etat.tick, liaisons: jeu.fluxPnj() });
+      send(ws, { type: 'flux', tick: moteur.etat.tick, liaisons: jeu.fluxNegociants() });
       send(ws, {
         type: 'notifications',
         nonLues: notifications.nonLues(compte.id),
@@ -407,7 +407,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       const message: ServerMessage = { type: 'vehicules', tick: moteur.etat.tick, vehicules };
       for (const client of sockets.keys()) send(client, message);
     }
-    const flux = jeu.fluxPnj();
+    const flux = jeu.fluxNegociants();
     const jsonFlux = JSON.stringify(flux);
     if (jsonFlux !== dernierFlux) {
       dernierFlux = jsonFlux;

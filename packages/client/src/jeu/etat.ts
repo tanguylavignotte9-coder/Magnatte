@@ -2,7 +2,7 @@ import {
   CHAMPS_MARCHE,
   type ClientMessage,
   type EtatJoueur,
-  type FluxPnj,
+  type FluxNegociants,
   type Intention,
   type MondePublic,
   type ReglesJeu,
@@ -40,7 +40,7 @@ export interface EtatJeu {
   lieu: number | null;
   /** Véhicules en mouvement de tous les joueurs (tronçon en cours) et transporteurs simulés en route. */
   vehiculesVisibles: VehiculeVisible[];
-  fluxPnj: FluxPnj;
+  fluxNegociants: FluxNegociants;
   /** Notifications non lues. */
   nonLues: number;
   /** Courants à surligner sur la carte (depuis les analyses). */
@@ -72,7 +72,7 @@ export class Jeu {
     joueurRecuLe: 0,
     lieu: null,
     vehiculesVisibles: [],
-    fluxPnj: [],
+    fluxNegociants: [],
     nonLues: 0,
     surimpression: null,
   };
@@ -144,7 +144,7 @@ export class Jeu {
         if (message.derniere !== null) notifier(message.derniere);
         break;
       case 'flux':
-        this.etat.fluxPnj = message.liaisons;
+        this.etat.fluxNegociants = message.liaisons;
         break;
       case 'accuse': {
         const attente = this.attentes.get(message.id);

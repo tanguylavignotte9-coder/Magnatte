@@ -1,6 +1,7 @@
 import { creerMonde } from '../init.js';
 import type { Params } from '../params.js';
-import { step } from '../step.js';
+import { cloner, step } from '../step.js';
+import type { Etat } from '../types.js';
 import {
   evaluerArret,
   instantane,
@@ -27,6 +28,8 @@ export interface OptionsBanc {
   maintenant: () => number;
   /** Instant de jeu initial (ms depuis l'époque Unix). */
   origineMs: number;
+  /** Point de départ chaud : état déjà avancé de chaque graine (copié, jamais modifié). Les graines absentes repartent du jour 0. */
+  etatsInitiaux?: ReadonlyMap<number, Etat>;
   seuils?: SeuilsMesure;
   /** Conditions d'arrêt anticipé (voir `arret.ts`) : le run s'interrompt dès qu'une est franchie. */
   arretSi?: ConditionArret[];
@@ -66,7 +69,8 @@ export function lancerBanc(p: Params, o: OptionsBanc): ResultatBanc {
       continue;
     }
     const debutGraine = o.maintenant();
-    const etat = creerMonde(graine, p, o.origineMs);
+    const chaud = o.etatsInitiaux?.get(graine);
+    const etat = chaud !== undefined ? cloner(chaud) : creerMonde(graine, p, o.origineMs);
     const collecteur = creerCollecteur(etat, p, o.seuils);
     let complete = true;
     const memoire = memoireArretVide();

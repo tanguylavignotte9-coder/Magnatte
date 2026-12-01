@@ -4,7 +4,10 @@ import { verifierInvariants } from './invariants.js';
 import { fixerPrix, stockCible } from './marche.js';
 import {
   bilanNegociant,
+  construireFret,
   decisionNegociant,
+  evaluerOffre,
+  offresDuMode,
   enRouteVers,
   fondationsNegociants,
   mettreAJourInactivite,
@@ -177,6 +180,27 @@ describe('politique de décision', () => {
     // Plusieurs camions étaient libres, mais l'ensemble ne dépasse pas la part autorisée du déficit.
     expect(enRoute).toBeLessThanOrEqual(deficit + 0.05);
     expect(verifierInvariants(e, p)).toEqual([]);
+  });
+});
+
+describe('mémoire des refus du tick (flux d’approvisionnement d’une masse terrestre)', () => {
+  it('un refus qui ne dépend pas du véhicule est mémorisé pour les autres ; une affaire acceptée ne l’est pas', () => {
+    const e = creerMonde(1, p, 0);
+    const { vehiculeId, societe, origine, bien } = scenario(e);
+    const v = e.vehicules.find((x) => x.id === vehiculeId) as Etat['vehicules'][number];
+    const fret = construireFret(e, p);
+    const mode = offresDuMode(e, p, fret, 'route');
+    const offre = mode.liste.find((o) => o.o === origine && o.b === bien);
+    expect(offre).toBeDefined();
+    if (offre === undefined) return;
+    // Affaire acceptée : rien n'est mémorisé.
+    expect(typeof evaluerOffre(e, p, v, societe.tresorerie, fret, mode, offre)).toBe('object');
+    expect(mode.refusees.size).toBe(0);
+    // Marge exigée irréaliste : refus pour marge, mémorisé tel quel (même résultat pour tout véhicule).
+    const exigeante: Params = { ...p, margeMin: 1000 };
+    const refus = evaluerOffre(e, exigeante, v, societe.tresorerie, fret, mode, offre);
+    expect(typeof refus).toBe('number');
+    expect(mode.refusees.get(offre)).toBe(refus);
   });
 });
 

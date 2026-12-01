@@ -24,7 +24,7 @@ export type Migration = (brut: Record<string, unknown>) => Record<string, unknow
 
 /** Migrations de schéma, indexées par la version de départ. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
-  /** 1 → 2 : état des joueurs (sociétés, véhicules) ; les expéditions existantes sont celles des PNJ. */
+  /** 1 → 2 : état des joueurs (sociétés, véhicules) ; les expéditions existantes sont celles des négociants. */
   1: (brut) => ({
     ...brut,
     version: 2,

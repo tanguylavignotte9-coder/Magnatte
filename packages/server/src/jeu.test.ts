@@ -30,6 +30,7 @@ class Joueur {
   readonly messages: ServerMessage[] = [];
   private prochainId = 1;
   private readonly attentes = new Map<number, (a: Accuse) => void>();
+  private readonly ecouteurs = new Set<() => void>();
 
   constructor(
     readonly http: ClientTest,
@@ -45,6 +46,7 @@ class Joueur {
       if (m === null) return;
       if (m.type === 'accuse') this.attentes.get(m.id)?.(m);
       this.messages.push(m);
+      for (const verifier of [...this.ecouteurs]) verifier();
     });
     await new Promise<void>((resolve, reject) => {
       this.socket.once('open', () => resolve());
@@ -54,9 +56,25 @@ class Joueur {
     return this;
   }
 
+  /**
+   * Attend qu'une condition sur les messages reçus soit vraie : elle est réévaluée à chaque message (aucune durée
+   * d'attente fixe qui dépende de la charge de la machine) ; le délai de 30 s ne sert qu'à échouer proprement.
+   */
   async attendre(condition: () => boolean): Promise<void> {
-    for (let i = 0; i < 200 && !condition(); i++) await new Promise((r) => setTimeout(r, 10));
-    expect(condition()).toBe(true);
+    if (condition()) return;
+    await new Promise<void>((resolve, reject) => {
+      const delai = setTimeout(() => {
+        this.ecouteurs.delete(verifier);
+        reject(new Error('Condition non atteinte : aucun message ne la satisfait.'));
+      }, 30_000);
+      const verifier = (): void => {
+        if (!condition()) return;
+        clearTimeout(delai);
+        this.ecouteurs.delete(verifier);
+        resolve();
+      };
+      this.ecouteurs.add(verifier);
+    });
   }
 
   dernier<T extends ServerMessage['type']>(
@@ -458,7 +476,7 @@ describe('observatoire : véhicules visibles et statistiques', () => {
   it('envoie un résumé discret des flux des transporteurs simulés, sans détail d’expédition', async () => {
     const alice = await nouveauJoueur('Alice');
     // On avance jusqu'à ce qu'un transporteur simulé soit en route (quelques heures de jeu au plus).
-    for (let i = 0; i < 3 * 1440 && s.server.jeu.fluxPnj().length === 0; i++)
+    for (let i = 0; i < 3 * 1440 && s.server.jeu.fluxNegociants().length === 0; i++)
       s.server.moteur.tick();
     const encore = await new Joueur(alice.http, () => s.server.port).connecter();
     ouverts.push(encore);

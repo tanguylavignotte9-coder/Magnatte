@@ -389,7 +389,7 @@ export interface VehiculeVisible {
 }
 
 /** Transporteurs simulés en route : par liaison (indice), nombre d'expéditions de a vers b puis de b vers a. */
-export type FluxPnj = [liaison: number, ab: number, ba: number][];
+export type FluxNegociants = [liaison: number, ab: number, ba: number][];
 
 export type ServerMessage =
   | { type: 'pong' }
@@ -403,7 +403,7 @@ export type ServerMessage =
   | { type: 'joueur'; joueur: EtatJoueur }
   /** Tous les véhicules en mouvement (envoyé seulement quand la liste change). */
   | { type: 'vehicules'; tick: number; vehicules: VehiculeVisible[] }
-  | { type: 'flux'; tick: number; liaisons: FluxPnj }
+  | { type: 'flux'; tick: number; liaisons: FluxNegociants }
   /** Compteur de notifications non lues, envoyé quand il change. */
   | { type: 'notifications'; nonLues: number; derniere: string | null }
   | { type: 'accuse'; id: number; ok: true; message: string }

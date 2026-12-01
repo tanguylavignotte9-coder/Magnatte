@@ -130,7 +130,7 @@ export interface Expedition {
   /** Charge totale (volume × quantité), retirée des liaisons à l'arrivée. */
   charge: number;
   cout: number;
-  /** Véhicule d'un joueur qui porte la cargaison (`null` pour les transporteurs PNJ). */
+  /** Véhicule d'un joueur qui porte la cargaison (`null` pour les négociants). */
   vehicule: number | null;
 }
 

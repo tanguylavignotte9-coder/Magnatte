@@ -1040,7 +1040,7 @@ body.jeu-actif {
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
-.point-pnj {
+.point-negociants {
   fill: var(--texte);
   opacity: 0.35;
   pointer-events: none;

@@ -37,3 +37,5 @@ export {
   type ConditionArret,
   type Instantane,
 } from './bench/arret.js';
+export { construireFret, offresDuMode, evaluerOffre } from './negociants.js';
+export { videDepuis } from './negociants.js';

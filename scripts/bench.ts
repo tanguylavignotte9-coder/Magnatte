@@ -1,12 +1,14 @@
 // Banc d'essai : simule le monde de façon accélérée et écrit un rapport Markdown dans rapports/.
 // Usage : npm run bench -- --graines 1,2,3 --jours 90 --budget 15 [--arret-si famine,faillites-producteurs=0.15,import-bien] [--etat-tous 3]
 // L'état intermédiaire est écrit dans <sortie>/etat-intermediaire.json ; le run s'arrête de lui-même quand une condition est franchie.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VARIABLE_DEFINITIONS, createRegistry, setValue } from '@magnatte/shared';
 import {
   SEUILS_MESURE,
+  type Etat,
   compilerParams,
+  deserialiser,
   lancerBanc,
   lireConditions,
   rapportMarkdown,
@@ -58,12 +60,27 @@ if (acceleration > 1) {
     );
   }
 }
+// Point de départ chaud (--depuis rapports/chaud) : l'état du jour 60 de chaque graine, produit par `npm run chaud`.
+const depuis = option('depuis', '');
+const etatsInitiaux = new Map<number, Etat>();
+if (depuis !== '') {
+  for (const g of graines) {
+    const fichier = join(depuis, `graine-${g}.json`);
+    if (!existsSync(fichier)) {
+      console.error(`Point chaud absent : ${fichier} (lancer npm run chaud -- --graine ${g}).`);
+      process.exit(1);
+    }
+    etatsInitiaux.set(g, deserialiser(readFileSync(fichier, 'utf8')));
+  }
+  console.log(`  départ chaud depuis ${depuis}`);
+}
 const conditions = lireConditions(option('arret-si', ''));
 const etatTous = Number(option('etat-tous', '3'));
 mkdirSync(dossier, { recursive: true });
 const resultat = lancerBanc(compilerParams(registre.values), {
   seuils: { ...SEUILS_MESURE, accelerationCroissance: acceleration },
   graines,
+  etatsInitiaux,
   jours,
   budgetMs: budgetMinutes * 60_000,
   maintenant: () => performance.now(),

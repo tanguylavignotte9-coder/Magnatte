@@ -22,7 +22,7 @@ export interface DemandeExpedition {
 
 /**
  * Lance une expédition : retire la cargaison du marché d'origine et la fait voyager sur le graphe.
- * Utilisée par les transporteurs PNJ, et réutilisable par les véhicules des joueurs.
+ * Utilisée par les négociants, et réutilisable par les véhicules des joueurs.
  * Retourne `null` si le trajet n'existe pas ou si une liaison est saturée.
  */
 export function creerExpedition(s: Etat, p: Params, d: DemandeExpedition): Expedition | null {

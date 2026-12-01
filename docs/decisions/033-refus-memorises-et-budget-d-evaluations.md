@@ -1,0 +1,18 @@
+# 033 – Refus mémorisés dans le tick et budget d'évaluations des négociants (prompt 11, étape A)
+
+**Contexte (le « flux bloqué »).** Sur une masse terrestre où un bien n'a qu'un producteur (blé de la graine 3 : une seule ferme, Dunaire, pour la ville de Sombrelac), le flux d'approvisionnement ne démarrait pas, bien que l'évaluation exacte d'un camion libre accepte l'affaire (gain net de 599 € par cargaison de 20 unités, 227 camions libres de la masse sur 243 l'acceptent).
+
+**Cause trouvée (trace du laboratoire `npm run labo:bloque -- --graine 3 --bien ble`, état du jour 60).** Ce n'est ni un refus d'achat, ni une réservation croisée, ni un ordre non exécuté, ni la réserve du propriétaire, ni un filtre d'offres : c'est le **budget d'évaluations d'une décision**. Un camion classe les offres de sa masse par un score approché (valeur d'un plein à prix plats, sans impact des prix) puis évalue exactement les mieux classées dans la limite de `OFFRES_EXAMINEES` (60 évaluations coûteuses). Sur la masse de Sombrelac, 404 offres ont un score approché positif ; pour un camion posé à Sombrelac, **329 sont refusées par l'évaluation exacte pour marge insuffisante et 75 acceptées** ; l'offre Dunaire → Sombrelac est au rang **259** (Hautebrume : 264). Les 60 premières évaluations sont donc toutes refusées (« refus 7 », marge) et le camion conclut « aucun écart net positif » (99,9 % des décisions sans affaire de l'entonnoir) sans jamais atteindre les bonnes offres. Le classement approché surestime les offres de petits marchés (impact des prix ignoré). Les essais du prompt 10 (liste d'offres à 400, refus bon marché non comptés) ne changeaient rien parce que la limite de 60 évaluations coûteuses restait en place : le seul levier utile était la limite elle-même.
+
+**Preuve du correctif.** Même état, même graine, 1 jour de jeu : avant, 0 camion portant du blé sur la masse de Sombrelac pendant 60 ticks puis des cargaisons de 20 unités seulement depuis de petites villes ; après (limite à 400) : 199 camions portent du blé, Dunaire passe de 0,60 × à 1,10 × le prix de base en 3 jours, Sombrelac de 4,2 × à 2,7 ×, son stock de 58 000 à 65 000 pour une cible de 86 000.
+
+**Règle.**
+
+1. Les refus qui ne dépendent pas du véhicule (stock d'origine sous la réserve, déficit nul, lot minimal, marge insuffisante après impact des prix quand la quantité n'a pas été bornée par la trésorerie) sont **mémorisés pour le tick** (`OffresMode.refusees`) : les marchandises en route et les réservations des choix du tick ne font qu'aggraver ces refus, aucun autre véhicule ne les réévalue. Ce n'est pas un état caché : le fret se recalcule à chaque tick.
+2. La limite d'évaluations coûteuses par décision passe de 60 à 400, c'est-à-dire la taille de la liste approchée (`OFFRES_CANDIDATES`) : un camion examine toute sa liste tant qu'aucune offre n'est retenue ; le coût est borné par la mémoire des refus (la première évaluation d'une offre sert à tous les camions du tick).
+
+**Mesure du coût.** Un jour de jeu du monde de la graine 3 au laboratoire : 4,2 s avec 400 évaluations sans mémoire, environ 2,8 s par jour avec la mémoire (3 jours en 8,5 s) ; au banc, environ 3 s par jour de jeu.
+
+**Tests.** `negociants.test.ts` : un refus indépendant du véhicule est mémorisé ; une affaire acceptée ne l'est pas.
+
+**Ce que ce correctif ne règle pas** (voir `docs/equilibrage-notes.md`, prompt 11) : les biens qui n'existent pas du tout sur une masse terrestre (sable de la graine 3 sur la masse 0, carburant de la graine 1 sur la masse 0) passent par des cargos dont l'évaluation exacte est négative sur les petits marchés portuaires (une cargaison de 194 unités ne paie pas les frais fixes d'un cargo).

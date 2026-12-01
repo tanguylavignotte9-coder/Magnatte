@@ -90,18 +90,18 @@ const REGLAGES_CLE = 'magnatte.carte';
 interface Couches {
   miens: boolean;
   autres: boolean;
-  pnj: boolean;
+  negociants: boolean;
 }
 function lireCouches(): Couches {
   try {
     return {
       miens: true,
       autres: true,
-      pnj: true,
+      negociants: true,
       ...(JSON.parse(localStorage.getItem(REGLAGES_CLE) ?? '{}') as Partial<Couches>),
     };
   } catch {
-    return { miens: true, autres: true, pnj: true };
+    return { miens: true, autres: true, negociants: true };
   }
 }
 const geographies = new Map<number, Geographie>();
@@ -134,7 +134,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
   const calqueGeo = s('g', { class: 'geo' });
   const calqueLiaisons = s('g');
   const calqueSurimpression = s('g');
-  const calquePnj = s('g', { class: 'couche-pnj' });
+  const calqueNegociants = s('g', { class: 'couche-negociants' });
   const calqueTrajets = s('g');
   const calqueLieux = s('g');
   const calqueAutres = s('g', { class: 'couche-autres' });
@@ -143,7 +143,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     calqueGeo,
     calqueLiaisons,
     calqueSurimpression,
-    calquePnj,
+    calqueNegociants,
     calqueTrajets,
     calqueLieux,
     calqueAutres,
@@ -283,7 +283,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
   const appliquerCouches = (): void => {
     calqueVehicules.setAttribute('display', couches.miens ? 'inline' : 'none');
     calqueAutres.setAttribute('display', couches.autres ? 'inline' : 'none');
-    calquePnj.setAttribute('display', couches.pnj ? 'inline' : 'none');
+    calqueNegociants.setAttribute('display', couches.negociants ? 'inline' : 'none');
     try {
       localStorage.setItem(REGLAGES_CLE, JSON.stringify(couches));
     } catch {
@@ -321,7 +321,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
       { class: 'cases' },
       interrupteur('miens', 'Mes camions'),
       interrupteur('autres', 'Camions des autres joueurs'),
-      interrupteur('pnj', 'Flux des transporteurs'),
+      interrupteur('negociants', 'Flux des transporteurs'),
     ),
     h(
       'ul',
@@ -353,7 +353,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     number,
     { g: SVGGElement; v: (typeof jeu.etat.vehiculesVisibles)[number] }
   >();
-  const pnj: {
+  const negociants: {
     g: SVGElement;
     a: LieuPublic;
     b: LieuPublic;
@@ -361,17 +361,17 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     n: number;
     liaison: number;
   }[] = [];
-  const PERIODE_PNJ_S = 45;
+  const PERIODE_NEGOCIANTS_S = 45;
   const maj = (): void => {
     for (const [id, g] of noeuds) g.classList.toggle('selectionne', jeu.etat.lieu === id);
     calqueTrajets.replaceChildren();
     calqueVehicules.replaceChildren();
     calqueAutres.replaceChildren();
-    calquePnj.replaceChildren();
+    calqueNegociants.replaceChildren();
     calqueSurimpression.replaceChildren();
     marqueurs.clear();
     autres.clear();
-    pnj.length = 0;
+    negociants.length = 0;
 
     // Courants surlignés depuis les analyses.
     const sur = jeu.etat.surimpression;
@@ -403,7 +403,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
     }
 
     // Flux des transporteurs simulés : quelques points discrets par liaison, sans interaction.
-    for (const [liaison, ab, ba] of jeu.etat.fluxPnj) {
+    for (const [liaison, ab, ba] of jeu.etat.fluxNegociants) {
       const l = monde.liaisons[liaison];
       if (l === undefined) continue;
       const a = monde.lieux[l.a] as LieuPublic;
@@ -414,9 +414,9 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
       ] as const) {
         const nb = Math.min(3, n);
         for (let i = 0; i < nb; i++) {
-          const g = s('circle', { r: 2.2, class: `point-pnj point-pnj-${l.mode}` });
-          pnj.push({ g, a: sens === 0 ? a : b, b: sens === 0 ? b : a, i, n: nb, liaison });
-          calquePnj.append(g);
+          const g = s('circle', { r: 2.2, class: `point-negociants point-negociants-${l.mode}` });
+          negociants.push({ g, a: sens === 0 ? a : b, b: sens === 0 ? b : a, i, n: nb, liaison });
+          calqueNegociants.append(g);
         }
       }
     }
@@ -447,7 +447,7 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
         s('path', { d: 'M5 0 L9 0', class: 'autre-cap', stroke: couleurSociete(v.societe) }),
       );
       autres.set(v.id, { g, v });
-      (v.simule ? calquePnj : calqueAutres).append(g);
+      (v.simule ? calqueNegociants : calqueAutres).append(g);
     }
 
     // Vos camions : bien visibles, avec le sens du déplacement et la destination.
@@ -513,8 +513,8 @@ export function creerCarte(jeu: Jeu, surSelection: (lieu: number) => void): Cart
       g.lastElementChild?.setAttribute('transform', `rotate(${p.cap})`);
     }
     const t = Date.now() / 1000;
-    for (const d of pnj) {
-      const u = (t / PERIODE_PNJ_S + d.i / d.n + d.liaison * 0.137) % 1;
+    for (const d of negociants) {
+      const u = (t / PERIODE_NEGOCIANTS_S + d.i / d.n + d.liaison * 0.137) % 1;
       d.g.setAttribute('cx', String(d.a.x + (d.b.x - d.a.x) * u));
       d.g.setAttribute('cy', String(d.a.y + (d.b.y - d.a.y) * u));
       d.g.setAttribute('r', String(2.2 * k));
