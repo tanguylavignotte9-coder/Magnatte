@@ -207,9 +207,7 @@ function entreeMarche(s: Etat, p: Params, lieu: number, bien: number) {
       stock: m.stock,
       cible: stockCible(m, p),
       prixBase: (p.biens[bien] as { prixBase: number }).prixBase,
-      sensibilite: p.sensibilitePrix,
-      prixMin: p.prixMin,
-      prixMax: p.prixMax,
+      courbe: p.courbe,
     },
   };
 }

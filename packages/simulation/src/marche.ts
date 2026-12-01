@@ -1,4 +1,4 @@
-import { prixSelonStock } from '@magnatte/shared';
+import { couverturePourPrix, prixSelonStock } from '@magnatte/shared';
 import type { Params } from './params.js';
 import type { Etat, Marche } from './types.js';
 
@@ -14,7 +14,7 @@ export function stockCible(m: Marche, p: Params): number {
 
 /** Prix : prix de base × (stock / cible)^(−sensibilité), borné par le plancher et le plafond. */
 export function prixCible(stock: number, cible: number, prixBase: number, p: Params): number {
-  return prixSelonStock(stock, cible, prixBase, p.sensibilitePrix, p.prixMin, p.prixMax);
+  return prixSelonStock(stock, cible, prixBase, p.courbe);
 }
 
 export function nouveauMarche(
@@ -49,7 +49,7 @@ export function nouveauMarche(
  * sert aux tests et aux outils qui veulent placer un marché à un prix donné.
  */
 export function stockPourPrix(cible: number, ratio: number, p: Params): number {
-  return cible * Math.pow(ratio, -1 / p.sensibilitePrix);
+  return cible * couverturePourPrix(ratio, p.courbe);
 }
 
 /**
@@ -67,8 +67,8 @@ export function fixerPrix(s: Etat, p: Params, lieu: number, bien: number, ratio:
 
 /**
  * Impact d'un camion plein sur le prix d'un marché moyen : variation relative du prix quand un camion de ce
- * bien est acheté en entier, pour le marché médian (selon le stock cible) parmi les marchés actifs (flux de
- * référence au-dessus du plancher). Critère de l'échelle des stocks : de 1 à 3 %.
+ * bien est acheté en entier, médiane parmi les marchés actifs (flux de référence au-dessus du plancher ;
+ * médiane de l'impact lui-même, plus stable d'une graine à l'autre qu'un classement par stock cible). Critère de l'échelle des stocks : de 1 à 3 %.
  */
 export function impactCamionMedian(s: Etat, p: Params): number {
   const g = p.biens.length;
@@ -78,10 +78,8 @@ export function impactCamionMedian(s: Etat, p: Params): number {
     .map(({ m, b }) => {
       const cible = stockCible(m, p);
       const apres = prixCible(m.stock - p.capacite.route / b.volume, cible, b.prixBase, p);
-      return { cible, impact: apres / prixCible(m.stock, cible, b.prixBase, p) - 1 };
+      return apres / prixCible(m.stock, cible, b.prixBase, p) - 1;
     })
-    .sort((a, b) => a.cible - b.cible);
-  return impacts.length === 0
-    ? 0
-    : (impacts[Math.floor(impacts.length / 2)] as { impact: number }).impact;
+    .sort((a, b) => a - b);
+  return impacts.length === 0 ? 0 : (impacts[Math.floor(impacts.length / 2)] as number);
 }

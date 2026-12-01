@@ -1,4 +1,5 @@
 import { INDEX_BIENS, type TypeLieu } from './data/index.js';
+import type { CourbePrix } from './marche.js';
 import type { ParisTime } from './paris-time.js';
 
 /** Chemin WebSocket du serveur. */
@@ -273,9 +274,7 @@ export interface ReglesJeu {
   entrepotCapacite: number;
   /** Bâtiments par niveau de bien (1 à 3) : prix de construction, volume par jour, valeur comptable. */
   batiments: { cout: number; volumeJour: number; revente: number }[];
-  sensibilitePrix: number;
-  prixMin: number;
-  prixMax: number;
+  courbePrix: CourbePrix;
   /** Par bien : volume et prix de base. */
   volumes: number[];
   prixBase: number[];

@@ -33,8 +33,8 @@ export function verifierInvariants(etat: Etat, p: Params): string[] {
     if (m.stock < 0) erreurs.push(`${nom} : stock négatif (${m.stock}).`);
     const eps = 1e-9;
     if (
-      m.prix < bien.prixBase * p.prixMin * (1 - eps) ||
-      m.prix > bien.prixBase * p.prixMax * (1 + eps)
+      m.prix < bien.prixBase * p.courbe.prixMin * (1 - eps) ||
+      m.prix > bien.prixBase * p.courbe.prixMax * (1 + eps)
     ) {
       erreurs.push(`${nom} : prix hors bornes (${m.prix}).`);
     }

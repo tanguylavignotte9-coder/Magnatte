@@ -183,9 +183,10 @@ export function collecterJour(c: Collecteur, etat: Etat, p: Params): void {
     const relatif = m.prix / bien.prixBase;
     c.echantillonsPrix++;
     c.sommeLogPrixRelatif += Math.log(relatif);
-    if (relatif < p.prixMin * (1 - eps) || relatif > p.prixMax * (1 + eps)) c.horsBornes++;
-    if (relatif >= p.prixMax * 0.98) c.saturationHaute++;
-    if (relatif <= p.prixMin * 1.02) c.saturationBasse++;
+    if (relatif < p.courbe.prixMin * (1 - eps) || relatif > p.courbe.prixMax * (1 + eps))
+      c.horsBornes++;
+    if (relatif >= p.courbe.prixMax * 0.98) c.saturationHaute++;
+    if (relatif <= p.courbe.prixMin * 1.02) c.saturationBasse++;
     const variation = Math.abs(Math.log(m.prix / c.prixPrecedent[i]));
     c.sommeVolatilite += variation;
     c.volatiliteParBien[i % g] = c.volatiliteParBien[i % g] + variation;

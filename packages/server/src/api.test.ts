@@ -363,16 +363,16 @@ describe('variables, presets et actions admin', () => {
   it('modifier une variable change la simulation au tick suivant et reste tracé', async () => {
     await initialiser();
     s.server.moteur.tick();
-    const avant = s.server.moteur.parametres.prixMax;
+    const avant = s.server.moteur.parametres.courbe.prixMax;
     const r = await admin.appel('POST', '/api/admin/variables/modifier', {
       id: 'economie.prix_max',
       valeur: 2.5,
     });
     expect(r.statut).toBe(200);
     expect(r.json).toMatchObject({ valeur: 2.5, modifiee: true });
-    expect(s.server.moteur.parametres.prixMax).toBe(avant);
+    expect(s.server.moteur.parametres.courbe.prixMax).toBe(avant);
     s.server.moteur.tick();
-    expect(s.server.moteur.parametres.prixMax).toBe(2.5);
+    expect(s.server.moteur.parametres.courbe.prixMax).toBe(2.5);
     const histo = await admin.appel('GET', '/api/admin/historique?variable=prix_max');
     expect(histo.json[0]).toMatchObject({ auteur: 'Admin', nouvelle: 2.5 });
     const defaut = await admin.appel('POST', '/api/admin/variables/defaut', {
@@ -536,7 +536,7 @@ describe('reprise du serveur', () => {
       expect((await client.appel('GET', '/api/admin/etat')).json['tick']).toBe(tickAvant);
       redemarre.server.moteur.tick();
       expect(redemarre.server.moteur.etat.tick).toBe(tickAvant + 1);
-      expect(redemarre.server.moteur.parametres.prixMax).toBe(2.5);
+      expect(redemarre.server.moteur.parametres.courbe.prixMax).toBe(2.5);
     } finally {
       s = redemarre;
       s.fermer = async () => {

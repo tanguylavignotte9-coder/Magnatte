@@ -5,15 +5,25 @@
 
 export type SensTransaction = 'achat' | 'vente';
 
+/**
+ * Courbe de prix d'un marché. Dans l'espace logarithmique (ln stock/cible → ln prix/base), la pente vaut
+ * `sensibilite` tant que le stock reste dans la zone douce (de 1/`zone` à `zone` fois la cible) puis passe à
+ * `sensibiliteLoin` au-delà : monotone, continue, bornée par `prixMin` et `prixMax` (multiples du prix de base).
+ */
+export interface CourbePrix {
+  sensibilite: number;
+  sensibiliteLoin: number;
+  zone: number;
+  prixMin: number;
+  prixMax: number;
+}
+
 export interface EntreeMarche {
   stock: number;
   /** Stock cible du marché (couverture cible × flux de référence). */
   cible: number;
   prixBase: number;
-  sensibilite: number;
-  /** Plancher et plafond du prix, en multiples du prix de base. */
-  prixMin: number;
-  prixMax: number;
+  courbe: CourbePrix;
 }
 
 export interface Devis {
@@ -25,18 +35,33 @@ export interface Devis {
   stockApres: number;
 }
 
-/** Prix cible : prix de base × (stock / cible)^(−sensibilité), borné par le plancher et le plafond. */
+/** Logarithme du prix relatif (prix / prix de base) avant bornes, pour un logarithme de couverture donné. */
+function logPrixRelatif(x: number, c: CourbePrix): number {
+  const w = Math.log(c.zone);
+  const ax = Math.abs(x);
+  const pente = c.sensibilite * Math.min(ax, w) + c.sensibiliteLoin * Math.max(0, ax - w);
+  return x >= 0 ? -pente : pente;
+}
+
+/** Prix local : courbe à deux pentes (voir `CourbePrix`), borné par le plancher et le plafond. */
 export function prixSelonStock(
   stock: number,
   cible: number,
   prixBase: number,
-  sensibilite: number,
-  prixMin: number,
-  prixMax: number,
+  courbe: CourbePrix,
 ): number {
   const couverture = Math.max(stock / cible, 1e-6);
-  const brut = prixBase * Math.pow(couverture, -sensibilite);
-  return Math.min(prixBase * prixMax, Math.max(prixBase * prixMin, brut));
+  const brut = prixBase * Math.exp(logPrixRelatif(Math.log(couverture), courbe));
+  return Math.min(prixBase * courbe.prixMax, Math.max(prixBase * courbe.prixMin, brut));
+}
+
+/** Couverture (stock / cible) pour laquelle le prix vaut `ratio` × le prix de base (inverse de la courbe, hors bornes). */
+export function couverturePourPrix(ratio: number, c: CourbePrix): number {
+  const y = Math.log(ratio);
+  const seuil = c.sensibilite * Math.log(c.zone);
+  const ay = Math.abs(y);
+  const ax = ay <= seuil ? ay / c.sensibilite : Math.log(c.zone) + (ay - seuil) / c.sensibiliteLoin;
+  return Math.exp(y >= 0 ? -ax : ax);
 }
 
 export const arrondiCentime = (x: number): number => Math.round(x * 100) / 100;
@@ -49,8 +74,7 @@ export const arrondiCentime = (x: number): number => Math.round(x * 100) / 100;
  */
 export function devisTransaction(e: EntreeMarche, quantite: number, sens: SensTransaction): Devis {
   const stockApres = sens === 'achat' ? Math.max(0, e.stock - quantite) : e.stock + quantite;
-  const sur = (stock: number): number =>
-    prixSelonStock(stock, e.cible, e.prixBase, e.sensibilite, e.prixMin, e.prixMax);
+  const sur = (stock: number): number => prixSelonStock(stock, e.cible, e.prixBase, e.courbe);
   const prixApres = sur(stockApres);
   const prixMoyen = (sur(e.stock) + prixApres) / 2;
   return { total: arrondiCentime(prixMoyen * quantite), prixMoyen, prixApres, stockApres };

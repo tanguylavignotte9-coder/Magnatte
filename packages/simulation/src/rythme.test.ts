@@ -3,7 +3,7 @@ import { devisTransaction, prixSelonStock } from '@magnatte/shared';
 import { recalculerReferences } from './economie.js';
 import { creerMonde } from './init.js';
 import { verifierInvariants } from './invariants.js';
-import { fixerPrix, stockCible, prixCible } from './marche.js';
+import { fixerPrix, impactCamionMedian, stockCible, prixCible } from './marche.js';
 import { paramsParDefaut } from './params.js';
 import { decalage, estSaPhase } from './phases.js';
 import { step } from './step.js';
@@ -59,15 +59,11 @@ describe('prix directs', () => {
       stock: 1000,
       cible: 1000,
       prixBase: 10,
-      sensibilite: p.sensibilitePrix,
-      prixMin: p.prixMin,
-      prixMax: p.prixMax,
+      courbe: p.courbe,
     };
     const achat = devisTransaction(entree, 20, 'achat');
     expect(achat.stockApres).toBe(980);
-    expect(achat.prixApres).toBeCloseTo(
-      prixSelonStock(980, 1000, 10, p.sensibilitePrix, p.prixMin, p.prixMax),
-    );
+    expect(achat.prixApres).toBeCloseTo(prixSelonStock(980, 1000, 10, p.courbe));
     const vente = devisTransaction({ ...entree, stock: 980 }, 20, 'vente');
     expect(vente.total).toBe(achat.total);
     expect(vente.prixApres).toBeCloseTo(10, 9);
@@ -116,34 +112,13 @@ describe('référence de demande structurelle', () => {
 });
 
 describe('échelle des stocks : un camion plein déplace le prix d’un marché moyen de 1 à 3 %', () => {
-  it('calculé depuis les valeurs par défaut du registre (marché médian selon le stock cible parmi les marchés actifs)', () => {
-    const e = creerMonde(1, p, 0);
-    const g = p.biens.length;
-    const impacts = e.marches
-      .map((m, i) => ({ m, b: p.biens[i % g] }))
-      .filter(({ m }) => Math.max(m.demande, p.poidsOffre * m.offre) > p.stockCibleMin)
-      .map(({ m, b }) => {
-        const cible = stockCible(m, p);
-        const camion = p.capacite.route / b.volume;
-        const d = devisTransaction(
-          {
-            stock: m.stock,
-            cible,
-            prixBase: b.prixBase,
-            sensibilite: p.sensibilitePrix,
-            prixMin: p.prixMin,
-            prixMax: p.prixMax,
-          },
-          camion,
-          'achat',
-        );
-        return { cible, impact: d.prixApres / m.prix - 1 };
-      })
-      .sort((a, b) => a.cible - b.cible);
-    expect(impacts.length).toBeGreaterThan(50);
-    const median = impacts[Math.floor(impacts.length / 2)];
-    expect(median.impact).toBeGreaterThanOrEqual(0.01);
-    expect(median.impact).toBeLessThanOrEqual(0.03);
+  it('calculé depuis les valeurs par défaut du registre, sur plusieurs graines (médiane de l’impact parmi les marchés actifs)', () => {
+    for (const graine of [1, 2, 3]) {
+      const e = creerMonde(graine, p, 0);
+      const impact = impactCamionMedian(e, p);
+      expect(impact).toBeGreaterThanOrEqual(0.01);
+      expect(impact).toBeLessThanOrEqual(0.03);
+    }
   });
 });
 

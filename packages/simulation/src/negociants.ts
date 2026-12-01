@@ -173,9 +173,7 @@ function meilleureAffaire(
         stock: mo.stock,
         cible: cibleO,
         prixBase: bien.prixBase,
-        sensibilite: p.sensibilitePrix,
-        prixMin: p.prixMin,
-        prixMax: p.prixMax,
+        courbe: p.courbe,
       };
       let achat = devisTransaction(entreeO, q, 'achat').total;
       const dispoArgent = Math.max(0, tresorerie - fixes);
@@ -191,9 +189,7 @@ function meilleureAffaire(
           stock: md.stock + enRoute[d * g + b],
           cible: cibleD,
           prixBase: bien.prixBase,
-          sensibilite: p.sensibilitePrix,
-          prixMin: p.prixMin,
-          prixMax: p.prixMax,
+          courbe: p.courbe,
         },
         q,
         'vente',

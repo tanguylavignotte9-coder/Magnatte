@@ -6,7 +6,7 @@ import {
   type VariableValues,
 } from '@magnatte/shared';
 import type { Mode } from './types.js';
-import type { TypeLieu } from '@magnatte/shared';
+import type { CourbePrix, TypeLieu } from '@magnatte/shared';
 
 export interface ParamsVehicule {
   locationJour: number;
@@ -32,9 +32,7 @@ export interface ParamsBien {
 /** Variables compilées pour le moteur : lues une fois, accès rapide. Les pourcentages sont des fractions. */
 export interface Params {
   joursCouverture: number;
-  sensibilitePrix: number;
-  prixMin: number;
-  prixMax: number;
+  courbe: CourbePrix;
   seuilImport: number;
   debitImport: number;
   seuilExport: number;
@@ -159,9 +157,13 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
 
   return {
     joursCouverture: n('economie.jours_couverture'),
-    sensibilitePrix: n('economie.sensibilite_prix'),
-    prixMin: n('economie.prix_min'),
-    prixMax: n('economie.prix_max'),
+    courbe: {
+      sensibilite: n('economie.sensibilite_prix'),
+      sensibiliteLoin: n('economie.sensibilite_loin'),
+      zone: n('economie.zone_douce'),
+      prixMin: n('economie.prix_min'),
+      prixMax: n('economie.prix_max'),
+    },
     seuilImport: n('economie.seuil_import'),
     debitImport: n('economie.debit_import'),
     seuilExport: n('economie.seuil_export'),

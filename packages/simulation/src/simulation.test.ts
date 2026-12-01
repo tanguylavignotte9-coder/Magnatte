@@ -119,8 +119,8 @@ describe('règles de prix et d’expédition', () => {
     expect(base).toBeCloseTo(bien.prixBase);
     expect(prixCible(cible / 4, cible, bien.prixBase, p)).toBeGreaterThan(base);
     expect(prixCible(cible * 4, cible, bien.prixBase, p)).toBeLessThan(base);
-    expect(prixCible(0, cible, bien.prixBase, p)).toBeCloseTo(bien.prixBase * p.prixMax);
-    expect(prixCible(1e9, cible, bien.prixBase, p)).toBeCloseTo(bien.prixBase * p.prixMin);
+    expect(prixCible(0, cible, bien.prixBase, p)).toBeCloseTo(bien.prixBase * p.courbe.prixMax);
+    expect(prixCible(1e9, cible, bien.prixBase, p)).toBeCloseTo(bien.prixBase * p.courbe.prixMin);
   });
 
   it('une expédition retire le stock d’origine, voyage, puis le livre à destination', () => {

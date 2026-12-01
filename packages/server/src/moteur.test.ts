@@ -53,11 +53,11 @@ describe('moteur serveur', () => {
   it('applique une modification de variable au tick suivant', () => {
     const moteur = creer();
     moteur.tick();
-    const avant = moteur.parametres.prixMax;
+    const avant = moteur.parametres.courbe.prixMax;
     moteur.definirRegistre(setValue(moteur.registre, 'economie.prix_max', avant / 2));
-    expect(moteur.parametres.prixMax).toBe(avant); // pas encore : le tick en cours n'est pas touché
+    expect(moteur.parametres.courbe.prixMax).toBe(avant); // pas encore : le tick en cours n'est pas touché
     moteur.tick();
-    expect(moteur.parametres.prixMax).toBe(avant / 2);
+    expect(moteur.parametres.courbe.prixMax).toBe(avant / 2);
   });
 
   it('garde figée une variable « redémarrage requis » jusqu’à la prochaine partie', () => {

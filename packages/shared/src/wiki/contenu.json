@@ -72,7 +72,7 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Le stock cible couvre {{economie.jours_couverture}} du flux de référence du marché : les habitants et leur panier, plus les intrants consommés et la production des sites installés sur place. Quand le stock est égal à la cible, le prix est celui de base. Le prix vaut le prix de base multiplié par le rapport stock sur cible, élevé à la puissance moins {{economie.sensibilite_prix}}."
+          "texte": "Le stock cible couvre {{economie.jours_couverture}} du flux de référence du marché : les habitants et leur panier, plus les intrants consommés et la production des sites installés sur place. Quand le stock est égal à la cible, le prix est celui de base. Près de la cible, le prix vaut le prix de base multiplié par le rapport stock sur cible, élevé à la puissance moins {{economie.sensibilite_prix}} : la courbe est douce, un camion plein ne bouscule pas un marché moyen. Quand le stock s’éloigne de plus de {{economie.zone_douce}} fois de sa cible (dans un sens ou dans l’autre), la pente se raidit à {{economie.sensibilite_loin}} : les pénuries et les surplus profonds se paient cher, sans jamais sortir des bornes. Un marché sans activité propre est calculé comme s’il avait un flux de référence d’au moins {{economie.stock_cible_min}} unités par jour, pour ne pas être nerveux par construction."
         },
         {
           "type": "paragraphe",

@@ -12,7 +12,7 @@ import { notifier } from './notifications.js';
 
 /** Prix local du moment : fonction directe du stock. */
 const prixActuel = (e: EntreeMarche): number =>
-  prixSelonStock(e.stock, e.cible, e.prixBase, e.sensibilite, e.prixMin, e.prixMax);
+  prixSelonStock(e.stock, e.cible, e.prixBase, e.courbe);
 
 /** Entrée de la formule d'impact pour un marché local (même formule que le serveur). */
 export function entreeMarche(jeu: Jeu, lieu: number, bien: number): EntreeMarche | null {
@@ -23,9 +23,7 @@ export function entreeMarche(jeu: Jeu, lieu: number, bien: number): EntreeMarche
     stock: m.stock,
     cible: m.cible,
     prixBase: regles.prixBase[bien] ?? 0,
-    sensibilite: regles.sensibilitePrix,
-    prixMin: regles.prixMin,
-    prixMax: regles.prixMax,
+    courbe: regles.courbePrix,
   };
 }
 
