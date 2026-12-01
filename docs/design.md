@@ -389,7 +389,7 @@ Le point clé est le test de simulation : avec une économie émergente, une mod
 
 ## Roadmap des prompts
 
-La roadmap tient en 6 prompts pour la V1, puis 2 prompts pour la V2 à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
+La roadmap tient en 6 prompts pour la V1, puis 3 prompts pour la V2 à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
 
 Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), code et tests par étapes, push direct sur `main`, CI verte, relecture. Aucune étape d'approbation : Claude Code décide, note ses choix et te les rend dans son compte rendu. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
 
@@ -438,11 +438,16 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
 - **Vérification** : le monde reste stable (pas de famine, pas de vague de faillites) ; un camion plein ne déplace le prix que de quelques pour cent ; l'annuaire liste les entreprises simulées et celles des joueurs sans révéler leur trésorerie ; la CI est verte.
 - **Réalisé** : voir « V2 : fondations ». **Repris au prompt 8** : politique des négociants, courbe de prix, fondation dans de nouvelles villes, croissance de la population.
 
-### Prompt 8 – V2 : stabilisation puis croissance des villes (deux étapes) (fait, avec réserves : négociants et croissance désactivés par défaut)
+### Prompt 8 – V2 : stabilisation puis croissance des villes (livré, avec réserves : négociants et croissance désactivés par défaut) (fait, avec réserves : négociants et croissance désactivés par défaut)
 
 - **Étape 1 – stabilisation** : courbe de prix moins explosive sur les marchés minces ; politique des négociants qui anticipe les livraisons des autres, évalue sa marge attendue et ne ruine pas les petites sociétés ; diagnostic des faillites ; activation des négociants par défaut et suppression de l'ancien répartiteur si les critères sont atteints ; script `npm run ci` ; une session d'équilibrage de 15 minutes.
 - **Étape 2 – croissance** (seulement si l'économie de l'étape 1 est stable) : population des villes devenue un état qui évolue lentement selon la satisfaction des besoins, avec plafonds, vitesse limitée et coupe-circuit ; installation de nouvelles entreprises simulées là où la demande n'est pas couverte ; critères de stabilité dans le banc d'essai ; une session d'équilibrage dédiée de 15 minutes.
 - **Vérification** : avec les négociants, pas de famine, faillites bornées, flotte stable, prix non collés aux bornes ; sur un an simulé, aucune ville n'explose ni ne s'effondre et la production locale suit la croissance par des entreprises réelles ; la CI est verte à chaque push.
+
+### Prompt 9 – V2 : refonte des IA économiques (diagnostic puis reconstruction)
+
+- **Contenu** : comprendre pourquoi les acteurs simulés échouent (négociants en faillite, carburant rare, marchés minces collés aux bornes, entreprises qui se multiplient avec la croissance) par un laboratoire de diagnostic et des mesures fiables, puis reconstruire ce qui doit l'être : flotte et fondations endogènes (plus de flotte cible), politique de transport par quantité optimale et tournées, approvisionnement en carburant dimensionné sur la demande des véhicules, règles de fondation et de capacité des producteurs qui comptent ce qui est déjà en construction, microstructure des marchés minces ; activation des négociants et de la croissance par défaut si les critères sont atteints.
+- **Vérification** : avec les négociants, faillites bornées sans cycle de fondations, flotte qui s'ajuste à la demande, carburant sans importation durable, prix non collés aux bornes ; croissance des villes sans explosion du nombre d'entreprises ; diagnostic écrit dans `docs/analyse-ia-economique.md` ; la CI est verte à chaque push.
 
 **Après la V1**, par ordre d'intérêt probable :
 
@@ -454,7 +459,7 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
 
 ## V2 – chantiers (validés)
 
-La V1 est terminée. La V2 rend le monde plus vivant et plus réaliste. Ces chantiers sont validés et répartis en deux prompts (7 et 8).
+La V1 est terminée. La V2 rend le monde plus vivant et plus réaliste. Ces chantiers sont validés et répartis en trois prompts (7, 8 et 9).
 
 1. **Rythme d'une minute.** Tout le monde décide à la minute (prix, transporteurs et producteurs simulés), mais sans synchronisation : chaque acteur a sa propre phase dans la période (déduite de son identifiant), donc à chaque minute quelque chose bouge quelque part. Les périodes globales (calcul de l'économie toutes les 30 minutes, affectation des transporteurs toutes les 120 minutes) disparaissent au profit de décisions par acteur. Un profil de demande horaire (jour/nuit) peut s'y ajouter plus tard.
 2. **Échelle des stocks et prix sans lissage.** Les stocks sont trop petits : un camion déplace le prix d'une ville entière. On augmente uniquement les stocks (environ ×10 au départ, par la couverture cible en jours), sans toucher aux flux (populations, paniers, production), aux flottes ni aux capacités des véhicules. Le facteur est choisi d'après un critère : un camion plein déplace le prix d'un marché moyen de 1 à 3 %. Conséquence assumée : les marchés encaissent mieux les à-coups mais rattrapent plus lentement les déséquilibres de flux ; le monde est compensé par une sensibilité du prix au stock plus forte, réglable dans l'admin. Le prix cesse d'être lissé dans le temps : il devient une fonction directe du stock local (prix de base × (stock / stock cible)^(−sensibilité), bornes conservées), le stock jouant lui-même le rôle de tampon. Le lissage actuel (`economie.vitesse_prix`, 3 par jour, soit environ 8 heures de retard) disparaît ; le banc d'essai surveille les oscillations et, si besoin, un lissage très court (quelques minutes) pourra revenir comme variable. Le lissage de la demande (moyenne sur environ 2 jours) est remplacé par une référence structurelle (habitants, capacités installées).
