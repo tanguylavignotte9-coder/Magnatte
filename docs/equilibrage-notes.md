@@ -1,4 +1,4 @@
-# Notes d'équilibrage (dernière mise à jour : prompt 7)
+# Notes d'équilibrage (dernière mise à jour : prompt 8)
 
 Une session de simulation (moins de 15 minutes de temps réel, banc d'essai de quelques secondes) : 5 graines × 365 jours, critères larges tous respectés (40/40). L'équilibrage est volontairement grossier.
 
@@ -73,3 +73,29 @@ Rythme d'une minute, prix directs, stocks à l'échelle, entreprises simulées, 
 - Essayer les négociants avec `transport.negociants_fonds_vehicule` relevé (par exemple 15 000) et `transport.negociants_nombre` réduit, pour voir si la flotte tient ; puis relancer `npm run bench -- --var transport.negociants_actifs=1`.
 - Relever `economie.stock_cible_min` (marchés minces moins nerveux) avant de toucher à la sensibilité.
 - Une vraie politique d'anticipation (ne pas acheter ce qu'un autre négociant livre déjà) est du code, pas de l'équilibrage : à traiter dans un prompt dédié.
+
+## Prompt 8, étape 1 : session n° 1 (environ 10,5 minutes de temps réel sur 15 autorisées)
+
+Lot 1 : 3 graines × 90 jours avec négociants (`--var transport.negociants_actifs=1`), 32/48 critères. Lot de contrôle après deux corrections (`transport.marge_min` 20 → 10 %, `transport.negociants_fonds_vehicule` 6 000 → 15 000 €) : 31/48. Arrêt : un troisième lot (5 minutes) aurait dépassé le plafond. **Les critères ne sont pas atteints : l'ancien répartiteur central reste le système par défaut** (`transport.negociants_actifs` = 0), son code n'est pas supprimé.
+
+**Ce qui marche (mesuré avec les négociants).**
+
+- Aucune famine, aucun prix hors bornes, aucun bien durablement introuvable ; importations du reste du monde de 2,9 à 4,6 % de la consommation ; volatilité quotidienne de 0,9 à 1,2 % ; oscillation négligeable (95e centile 0,2 à 0,3 %).
+- Camion plein : de 1,5 à 1,6 % sur les trois graines (médiane de l'impact, plus stable qu'avant).
+- Les négociants gagnent de l'argent sur presque chaque voyage : 0 à 0,1 % des ventes sont à perte, gains 32 à 47 M€ contre 26 à 38 M€ de carburant et 4 à 5 M€ d'entretien sur 90 jours. Aucune cargaison perdue en faillite (la faillite vient de la trésorerie, pas d'un voyage).
+
+**Ce qui dérive.**
+
+- **Prix collés aux bornes** : de 6,8 à 9,1 % cumulés au premier lot (critère 5 %), de 6,8 à 9 % au contrôle (plafond 3,8 à 5,0 %, plancher 2,5 à 4,0 %). La nouvelle courbe n'a pas réglé ce point : les marchés concernés sont des marchés minces et des sites de ressources, où un surplus ou un déficit local dépasse 1,5 fois (ou passe sous 0,65 fois) la cible sans que personne ne le traite vite. Pistes : `economie.seuil_import` (0,1) et `economie.seuil_export` (5) trop éloignés des bornes de prix (le prix est au plafond dès une couverture de 0,65 mais l'importation n'agit qu'à 0,1) ; `economie.prix_min` / `prix_max`.
+- **Écarts d'arbitrage** : le plus grand écart du monde est au maximum permis (95e centile d'environ 2 340 à 2 370 %) même en ne comptant que les paires de marchés épais (14 % des marchés), parce que le maximum sur toutes les paires trouve chaque jour un marché au plafond et un autre au plancher. La mesure par maximum est très sévère ; à revoir (médiane des meilleurs écarts, ou écart entre marchés reliés par une liaison directe).
+- **Faillites de négociants** : de 9 à 46 sur 60 selon la graine (40 % au pire au contrôle), flotte de 359 à 572 camions sur 600 à la fin, rentabilité médiane positive sauf la graine 2 au contrôle (−28,7 %). Diagnostic : de 73 à 87 % des décisions de véhicules à vide ne trouvent aucune affaire (immobilisation : l'entretien et les repositionnements pèsent sur la trésorerie) ; le carburant représente 70 à 85 % des gains. Hypothèse principale : le **carburant est lui-même un bien rare** (importé à 11 à 26 % de sa consommation par le reste du monde, jusqu'au plafond de prix), donc le coût de transport grimpe quand la flotte brûle plus que la production. Variables suspectes : `transport.conso_carburant`, la capacité des sites de pétrole et de carburant, `transport.negociants_nombre` et `transport.flotte_*` (flotte nominale peut-être trop grande pour les affaires disponibles).
+- **Faillites d'entreprises simulées de production** : 20 à 35 % avec les négociants (critère 20 %), refondées en continu.
+- **Mesure de l'utilisation de la flotte** (camions, cargos, avions) toujours à 0 % avec les négociants : l'indicateur ne suit que l'ancien répartiteur.
+
+**Pistes.**
+
+- Essayer le preset « Négociants actifs » (négociants, marge minimale 10 %, fonds de roulement 15 000 €) depuis l'admin, puis `transport.flotte_route` (600) plus bas et `transport.conso_carburant` plus bas.
+- Rapprocher `economie.seuil_import` de la couverture où le prix atteint le plafond.
+- Revoir la mesure d'arbitrage (voir ci-dessus).
+
+**Décision de passage à l'étape 2** : aucune famine, aucun prix hors bornes, aucune flotte effondrée sous le système par défaut (l'ancien répartiteur n'a pas de flotte) ; le point « prix collés aux bornes » reste au-dessus de 5 % avec les négociants. L'étape 2 s'appuie sur l'ancien répartiteur par défaut ; sa session mesurera aussi les critères de l'étape 1 sur ce système.

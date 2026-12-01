@@ -343,7 +343,7 @@ export const VARIABLES_TRANSPORT: readonly VariableDefinition[] = [
     '€',
     0,
     10000000,
-    6000,
+    15000,
     'Trésorerie de départ d’un négociant par véhicule, en plus du prix d’achat de ses véhicules ; sert aussi de réserve : le surplus au-delà est prélevé par le propriétaire.',
   ),
   v(

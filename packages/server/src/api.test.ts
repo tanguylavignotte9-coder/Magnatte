@@ -420,6 +420,7 @@ describe('variables, presets et actions admin', () => {
     expect(liste.filter((p) => p.usine).map((p) => p.nom)).toEqual([
       'Économie calme',
       'Économie tendue',
+      'Négociants actifs',
     ]);
     await admin.appel('POST', '/api/admin/variables/modifier', {
       id: 'economie.prix_max',
