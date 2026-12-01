@@ -40,6 +40,7 @@ L'utilisateur paie chaque prompt cher. Les longues sessions de simulation sont i
 - Une modification s'applique **au tick suivant**, sauf les variables marquées « redémarrage requis » (celles dont le changement à chaud casserait la simulation).
 - **L'état du monde est entièrement sérialisable** (snapshot JSON) : pas d'objet caché, pas d'état implicite, pas de fonctions ou d'instances de classe dans l'état. Le schéma est versionné, les changements de schéma ont une migration.
 - Les données de contenu (biens, recettes, véhicules, bâtiments) sont des fichiers de données, pas du code.
+- **L'argent est conservé** (à partir du prompt 13) : tout mouvement est un transfert entre deux comptes (sociétés, ménages des villes, comptes système), jamais une création ou une destruction silencieuse ; un invariant vérifié en CI contrôle que la somme de tous les soldes reste constante hors opérations système tracées (dotations, dons de l'administrateur).
 
 ## Page admin
 
