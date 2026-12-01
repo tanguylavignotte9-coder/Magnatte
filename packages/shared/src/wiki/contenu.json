@@ -453,6 +453,36 @@
           "texte": "Jamais affichés : la trésorerie, les comptes, les cargaisons, les ordres et les prix d’achat. Les détails complets de vos propres sociétés se trouvent dans « Mes sociétés ». Un joueur peut choisir d’apparaître sous son nom, sous le nom de sa société ou anonymement, comme dans le classement."
         }
       ]
+    },
+    {
+      "id": "debug",
+      "theme": "monde",
+      "titre": "Le menu Debug (administrateurs)",
+      "resume": "Voir, en direct, ce que fait le serveur et ce que décident les entreprises simulées.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Le menu « Debug » du bandeau gauche n’apparaît que pour le compte administrateur : le serveur refuse l’accès à tout autre compte. Il montre des informations cachées aux joueurs (trésorerie, cargaisons, destinations des négociants), c’est voulu."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Il trace les décisions des [[negociants|négociants]] (offres examinées, refus et raison, achats, départs, arrivées, ventes), la production des [[entreprises-simulees|entreprises simulées]] (arrêt et reprise à la marge, intrants manquants, investissements), les fondations et faillites, les importations et exportations du reste du monde, les franchissements de seuils de prix, les ruptures de stock et les famines, ainsi que les actions des joueurs, les modifications de variables, les connexions et la persistance."
+        },
+        {
+          "type": "liste",
+          "items": [
+            "Niveau de trace (variable {{debug.niveau_trace}}, de désactivé à détaillé) : désactivé, résumé (les résultats) ou détaillé (en plus, chaque décision avec son entonnoir « pourquoi pas d’affaire »).",
+            "Tampon circulaire en mémoire du serveur : {{debug.tampon_taille}} événements au plus, rien n’est écrit sur disque.",
+            "Filtres combinables : catégories, gravité, entreprise, bien, lieu, véhicule, texte libre, période de jeu.",
+            "Suivi ciblé : une entreprise, un véhicule ou un bien suivi est tracé en détaillé et mis en évidence, même quand le niveau général est plus bas.",
+            "Export du flux filtré en JSON lignes ou en CSV."
+          ]
+        },
+        {
+          "type": "paragraphe",
+          "texte": "La trace n’influence pas la simulation : même graine, même état final, avec ou sans trace. Pour les diagnostics hors du jeu, le banc d’essai et le laboratoire savent écrire la même trace dans un fichier."
+        }
+      ]
     }
   ]
 }

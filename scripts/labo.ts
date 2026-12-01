@@ -3,6 +3,7 @@
 // Le scénario s'arrête de lui-même au bout de `--budget` secondes (60 par défaut) et affiche un résumé compact.
 import { VARIABLE_DEFINITIONS, createRegistry, setValue } from '@magnatte/shared';
 import { compilerParams, lancerBanc } from '@magnatte/simulation';
+import { installerTraceFichier } from './trace-fichier.js';
 
 function option(nom: string, defaut: string): string {
   const i = process.argv.indexOf(`--${nom}`);
@@ -23,6 +24,7 @@ process.argv.forEach((a, i) => {
 });
 
 const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
+const finTrace = installerTraceFichier();
 const resultat = lancerBanc(compilerParams(registre.values), {
   graines,
   jours,
@@ -30,6 +32,7 @@ const resultat = lancerBanc(compilerParams(registre.values), {
   maintenant: () => performance.now(),
   origineMs: Date.UTC(2026, 0, 1),
 });
+finTrace();
 console.log(
   `## ${nom} — ${jours} j, graines ${graines.join(',')}${reglages.length > 0 ? ', ' + reglages.join(' ') : ''}`,
 );

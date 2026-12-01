@@ -7,6 +7,7 @@ export const CATEGORIES = [
   'Sociétés',
   'Entreprises',
   'Système',
+  'Debug',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 

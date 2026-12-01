@@ -56,6 +56,8 @@ function lireSocieteChoisie(): number | null {
   }
 }
 
+export type DebugMessage = Extract<ServerMessage, { type: 'debug' }>;
+
 export type ReponseServeur = { ok: true; message: string } | { ok: false; erreur: string };
 
 const DELAI_REPONSE_MS = 10_000;
@@ -84,6 +86,18 @@ export class Jeu {
   private aEteConnecte = false;
   private minuteurRetablie: number | undefined;
   envoyerMessage: (message: ClientMessage) => boolean = () => false;
+  /** Écouteurs du flux de trace (menu Debug) : ils ne déclenchent aucun redessin général. */
+  private readonly ecouteursDebug = new Set<(message: DebugMessage) => void>();
+
+  /** S'abonne au flux de trace ; l'abonnement est renvoyé à chaque reconnexion. Retourne la fonction de désabonnement. */
+  abonnerDebug(rappel: (message: DebugMessage) => void): () => void {
+    this.ecouteursDebug.add(rappel);
+    this.envoyerMessage({ type: 'debug', abonne: true });
+    return () => {
+      this.ecouteursDebug.delete(rappel);
+      if (this.ecouteursDebug.size === 0) this.envoyerMessage({ type: 'debug', abonne: false });
+    };
+  }
 
   abonner(rappel: () => void): () => void {
     this.abonnes.add(rappel);
@@ -104,6 +118,8 @@ export class Jeu {
       }, 4000);
     }
     if (connexion === 'connecte') this.aEteConnecte = true;
+    if (connexion === 'connecte' && this.ecouteursDebug.size > 0)
+      this.envoyerMessage({ type: 'debug', abonne: true });
     if (connexion !== 'connecte')
       this.refuserEnAttente('Connexion perdue : l’action n’a pas été envoyée.');
     this.etat.connexion = connexion;
@@ -146,6 +162,9 @@ export class Jeu {
       case 'flux':
         this.etat.fluxNegociants = message.liaisons;
         break;
+      case 'debug':
+        for (const rappel of [...this.ecouteursDebug]) rappel(message);
+        return;
       case 'accuse': {
         const attente = this.attentes.get(message.id);
         this.attentes.delete(message.id);

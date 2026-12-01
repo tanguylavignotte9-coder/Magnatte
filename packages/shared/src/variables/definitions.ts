@@ -1,5 +1,6 @@
 import type { VariableDefinition } from './types.js';
 import { VARIABLES_BIENS } from './definitions/biens.js';
+import { VARIABLES_DEBUG } from './definitions/debug.js';
 import { VARIABLES_ECONOMIE } from './definitions/economie.js';
 import {
   VARIABLES_BATIMENTS,
@@ -30,4 +31,5 @@ export const VARIABLE_DEFINITIONS: readonly VariableDefinition[] = [
   ...VARIABLES_BATIMENTS,
   ...VARIABLES_CHOCS,
   ...VARIABLES_BIENS,
+  ...VARIABLES_DEBUG,
 ];

@@ -1,4 +1,4 @@
-import { arrondiCentime, devisTransaction } from '@magnatte/shared';
+import { BIENS, arrondiCentime, devisTransaction } from '@magnatte/shared';
 import { appliquerCommande, type Action } from './commandes.js';
 import { creerEntrepriseSimulee, creerPersonne, prelever } from './entreprises.js';
 import { estVille } from './init.js';
@@ -8,6 +8,7 @@ import type { Params } from './params.js';
 import { estSaPhase } from './phases.js';
 import { coutsTrajets, dureesTroncons, indexTrajet, kmDirects } from './routes.js';
 import { next, nextInt, shuffle, type RngState } from './rng.js';
+import { tracer, veutTracer } from './trace.js';
 import { faillite } from './entreprises.js';
 import {
   MODES,
@@ -51,7 +52,14 @@ export function repartirFlotte(total: number, n: number, asymetrie: number): num
 
 /** Achète un véhicule pour un négociant par la commande des joueurs (trésorerie débitée du prix d'achat). */
 function acheterVehicule(s: Etat, p: Params, societe: Societe, lieu: number, mode: Mode): boolean {
-  return commander(s, p, { type: 'acheter_vehicule', societe: societe.id, lieu, mode });
+  const ok = commander(s, p, { type: 'acheter_vehicule', societe: societe.id, lieu, mode });
+  if (ok && veutTracer(1, societe.id))
+    tracer(s, 'entreprise', 'vehicule_achat', 1, `${societe.nom} : achat d'un véhicule (${mode})`, {
+      acteurId: societe.id,
+      lieuId: lieu,
+      detail: { mode, tresorerie: Math.round(societe.tresorerie) },
+    });
+  return ok;
 }
 
 /**
@@ -432,6 +440,64 @@ const OFFRES_EXAMINEES = 400;
 /** Taille de la liste d'offres approchées gardée par lieu : assez grande pour que les offres réservées par les camions précédents ne masquent pas les suivantes. */
 const OFFRES_CANDIDATES = 400;
 
+/** Diagnostic d'une décision (trace détaillée) : entonnoir des offres examinées et leur sort. */
+interface DiagnosticDecision {
+  offres: number;
+  candidates: number;
+  /** Refus par raison (nom du compteur d'entonnoir) ; `memorises` : refus déjà connus dans le tick. */
+  refus: Record<string, number>;
+  memorises: number;
+  evaluees: number;
+  exemples: Record<string, unknown>[];
+  retenues: Record<string, unknown>[];
+}
+
+const nouveauDiagnostic = (): DiagnosticDecision => ({
+  offres: 0,
+  candidates: 0,
+  refus: {},
+  memorises: 0,
+  evaluees: 0,
+  exemples: [],
+  retenues: [],
+});
+
+/** Nombre d'exemples d'offres refusées gardés dans le détail d'une décision. */
+const EXEMPLES_TRACE = 5;
+
+function descriptionOffre(
+  s: Etat,
+  _p: Params,
+  o: Offre,
+  quantite?: number,
+  net?: number,
+): Record<string, unknown> {
+  return {
+    bien: BIENS[o.b].nom,
+    origine: s.carte.lieux[o.o].nom,
+    destination: s.carte.lieux[o.d].nom,
+    km: Math.round(o.km),
+    valeurApprochee: Math.round(o.valeur),
+    ...(quantite === undefined ? {} : { quantite, gainNet: Math.round(net ?? 0) }),
+  };
+}
+
+function noterRefus(
+  diag: DiagnosticDecision,
+  s: Etat,
+  p: Params,
+  offre: Offre,
+  niveau: number,
+  memorise: boolean,
+): void {
+  const raison = RAISONS[niveau] ?? 'inconnue';
+  diag.refus[raison] = (diag.refus[raison] ?? 0) + 1;
+  if (memorise) diag.memorises++;
+  else diag.evaluees++;
+  if (diag.exemples.length < EXEMPLES_TRACE && niveau >= QUANTITE)
+    diag.exemples.push({ ...descriptionOffre(s, p, offre), refusee: raison });
+}
+
 /** Meilleure affaire d'un véhicule à l'arrêt, ou le niveau d'entonnoir atteint par la meilleure offre refusée. */
 function meilleureAffaire(
   s: Etat,
@@ -439,8 +505,10 @@ function meilleureAffaire(
   v: Vehicule,
   tresorerie: number,
   fret: Fret,
+  diag: DiagnosticDecision | null = null,
 ): Choix | number {
   const mode = offresDuMode(s, p, fret, v.mode);
+  if (diag !== null) diag.offres = mode.liste.length;
   if (mode.liste.length === 0) return mode.niveauVide;
   const cle = v.lieu * 3 + MODES.indexOf(v.mode);
   let approchees = fret.candidats.get(cle);
@@ -468,6 +536,7 @@ function meilleureAffaire(
     fret.candidats.set(cle, approchees);
     if (haut.length === 0) fret.sansCandidat.set(cle, accessibles > 0 ? MARGE : CHEMIN);
   }
+  if (diag !== null) diag.candidates = approchees.length;
   let niveau = fret.sansCandidat.get(cle) ?? CHEMIN;
   let meilleur: Choix | null = null;
   let retenues = 0;
@@ -476,14 +545,17 @@ function meilleureAffaire(
     const dejaRefusee = mode.refusees.get(offre);
     if (dejaRefusee !== undefined) {
       niveau = Math.max(niveau, dejaRefusee);
+      if (diag !== null) noterRefus(diag, s, p, offre, dejaRefusee, true);
       continue;
     }
     const r = evaluerOffre(s, p, v, tresorerie, fret, mode, offre);
     if (typeof r === 'number') {
       niveau = Math.max(niveau, r);
+      if (diag !== null) noterRefus(diag, s, p, offre, r, false);
       if (r >= QUANTITE && ++couteuses >= OFFRES_EXAMINEES) break;
     } else {
       retenues++;
+      if (diag !== null) diag.retenues.push(descriptionOffre(s, p, r.offre, r.quantite, r.net));
       if (meilleur === null || r.score > meilleur.score) meilleur = r;
       if (retenues >= OFFRES_RETENUES) break;
     }
@@ -570,7 +642,16 @@ export function decisionNegociant(
     commander(s, p, { type: 'definir_ordres', vehicule: v.id, ordres, boucle: false }) &&
     commander(s, p, { type: 'lancer_ordres', vehicule: v.id });
   for (const v of libres) {
-    if (v.statut === 'bloque') s.compteurs.ordresBloquesNegociants++;
+    if (v.statut === 'bloque') {
+      s.compteurs.ordresBloquesNegociants++;
+      if (veutTracer(2, societe.id, v.id))
+        tracer(s, 'transport', 'ordres_bloques', 2, `Véhicule n° ${v.id} : ordres bloqués`, {
+          acteurId: societe.id,
+          vehicule: v.id,
+          lieuId: v.lieu,
+          gravite: 'avertissement',
+        });
+    }
     if (v.cargaison !== null) {
       const ailleurs = autreDestination(s, p, { ...v, cargaison: v.cargaison }, fret.enRoute);
       if (ailleurs !== null) {
@@ -583,6 +664,21 @@ export function decisionNegociant(
         ) {
           fret.enRoute[ailleurs * g + bien] += quantite;
           s.compteurs.negoReevaluations++;
+          if (veutTracer(1, societe.id, v.id, bien))
+            tracer(
+              s,
+              'transport',
+              'reevaluation',
+              1,
+              `Véhicule n° ${v.id} : cargaison redirigée vers ${s.carte.lieux[ailleurs].nom}`,
+              {
+                acteurId: societe.id,
+                vehicule: v.id,
+                bienId: bien,
+                lieuId: v.lieu,
+                detail: { quantite, destination: s.carte.lieux[ailleurs].nom },
+              },
+            );
           continue;
         }
       }
@@ -590,10 +686,30 @@ export function decisionNegociant(
       continue;
     }
     s.compteurs.negoDecisions++;
-    const choix = meilleureAffaire(s, p, v, societe.tresorerie, fret);
+    const diag = veutTracer(2, societe.id, v.id) ? nouveauDiagnostic() : null;
+    const choix = meilleureAffaire(s, p, v, societe.tresorerie, fret, diag);
     if (typeof choix === 'number') {
       s.compteurs.negoSansAffaire++;
       s.compteurs[RAISONS[choix]]++;
+      if (diag !== null)
+        tracer(
+          s,
+          'transport',
+          'sans_affaire',
+          2,
+          `Véhicule n° ${v.id} à ${s.carte.lieux[v.lieu].nom} : pas d'affaire (${RAISONS[choix]})`,
+          {
+            acteurId: societe.id,
+            vehicule: v.id,
+            lieuId: v.lieu,
+            detail: {
+              mode: v.mode,
+              tresorerie: Math.round(societe.tresorerie),
+              niveau: RAISONS[choix],
+              ...diag,
+            },
+          },
+        );
       continue;
     }
     const { o, d, b } = choix.offre;
@@ -609,6 +725,34 @@ export function decisionNegociant(
       s.compteurs.negoMargeAttendue += choix.brute;
       s.compteurs.negoKmCharge += choix.offre.km;
       s.compteurs.negoKmVide += choix.kmVide;
+      if (veutTracer(1, societe.id, v.id, b))
+        tracer(
+          s,
+          'transport',
+          'depart',
+          1,
+          `Véhicule n° ${v.id} : ${choix.quantite} × ${BIENS[b].nom}, ${s.carte.lieux[o].nom} → ${s.carte.lieux[d].nom}`,
+          {
+            acteurId: societe.id,
+            vehicule: v.id,
+            bienId: b,
+            lieuId: o,
+            detail: {
+              mode: v.mode,
+              depuis: s.carte.lieux[v.lieu].nom,
+              origine: s.carte.lieux[o].nom,
+              destination: s.carte.lieux[d].nom,
+              quantite: choix.quantite,
+              kmCharge: Math.round(choix.offre.km),
+              kmVide: Math.round(choix.kmVide),
+              margeBrute: Math.round(choix.brute),
+              gainNet: Math.round(choix.net),
+              tresorerie: Math.round(societe.tresorerie),
+              repositionnement: o !== v.lieu,
+              ...(diag === null ? {} : { entonnoir: diag }),
+            },
+          },
+        );
     }
   }
 }
@@ -645,7 +789,7 @@ function profilFlotte(
 
 /** Ferme proprement un négociant sans véhicule (sortie du marché, ce n'est pas une faillite). */
 function fermer(s: Etat, p: Params, societe: Societe): void {
-  faillite(s, societe, p);
+  faillite(s, societe, p, 'fermeture');
   s.compteurs.faillitesEntreprises--;
   s.compteurs.sortiesNegociants++;
 }
@@ -679,8 +823,22 @@ function ajusterFlotte(s: Etat, p: Params, societe: Societe): void {
         v.statut !== 'ordres',
     );
     for (const v of inutilises.slice(0, pas)) {
-      if (commander(s, p, { type: 'revendre_vehicule', vehicule: v.id }))
+      if (commander(s, p, { type: 'revendre_vehicule', vehicule: v.id })) {
         s.compteurs.vehiculesRevendusNegociants++;
+        if (veutTracer(1, societe.id, v.id))
+          tracer(
+            s,
+            'entreprise',
+            'vehicule_revente',
+            1,
+            `${societe.nom} : revente du véhicule n° ${v.id}`,
+            {
+              acteurId: societe.id,
+              vehicule: v.id,
+              detail: { inactiviteFlotte: s.inactiviteFlotte },
+            },
+          );
+      }
     }
     if (nb > 0 && s.vehicules.every((v) => v.societe !== societe.id)) fermer(s, p, societe);
   }

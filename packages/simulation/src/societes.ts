@@ -2,6 +2,7 @@ import { arrondiCentime } from '@magnatte/shared';
 import { notifier } from './evenements.js';
 import { annulerExpedition } from './transport.js';
 import type { Params } from './params.js';
+import { tracer, veutTracer } from './trace.js';
 import { TICKS_PAR_JOUR, type Etat, type Societe, type Vehicule } from './types.js';
 
 /** Sociétés d'un compte joueur. */
@@ -130,6 +131,20 @@ export function facturerVehicules(s: Etat, p: Params): void {
       v.prochaineFacture += TICKS_PAR_JOUR;
     } else {
       retirerVehicule(s, v);
+      if (veutTracer(1, societe.id, v.id))
+        tracer(
+          s,
+          'joueur',
+          'vehicule_repris',
+          1,
+          `${societe.nom} : ${nom} repris faute de trésorerie`,
+          {
+            acteurId: societe.id,
+            vehicule: v.id,
+            gravite: 'avertissement',
+            detail: { montant, tresorerie: Math.round(societe.tresorerie) },
+          },
+        );
       noter(s, p, societe, `Trésorerie insuffisante : ${nom} repris`, 0);
       notifier(
         s,

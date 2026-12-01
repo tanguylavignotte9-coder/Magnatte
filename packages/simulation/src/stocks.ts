@@ -2,6 +2,7 @@ import { BIENS, arrondiCentime, devisTransaction } from '@magnatte/shared';
 import { stockCible } from './marche.js';
 import type { Params } from './params.js';
 import { enregistrer } from './societes.js';
+import { tracer, veutTracer } from './trace.js';
 import type { Etat, Societe, Vehicule } from './types.js';
 
 export type Resultat =
@@ -244,6 +245,28 @@ export function acheterVers(
     `Achat de ${quantite} × ${nomBien(bien)} à ${nomLieu(s, c.lieu)}`,
     -devis.total,
   );
+  if (veutTracer(1, societe.id, c.mobile?.id ?? null, bien))
+    tracer(
+      s,
+      societe.genre === 'simule' ? 'transport' : 'joueur',
+      'achat',
+      1,
+      `Achat de ${quantite} × ${nomBien(bien)} à ${nomLieu(s, c.lieu)} pour ${euros(devis.total)}`,
+      {
+        acteurId: societe.id,
+        vehicule: c.mobile?.id ?? null,
+        bienId: bien,
+        lieuId: c.lieu,
+        detail: {
+          quantite,
+          total: devis.total,
+          prixMoyen: devis.prixMoyen,
+          prixApres: devis.prixApres,
+          stockApres: Math.round(devis.stockApres),
+          tresorerie: Math.round(societe.tresorerie),
+        },
+      },
+    );
   return {
     ok: true,
     message: `Achat de ${quantite} × ${nomBien(bien)} : ${euros(devis.total)} (prix moyen ${euros(devis.prixMoyen)}).`,
@@ -293,6 +316,29 @@ export function vendreDepuis(
     `Vente de ${q} × ${nomBien(bien)} à ${nomLieu(s, c.lieu)}`,
     devis.total,
   );
+  if (veutTracer(1, societe.id, c.mobile?.id ?? null, bien))
+    tracer(
+      s,
+      societe.genre === 'simule' ? 'transport' : 'joueur',
+      'vente',
+      1,
+      `Vente de ${q} × ${nomBien(bien)} à ${nomLieu(s, c.lieu)} : ${profit >= 0 ? 'profit' : 'perte'} ${euros(Math.abs(profit))}`,
+      {
+        acteurId: societe.id,
+        vehicule: c.mobile?.id ?? null,
+        bienId: bien,
+        lieuId: c.lieu,
+        gravite: profit < 0 ? 'avertissement' : 'info',
+        detail: {
+          quantite: q,
+          total: devis.total,
+          profit,
+          prixMoyen: devis.prixMoyen,
+          prixApres: devis.prixApres,
+          stockApres: Math.round(devis.stockApres),
+        },
+      },
+    );
   return {
     ok: true,
     message: `Vente de ${q} × ${nomBien(bien)} : ${euros(devis.total)} (${profit >= 0 ? 'profit' : 'perte'} ${euros(Math.abs(profit))}).`,
@@ -323,5 +369,12 @@ export function acheterCarburant(
   s.compteurs.carburantVehicules += q;
   if (societe.genre === 'simule') s.compteurs.negoCarburant += devis.total;
   enregistrer(s, p, societe, `Carburant (${q} unités) à ${nomLieu(s, lieu)}`, -devis.total);
+  if (veutTracer(2, societe.id, null, p.carburant))
+    tracer(s, 'transport', 'carburant', 2, `Carburant : ${q} unités à ${nomLieu(s, lieu)}`, {
+      acteurId: societe.id,
+      bienId: p.carburant,
+      lieuId: lieu,
+      detail: { quantite: q, total: devis.total, prixApres: devis.prixApres },
+    });
   return { ok: true, message: `Carburant : ${euros(devis.total)}.`, montant: -devis.total };
 }

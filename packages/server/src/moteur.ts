@@ -18,6 +18,7 @@ import {
 import { getNumber, type EtatServeur, type Registry, type VariableValues } from '@magnatte/shared';
 import { ecrireMeta, lireMeta, transaction, type Base } from './db.js';
 import { journaliser, purgerJournal } from './journal.js';
+import type { Trace } from './trace.js';
 import type { SortieLog } from './journalisation.js';
 import { creerCopie, listerCopies } from './sauvegardes.js';
 import {
@@ -40,6 +41,8 @@ export interface OptionsMoteur {
   /** Horloge monotone pour mesurer la durée des ticks (ms). */
   chrono?: () => number;
   log: SortieLog;
+  /** Tampon de trace du menu Debug (facultatif : les tests peuvent s'en passer). */
+  trace?: Trace;
 }
 
 const FENETRE_DUREE_TICK = 60;
@@ -88,6 +91,12 @@ export class Moteur {
         `Monde repris au tick ${this.etat.tick} (snapshot du ${new Date(charge.info.creeLe).toISOString()}), sans rattraper le temps perdu.`,
       );
       journaliser(this.db, this.demarreLe, 'reprise', 'serveur', { tick: this.etat.tick });
+      options.trace?.serveur(
+        'persistance',
+        'reprise',
+        `Monde repris au tick ${this.etat.tick} (snapshot du ${new Date(charge.info.creeLe).toISOString()})`,
+        { detail: { tick: this.etat.tick, snapshot: charge.info.tick } },
+      );
     }
     if (charge !== null) {
       this.rejouerActions();
@@ -127,6 +136,12 @@ export class Moteur {
     }
     this.options.log.info(
       `Journal rejoué : ${i} action(s), du tick ${depart} au tick ${this.etat.tick}.`,
+    );
+    this.options.trace?.serveur(
+      'persistance',
+      'journal_rejoue',
+      `Journal rejoué : ${i} action(s), du tick ${depart} au tick ${this.etat.tick}`,
+      { detail: { actions: i, depuis: depart, jusqua: this.etat.tick } },
     );
   }
 
@@ -180,10 +195,20 @@ export class Moteur {
       }
     }
     const avant = cloner(this.etat);
+    this.options.trace?.installer(this.etat.tick);
     try {
       step(this.etat, this.params);
     } catch (erreur) {
       this.erreursTick += 1;
+      this.options.trace?.serveur(
+        'systeme',
+        'erreur_tick',
+        `Erreur au tick ${this.etat.tick + 1}, tick sauté : ${String(erreur)}`,
+        {
+          gravite: 'erreur',
+          detail: { message: String(erreur), pile: erreur instanceof Error ? erreur.stack : null },
+        },
+      );
       this.etat = avant;
       this.etat.tick += 1;
       this.options.log.erreur(`Erreur au tick ${this.etat.tick}, tick sauté : ${String(erreur)}`);
@@ -196,6 +221,12 @@ export class Moteur {
     if (enRetard) {
       reprendre(this.etat, maintenant);
       this.options.log.info('Retard détecté : horloge de jeu recalée, ticks manqués sautés.');
+      this.options.trace?.serveur(
+        'systeme',
+        'retard',
+        'Retard détecté : horloge de jeu recalée, ticks manqués sautés',
+        { gravite: 'avertissement' },
+      );
     }
     ecrireMeta(this.db, 'tick_courant', String(this.etat.tick));
     this.durees.push(this.chrono() - debut);
@@ -209,14 +240,30 @@ export class Moteur {
    */
   appliquer(commande: Commande): ResultatCommande {
     const avant = cloner(this.etat);
+    this.options.trace?.installer(this.etat.tick);
     try {
       const resultat = appliquerCommande(this.etat, this.params, commande);
+      this.options.trace?.serveur(
+        'joueur',
+        resultat.ok ? 'commande_acceptee' : 'commande_refusee',
+        `Commande « ${commande.action.type} » du compte ${commande.compte} : ${resultat.ok ? 'acceptée' : `refusée (${resultat.erreur})`}`,
+        {
+          gravite: resultat.ok ? 'info' : 'avertissement',
+          detail: { compte: commande.compte, admin: commande.admin, action: commande.action },
+        },
+      );
       // Journal d'abord, réponse ensuite : une action acquittée survit à un crash. Sans journal, on annule.
       if (resultat.ok) this.journaliserAction(commande);
       return resultat;
     } catch (erreur) {
       this.etat = avant;
       this.options.log.erreur(`Erreur en appliquant une commande : ${String(erreur)}`);
+      this.options.trace?.serveur(
+        'systeme',
+        'erreur_commande',
+        `Erreur en appliquant une commande : ${String(erreur)}`,
+        { gravite: 'erreur', detail: { message: String(erreur), action: commande.action } },
+      );
       return { ok: false, erreur: 'Erreur interne : l’action a été annulée.' };
     }
   }
@@ -246,6 +293,14 @@ export class Moteur {
       purgerJournal(this.db);
     } catch (erreur) {
       this.options.log.erreur(`Erreur de maintenance : ${String(erreur)}`);
+      this.options.trace?.serveur(
+        'systeme',
+        'erreur_maintenance',
+        `Erreur de maintenance : ${String(erreur)}`,
+        {
+          gravite: 'erreur',
+        },
+      );
     }
   }
 
@@ -257,6 +312,12 @@ export class Moteur {
       getNumber(this.registre, 'systeme.snapshots_conserves'),
     );
     this.dernierSnapshotMs = info.creeLe;
+    this.options.trace?.serveur(
+      'persistance',
+      'snapshot',
+      `Snapshot du tick ${this.etat.tick} écrit (${Math.round(info.taille / 1024)} Ko)`,
+      { detail: { tick: info.tick, taille: info.taille } },
+    );
     // Le journal ne sert qu'à rejouer depuis le dernier snapshot : le reste est nettoyé.
     this.db.prepare('DELETE FROM actions WHERE tick <= ?').run(this.etat.tick);
     ecrireMeta(this.db, 'tick_courant', String(this.etat.tick));
@@ -273,6 +334,9 @@ export class Moteur {
     );
     this.derniereCopieMs = maintenant;
     ecrireMeta(this.db, 'derniere_copie', String(maintenant));
+    this.options.trace?.serveur('persistance', 'copie_base', `Copie de la base écrite : ${nom}`, {
+      detail: { fichier: nom },
+    });
     return nom;
   }
 
@@ -291,6 +355,12 @@ export class Moteur {
       this.ecrireSnapshotMonde();
       journaliser(this.db, maintenant, 'nouvelle_partie', acteur, { graine: nouvelleGraine });
     });
+    this.options.trace?.serveur(
+      'persistance',
+      'nouvelle_partie',
+      `Nouvelle partie (graine ${nouvelleGraine}) lancée par ${acteur}`,
+      { gravite: 'avertissement', detail: { graine: nouvelleGraine, acteur } },
+    );
     return nouvelleGraine;
   }
 
@@ -322,6 +392,7 @@ export class Moteur {
   arreter(): void {
     if (this.minuteur !== undefined) clearTimeout(this.minuteur);
     this.minuteur = undefined;
+    this.options.trace?.retirer();
     try {
       this.ecrireSnapshotMonde();
     } catch (erreur) {

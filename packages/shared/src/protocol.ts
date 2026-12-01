@@ -1,6 +1,7 @@
 import { INDEX_BIENS, type TypeLieu } from './data/index.js';
 import type { CourbePrix } from './marche.js';
 import type { ParisTime } from './paris-time.js';
+import type { EtatTrace, EvenementTrace } from './trace.js';
 
 /** Chemin WebSocket du serveur. */
 export const WS_PATH = '/ws';
@@ -54,7 +55,9 @@ export type Intention =
 export type ClientMessage =
   | { type: 'ping' }
   /** `id` est choisi par le client : la réponse (`accuse`) le reprend. */
-  | { type: 'intention'; id: number; intention: Intention };
+  | { type: 'intention'; id: number; intention: Intention }
+  /** Abonnement au flux de trace (menu Debug) : refusé par le serveur sauf pour un administrateur. */
+  | { type: 'debug'; abonne: boolean };
 
 const MONTANT_MAX = 1_000_000_000_000;
 
@@ -205,6 +208,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   if (typeof data !== 'object' || data === null) return null;
   const m = data as Record<string, unknown>;
   if (m['type'] === 'ping') return { type: 'ping' };
+  if (m['type'] === 'debug' && typeof m['abonne'] === 'boolean')
+    return { type: 'debug', abonne: m['abonne'] };
   if (m['type'] === 'intention' && entier(m['id'])) {
     const intention = parseIntention(m['intention']);
     return intention === null ? null : { type: 'intention', id: m['id'], intention };
@@ -407,7 +412,9 @@ export type ServerMessage =
   /** Compteur de notifications non lues, envoyé quand il change. */
   | { type: 'notifications'; nonLues: number; derniere: string | null }
   | { type: 'accuse'; id: number; ok: true; message: string }
-  | { type: 'accuse'; id: number; ok: false; erreur: string };
+  | { type: 'accuse'; id: number; ok: false; erreur: string }
+  /** Événements de trace récents et état de la trace (administrateurs abonnés seulement). */
+  | { type: 'debug'; evenements: EvenementTrace[]; etat: EtatTrace };
 
 export interface HealthResponse {
   statut: 'ok';
@@ -426,6 +433,7 @@ const TYPES_SERVEUR = new Set([
   'flux',
   'notifications',
   'accuse',
+  'debug',
 ]);
 
 /** Valide un message serveur côté client (forme générale ; le serveur est de confiance pour le contenu). */
@@ -465,6 +473,10 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     vehicules: 'vehicules',
     flux: 'liaisons',
   };
+  if (type === 'debug')
+    return Array.isArray(msg['evenements']) && typeof msg['etat'] === 'object'
+      ? (msg as ServerMessage)
+      : null;
   if (type === 'notifications')
     return typeof msg['nonLues'] === 'number' ? (msg as ServerMessage) : null;
   const champ = exige[type] as string;

@@ -1864,3 +1864,163 @@ th[aria-sort='descending'] .tri::after {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Menu Debug (administrateurs) */
+.vue-debug {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+}
+.debug-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.debug-compteurs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  font-size: 0.8rem;
+  color: var(--discret);
+}
+.debug-corps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  min-height: 0;
+  flex: 1;
+}
+.debug-filtres {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+.debug-filtres h3 {
+  margin: 0.4rem 0 0;
+}
+.debug-cases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.7rem;
+}
+.debug-case {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.debug-champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.debug-periode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.debug-recherche {
+  display: flex;
+  gap: 0.3rem;
+}
+.debug-recherche input {
+  flex: 1;
+  min-width: 0;
+}
+.debug-cibles,
+.debug-suivi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.debug-puce {
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texte);
+  padding: 0.1rem 0.6rem;
+  cursor: pointer;
+}
+.debug-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 12rem;
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+}
+.debug-ligne {
+  display: grid;
+  grid-template-columns: 5.5rem 7rem 8rem minmax(0, 1fr);
+  gap: 0.5rem;
+  text-align: left;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--texte);
+  padding: 0.2rem 0.4rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.debug-ligne:hover,
+.debug-ligne.choisie {
+  background: var(--carte);
+}
+.debug-ligne.suivi {
+  border-left-color: var(--accent);
+  font-weight: 700;
+}
+.debug-ligne.grav-avertissement .dbg-msg {
+  color: #c77d00;
+}
+.debug-ligne.grav-erreur .dbg-msg {
+  color: #c62828;
+}
+.debug-ligne span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.debug-detail {
+  min-width: 0;
+  overflow: auto;
+  max-height: 60vh;
+}
+.debug-json {
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+  padding: 0.5rem;
+}
+@media (min-width: 900px) {
+  .debug-corps {
+    grid-template-columns: 17rem minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .debug-liste,
+  .debug-detail {
+    max-height: calc(100vh - 14rem);
+  }
+}
+@media (max-width: 899px) {
+  .debug-ligne {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .debug-ligne .dbg-cat,
+  .debug-ligne .dbg-type {
+    display: none;
+  }
+}
+
+.debug-champ input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}

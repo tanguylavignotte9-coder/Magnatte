@@ -8,3 +8,4 @@ export * from './wiki/index.js';
 export * from './stats.js';
 export * from './carte-constantes.js';
 export * from './carte-geo.js';
+export * from './trace.js';

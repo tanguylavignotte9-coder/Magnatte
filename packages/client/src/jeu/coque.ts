@@ -2,6 +2,7 @@ import type { CompteInfo, SessionInfo } from '@magnatte/shared';
 import { envoyer } from '../api.js';
 import type { RappelsAccueil } from '../accueil.js';
 import { vueAnalyses } from '../analyse/vue.js';
+import { vueDebug } from '../debug/vue.js';
 import { connect, webSocketUrl, type ConnectionState } from '../connection.js';
 import { h, vider } from '../dom.js';
 import { vueWiki } from '../wiki/vue.js';
@@ -29,8 +30,9 @@ type Vue =
   | 'parametres'
   | 'notifications'
   | 'classement'
-  | 'wiki';
-type Onglet = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'entreprises' | 'plus';
+  | 'wiki'
+  | 'debug';
+type Onglet = 'accueil' | 'carte' | 'analyses' | 'vehicules' | 'entreprises' | 'plus' | 'debug';
 
 const ONGLETS: { cle: Onglet; icone: string }[] = [
   { cle: 'accueil', icone: '🏠' },
@@ -38,6 +40,7 @@ const ONGLETS: { cle: Onglet; icone: string }[] = [
   { cle: 'analyses', icone: '📊' },
   { cle: 'vehicules', icone: '🚚' },
   { cle: 'entreprises', icone: '🏢' },
+  { cle: 'debug', icone: '🐞' },
   { cle: 'plus', icone: '☰' },
 ];
 
@@ -52,6 +55,7 @@ const VUES: Vue[] = [
   'notifications',
   'classement',
   'wiki',
+  'debug',
 ];
 
 const route = (): { vue: Vue; sous: string; onglet: Onglet } => {
@@ -115,6 +119,7 @@ export function pageJeu(
   let enAttente = false;
   let panneau: HTMLElement | null = null;
   let zoneCarte: HTMLElement | null = null;
+  let debugCourant: ReturnType<typeof vueDebug> | null = null;
 
   const selectionner = (lieu: number | null): void => {
     jeu.etat.lieu = lieu;
@@ -222,7 +227,7 @@ export function pageJeu(
   const dessiner = (): void => {
     const { vue, sous, onglet } = route();
     nav.replaceChildren(
-      ...ONGLETS.map((o) =>
+      ...ONGLETS.filter((o) => o.cle !== 'debug' || compte.role === 'admin').map((o) =>
         h(
           'a',
           { href: `#/${o.cle}`, ...(o.cle === onglet ? { 'aria-current': 'page' } : {}) },
@@ -263,6 +268,11 @@ export function pageJeu(
     }
     // Les analyses se chargent elles-mêmes : un message du serveur ne les redessine pas (le graphique garde son curseur).
     if (vue === 'analyses' && vueAffichee === 'analyses' && hashAffiche === location.hash) return;
+    if (vue === 'debug' && vueAffichee === 'debug' && hashAffiche === location.hash) return;
+    if (vue !== 'debug') {
+      debugCourant?.detruire();
+      debugCourant = null;
+    }
     if (
       vue === 'entreprises' &&
       sous.startsWith('annuaire') &&
@@ -305,6 +315,16 @@ export function pageJeu(
         break;
       case 'wiki':
         contenu.replaceChildren(vueWiki(jeu.etat.monde, sous));
+        break;
+      case 'debug':
+        // Le serveur refuse de toute façon l'abonnement et les routes d'un compte non administrateur.
+        if (compte.role !== 'admin') {
+          contenu.replaceChildren(h('p', { class: 'chargement' }, 'Réservé aux administrateurs.'));
+          break;
+        }
+        debugCourant?.detruire();
+        debugCourant = vueDebug(jeu);
+        contenu.replaceChildren(debugCourant.element);
         break;
     }
   };
@@ -369,6 +389,7 @@ export function pageJeu(
     window.clearInterval(minuteurVues);
     window.removeEventListener('hashchange', surHash);
     arretAbonnement();
+    debugCourant?.detruire();
     connexion.arreter();
     carte?.detruire();
     document.body.classList.remove('jeu-actif');

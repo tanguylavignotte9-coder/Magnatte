@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
+  filtrerTrace,
+  type SuiviCible,
   BIENS,
   CONFIRMATION_NOUVELLE_PARTIE,
   RegistryError,
@@ -46,6 +48,7 @@ import {
 } from './annuaire.js';
 import { Limiteur, messageAttente } from './limiteur.js';
 import type { Moteur } from './moteur.js';
+import { filtreDepuisRequete, type Trace } from './trace.js';
 import { listPresets, loadPreset } from './presets-files.js';
 import {
   appliquerValeursPreset,
@@ -75,6 +78,8 @@ export interface DependancesApi {
   limiteInitialisation: Limiteur;
   limiteCreation: Limiteur;
   joueursConnectes: () => number;
+  /** Trace du menu Debug (admin). */
+  trace: Trace;
   /** Ferme les connexions WebSocket d'un compte (session révoquée ou compte désactivé). */
   fermerConnexions: (compteId: number) => void;
 }
@@ -440,6 +445,79 @@ export function creerApi(
         );
       },
     },
+    // ---------- Admin : menu Debug ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/debug$/,
+      gestionnaire: async (c) => {
+        const n = Number(c.parametres.get('recents') ?? 0);
+        return Promise.resolve({
+          etat: d.trace.etat(),
+          totaux: d.trace.totaux,
+          evenements: d.trace.recents(Number.isFinite(n) ? Math.min(Math.max(0, n), 50_000) : 0),
+        });
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/debug\/evenements$/,
+      gestionnaire: async (c) => {
+        const limite = Math.min(
+          Math.max(1, Number(c.parametres.get('limite') ?? 5000) || 5000),
+          50_000,
+        );
+        const filtres = filtrerTrace(
+          d.trace.recents(Number.MAX_SAFE_INTEGER),
+          filtreDepuisRequete(c.parametres),
+        );
+        return Promise.resolve({ evenements: filtres.slice(-limite), total: filtres.length });
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/debug\/cibles$/,
+      gestionnaire: async (c) => {
+        const q = (c.parametres.get('q') ?? '').trim().toLowerCase();
+        const e = d.moteur.etat;
+        const societes = e.societes
+          .filter((x) => q === '' || x.nom.toLowerCase().includes(q) || String(x.id) === q)
+          .slice(0, 40)
+          .map((x) => ({ id: x.id, nom: x.nom, secteur: x.secteur, genre: x.genre, etat: x.etat }));
+        const biens = BIENS.map((b, id) => ({ id, nom: b.nom })).filter(
+          (b) => q === '' || b.nom.toLowerCase().includes(q),
+        );
+        const vehicules = /^\d+$/.test(q)
+          ? e.vehicules
+              .filter((v) => String(v.id) === q)
+              .map((v) => ({ id: v.id, societe: v.societe, mode: v.mode }))
+          : [];
+        return Promise.resolve({ societes, biens, vehicules });
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/debug\/suivi$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const ids = (nom: string): number[] => {
+          const v = corps[nom];
+          if (!Array.isArray(v)) return [];
+          return v
+            .filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0)
+            .slice(0, 50);
+        };
+        const suivi: SuiviCible = {
+          societes: ids('societes'),
+          vehicules: ids('vehicules'),
+          biens: ids('biens'),
+        };
+        d.trace.definirSuivi(suivi);
+        d.trace.serveur('systeme', 'suivi_modifie', `Suivi ciblé modifié par ${nomActeur(c)}`, {
+          detail: { suivi },
+        });
+        return Promise.resolve({ suivi });
+      },
+    },
     // ---------- Admin : variables ----------
     {
       methode: 'GET',
@@ -452,8 +530,17 @@ export function creerApi(
       gestionnaire: async (c) => {
         const corps = await c.corps();
         const id = champTexte(corps, 'id');
+        const ancienne = registre().values[id];
         d.moteur.definirRegistre(
           modifierVariable(d.db, registre(), id, corps['valeur'], nomActeur(c), d.maintenant()),
+        );
+        d.trace.serveur(
+          'joueur',
+          'variable_modifiee',
+          `${nomActeur(c)} : ${id} ${String(ancienne)} → ${String(corps['valeur'])}`,
+          {
+            detail: { variable: id, ancienne, nouvelle: corps['valeur'], par: nomActeur(c) },
+          },
         );
         return listeVariables().find((v) => v.id === id);
       },
@@ -463,8 +550,17 @@ export function creerApi(
       motif: /^\/api\/admin\/variables\/defaut$/,
       gestionnaire: async (c) => {
         const id = champTexte(await c.corps(), 'id');
+        const ancienne = registre().values[id];
         d.moteur.definirRegistre(
           reinitialiserVariable(d.db, registre(), id, nomActeur(c), d.maintenant()),
+        );
+        d.trace.serveur(
+          'joueur',
+          'variable_reinitialisee',
+          `${nomActeur(c)} : ${id} remise par défaut`,
+          {
+            detail: { variable: id, ancienne, nouvelle: registre().values[id], par: nomActeur(c) },
+          },
         );
         return listeVariables().find((v) => v.id === id);
       },
@@ -522,6 +618,9 @@ export function creerApi(
           d.maintenant(),
         );
         d.moteur.definirRegistre(suivant);
+        d.trace.serveur('joueur', 'preset_charge', `${nomActeur(c)} : preset « ${nom} » chargé`, {
+          detail: { preset: nom, par: nomActeur(c), ignorees },
+        });
         return { variables: listeVariables(), ignorees };
       },
     },
@@ -582,6 +681,14 @@ export function creerApi(
         const role = corps['role'] === 'admin' ? 'admin' : 'joueur';
         const cree = await d.comptes.creer(corps['nom'], corps['motDePasse'], role, nomActeur(c));
         d.jeu.assurerSociete(cree);
+        d.trace.serveur(
+          'joueur',
+          'compte_cree',
+          `Compte « ${cree.nom} » créé par ${nomActeur(c)}`,
+          {
+            detail: { compte: cree.id, role },
+          },
+        );
         return d.comptes.lister();
       },
     },
@@ -592,6 +699,14 @@ export function creerApi(
         const id = entierPositif((await c.corps())['id'], 'id');
         d.comptes.definirActif(id, m[1] === 'activer', exiger(c));
         if (m[1] === 'desactiver') d.fermerConnexions(id);
+        d.trace.serveur(
+          'joueur',
+          m[1] === 'activer' ? 'compte_active' : 'compte_desactive',
+          `Compte n° ${id} ${m[1] === 'activer' ? 'activé' : 'désactivé'} par ${nomActeur(c)}`,
+          {
+            detail: { compte: id },
+          },
+        );
         return d.comptes.lister();
       },
     },

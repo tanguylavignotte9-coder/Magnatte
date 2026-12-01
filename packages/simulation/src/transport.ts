@@ -1,6 +1,7 @@
 import { notifier } from './evenements.js';
 import type { Params } from './params.js';
 import { coutsTrajets, dureesTroncons, indexTrajet, trajetsDe } from './routes.js';
+import { tracer, veutTracer } from './trace.js';
 import { AUCUNE_ARRIVEE, type Etat, type Expedition, type Mode } from './types.js';
 
 export interface DemandeExpedition {
@@ -79,6 +80,24 @@ function arriveeVehicule(s: Etat, id: number, destination: number): void {
   vehicule.expedition = null;
   const societe = s.societes.find((x) => x.id === vehicule.societe);
   if (vehicule.statut === 'ordres') vehicule.curseur++;
+  if (veutTracer(1, vehicule.societe, vehicule.id, vehicule.cargaison?.bien ?? null))
+    tracer(
+      s,
+      societe?.genre === 'simule' ? 'transport' : 'joueur',
+      'arrivee',
+      1,
+      `Véhicule n° ${vehicule.id} arrivé à ${s.carte.lieux[destination]?.nom ?? '?'}`,
+      {
+        acteurId: vehicule.societe,
+        vehicule: vehicule.id,
+        lieuId: destination,
+        bienId: vehicule.cargaison?.bien ?? null,
+        detail: {
+          mode: vehicule.mode,
+          cargaison: vehicule.cargaison === null ? null : Math.round(vehicule.cargaison.quantite),
+        },
+      },
+    );
   if (societe !== undefined)
     notifier(
       s,

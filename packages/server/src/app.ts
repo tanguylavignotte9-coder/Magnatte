@@ -13,6 +13,7 @@ import {
   getNumber,
   parseClientMessage,
   type CompteInfo,
+  type NiveauTrace,
   type HealthResponse,
   type Registry,
   type ServerMessage,
@@ -36,6 +37,7 @@ import { Jeu } from './jeu.js';
 import { consoleServeur, type SortieLog } from './journalisation.js';
 import { Limiteur } from './limiteur.js';
 import { Moteur } from './moteur.js';
+import { Trace } from './trace.js';
 import { readStaticFile } from './static.js';
 import { chargerRegistre } from './variables-store.js';
 import { rawDataToString } from './ws-data.js';
@@ -95,7 +97,15 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
   const fichierBase = enMemoire ? ':memory:' : join(options.dataDir, 'magnatte.db');
   const db = ouvrirBase(fichierBase);
   const registre = chargerRegistre(db, definitions, (m) => log.erreur(m));
+  const pret: { moteur?: Moteur } = {};
+  const registreCourant = (): Registry => pret.moteur?.registre ?? registre;
+  const trace = new Trace({
+    niveau: () =>
+      Math.min(2, Math.max(0, getNumber(registreCourant(), 'debug.niveau_trace'))) as NiveauTrace,
+    taille: () => getNumber(registreCourant(), 'debug.tampon_taille'),
+  });
   const moteur = new Moteur({
+    trace,
     db,
     fichierBase: enMemoire ? null : fichierBase,
     dossierCopies: join(options.dataDir, 'sauvegardes'),
@@ -103,6 +113,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     maintenant: now,
     log,
   });
+  pret.moteur = moteur;
   const lire = (id: string): number => getNumber(moteur.registre, id);
 
   const comptes = new Comptes(
@@ -173,6 +184,8 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
   );
 
   const sockets = new Map<WebSocket, number>();
+  /** Administrateurs abonnés au flux de trace, avec le dernier événement qui leur a été envoyé. */
+  const abonnesDebug = new Map<WebSocket, number>();
   /** Jeton de session de chaque connexion : la session est revérifiée à chaque intention. */
   const jetons = new Map<WebSocket, string>();
   const joueursConnectes = (): number => new Set(sockets.values()).size;
@@ -197,6 +210,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     limiteCreation,
     joueursConnectes,
     fermerConnexions,
+    trace,
   });
 
   /** Sauvegarde téléchargeable (admin) : copie cohérente et datée de la base, envoyée telle quelle. */
@@ -306,9 +320,16 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     wss.handleUpgrade(req, socket, head, (ws) => {
       sockets.set(ws, compte.id);
       jetons.set(ws, jeton);
+      trace.serveur('joueur', 'ws_connexion', `Connexion WebSocket : ${compte.nom}`, {
+        detail: { compte: compte.id, role: compte.role, connectes: joueursConnectes() },
+      });
       ws.on('close', () => {
         sockets.delete(ws);
         jetons.delete(ws);
+        abonnesDebug.delete(ws);
+        trace.serveur('joueur', 'ws_deconnexion', `Déconnexion WebSocket : ${compte.nom}`, {
+          detail: { compte: compte.id, connectes: joueursConnectes() },
+        });
       });
       ws.on('error', () => ws.terminate());
       ws.on('message', (data, isBinary) => {
@@ -316,6 +337,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
         const message = parseClientMessage(rawDataToString(data));
         if (message?.type === 'ping') send(ws, { type: 'pong' });
         else if (message?.type === 'intention') intention(ws, message.id, message.intention);
+        else if (message?.type === 'debug') abonnerDebug(ws, message.abonne);
       });
       envoyerEtatInitial(ws, compte);
     });
@@ -357,6 +379,56 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     for (const [client, id] of sockets) if (id === compteId) send(client, message);
   };
 
+  /** Abonnement au flux de trace : la session est revérifiée côté serveur, seul un administrateur est servi. */
+  const abonnerDebug = (ws: WebSocket, abonne: boolean): void => {
+    const compte = comptes.compteDeSession(jetons.get(ws));
+    if (compte === null) {
+      ws.terminate();
+      return;
+    }
+    if (compte.role !== 'admin') {
+      trace.serveur(
+        'joueur',
+        'debug_refuse',
+        `Abonnement Debug refusé : ${compte.nom} n’est pas administrateur`,
+        {
+          gravite: 'avertissement',
+          detail: { compte: compte.id },
+        },
+      );
+      return;
+    }
+    if (!abonne) {
+      abonnesDebug.delete(ws);
+      return;
+    }
+    abonnesDebug.set(ws, trace.dernier);
+    send(ws, {
+      type: 'debug',
+      evenements: trace.recents(lire('debug.page_historique')),
+      etat: trace.etat(),
+    });
+  };
+
+  const diffuserDebug = (): void => {
+    for (const [ws, dernier] of abonnesDebug) {
+      if (ws.readyState !== ws.OPEN) {
+        abonnesDebug.delete(ws);
+        continue;
+      }
+      const evenements = trace.depuis(dernier, lire('debug.lot_diffusion'));
+      const etat = trace.etat();
+      if (evenements.length === 0 && dernier === etat.dernierId) continue;
+      abonnesDebug.set(
+        ws,
+        evenements.length > 0
+          ? (evenements[evenements.length - 1] as { id: number }).id
+          : etat.dernierId,
+      );
+      send(ws, { type: 'debug', evenements, etat });
+    }
+  };
+
   const intention = (ws: WebSocket, id: number, demande: Parameters<Jeu['traiter']>[1]): void => {
     // La session doit rester valide : une session fermée ou un compte désactivé n'agit plus.
     const compte = comptes.compteDeSession(jetons.get(ws));
@@ -365,6 +437,19 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       return;
     }
     const reponse = jeu.traiter(compte, demande);
+    trace.serveur(
+      'joueur',
+      reponse.ok ? 'intention_acceptee' : 'intention_refusee',
+      `${compte.nom} : « ${demande.action} » ${reponse.ok ? 'acceptée' : `refusée (${reponse.erreur})`}`,
+      {
+        gravite: reponse.ok ? 'info' : 'avertissement',
+        detail: {
+          compte: compte.id,
+          intention: demande,
+          ...(reponse.ok ? { message: reponse.message } : { erreur: reponse.erreur }),
+        },
+      },
+    );
     if (!reponse.ok) {
       send(ws, { type: 'accuse', id, ok: false, erreur: reponse.erreur });
       return;
@@ -386,6 +471,11 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
   let dernierFlux = '';
   let dernieresRegles = '';
   moteur.surTick = (): void => {
+    try {
+      diffuserDebug();
+    } catch (erreur) {
+      log.erreur(`Debug : diffusion impossible : ${String(erreur)}`);
+    }
     try {
       historique.apresTick(moteur.etat, moteur.parametres);
     } catch (erreur) {

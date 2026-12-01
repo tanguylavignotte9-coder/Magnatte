@@ -39,3 +39,12 @@ export {
 } from './bench/arret.js';
 export { construireFret, offresDuMode, evaluerOffre } from './negociants.js';
 export { videDepuis } from './negociants.js';
+export {
+  configurerTrace,
+  niveauDeTrace,
+  traceInstallee,
+  veutTracer,
+  tracer,
+  type ConfigurationTrace,
+  type SortieTrace,
+} from './trace.js';

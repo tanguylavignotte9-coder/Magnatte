@@ -13,6 +13,7 @@ import {
   lireConditions,
   rapportMarkdown,
 } from '@magnatte/simulation';
+import { installerTraceFichier } from './trace-fichier.js';
 
 function option(nom: string, defaut: string): string {
   const i = process.argv.indexOf(`--${nom}`);
@@ -77,6 +78,7 @@ if (depuis !== '') {
 const conditions = lireConditions(option('arret-si', ''));
 const etatTous = Number(option('etat-tous', '3'));
 mkdirSync(dossier, { recursive: true });
+const finTrace = installerTraceFichier();
 const resultat = lancerBanc(compilerParams(registre.values), {
   seuils: { ...SEUILS_MESURE, accelerationCroissance: acceleration },
   graines,
@@ -98,6 +100,7 @@ const resultat = lancerBanc(compilerParams(registre.values), {
   },
   surProgres: (m) => console.log(`  ${m}`),
 });
+finTrace();
 const maintenant = new Date();
 for (const a of resultat.arrets)
   console.log(

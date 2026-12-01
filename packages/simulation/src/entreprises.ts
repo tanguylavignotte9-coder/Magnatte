@@ -11,6 +11,7 @@ import { next, nextInt, shuffle, type RngState } from './rng.js';
 import { retirerVehicule } from './societes.js';
 import type { Params } from './params.js';
 import { estSaPhase } from './phases.js';
+import { tracer, veutTracer } from './trace.js';
 import { TICKS_PAR_JOUR, type Carte, type Etat, type Producteur, type Societe } from './types.js';
 
 /** Un emplacement où une entreprise simulée peut produire : un lieu et un bien (mêmes règles qu'à la génération du monde). */
@@ -110,6 +111,12 @@ export function creerEntrepriseSimulee(
     rendement: 0,
   };
   s.societes.push(societe);
+  if (veutTracer(1, id))
+    tracer(s, 'entreprise', 'fondation', 1, `Fondation de ${societe.nom} (${secteur})`, {
+      acteurId: id,
+      lieuId: siege,
+      detail: { secteur, capital: Math.round(tresorerie) },
+    });
   return societe;
 }
 
@@ -189,7 +196,7 @@ export function prelever(societe: Societe, montant: number): void {
  * Diagnostic : cause apparente de la faillite d'un producteur, d'après l'état de ses marchés locaux au moment de la
  * chute (intrants rares, intrants chers, produit bradé, autre). Compteurs seulement, aucune incidence sur le jeu.
  */
-function classerFailliteProducteur(s: Etat, p: Params, societe: Societe): void {
+function classerFailliteProducteur(s: Etat, p: Params, societe: Societe): string {
   const g = p.biens.length;
   const sites = s.producteurs.filter((f) => f.societe === societe.id);
   let rares = false;
@@ -207,11 +214,39 @@ function classerFailliteProducteur(s: Etat, p: Params, societe: Societe): void {
   else if (chers) s.compteurs.faillProdIntrantsChers++;
   else if (bas) s.compteurs.faillProdProduitBas++;
   else s.compteurs.faillProdAutre++;
+  return rares ? 'intrants rares' : chers ? 'intrants chers' : bas ? 'produit bradé' : 'autre';
 }
 
 /** Faillite d'une entreprise simulée : elle disparaît, ses sites se libèrent, ses véhicules sont retirés. */
-export function faillite(s: Etat, societe: Societe, p: Params): void {
-  if (societe.secteur !== 'transport') classerFailliteProducteur(s, p, societe);
+export function faillite(s: Etat, societe: Societe, p: Params, type = 'faillite'): void {
+  const cause =
+    societe.secteur !== 'transport' ? classerFailliteProducteur(s, p, societe) : 'déficit prolongé';
+  if (veutTracer(1, societe.id))
+    tracer(
+      s,
+      'entreprise',
+      type,
+      1,
+      `${type === 'faillite' ? 'Faillite' : 'Fermeture'} de ${societe.nom} : ${cause}`,
+      {
+        acteurId: societe.id,
+        gravite: type === 'faillite' ? 'avertissement' : 'info',
+        detail: {
+          cause,
+          secteur: societe.secteur,
+          ageJours: Math.round((s.tick - societe.creeTick) / TICKS_PAR_JOUR),
+          tresorerie: Math.round(societe.tresorerie),
+          sites: s.producteurs
+            .filter((f) => f.societe === societe.id)
+            .map((f) => ({
+              lieu: s.carte.lieux[f.lieu].nom,
+              bien: BIENS[f.bien].nom,
+              capacite: Math.round(f.capacite),
+              marge: Math.round(f.marge * 100) / 100,
+            })),
+        },
+      },
+    );
   s.producteurs = s.producteurs.filter((f) => f.societe !== societe.id);
   for (const v of s.vehicules.filter((x) => x.societe === societe.id)) retirerVehicule(s, v);
   societe.etat = 'faillite';
@@ -243,6 +278,20 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
         f.capaciteCible,
         f.capacite + (f.capaciteCible * jours) / p.entreprises.monteeJours,
       );
+      if (veutTracer(2, societe.id, null, f.bien))
+        tracer(
+          s,
+          'entreprise',
+          'montee_en_charge',
+          2,
+          `${societe.nom} : montée en charge de ${BIENS[f.bien].nom}`,
+          {
+            acteurId: societe.id,
+            bienId: f.bien,
+            lieuId: f.lieu,
+            detail: { capacite: f.capacite, cible: f.capaciteCible },
+          },
+        );
       f.revenuJour = 0;
       f.coutJour = 0;
       continue;
@@ -264,6 +313,20 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
           f.capacite += ajout;
           f.capaciteCible += ajout;
           societe.tresorerie -= ajout * prixExtension;
+          if (veutTracer(2, societe.id, null, f.bien))
+            tracer(
+              s,
+              'entreprise',
+              'investissement',
+              2,
+              `${societe.nom} : investissement de ${Math.round(ajout)} sur ${BIENS[f.bien].nom}`,
+              {
+                acteurId: societe.id,
+                bienId: f.bien,
+                lieuId: f.lieu,
+                detail: { ajout, capacite: f.capacite, marge: f.marge },
+              },
+            );
         }
       } else if (f.marge < p.seuilDesinvestissement) {
         const retrait = Math.max(
@@ -277,14 +340,55 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
         f.capacite -= retrait;
         f.capaciteCible -= retrait;
         societe.tresorerie += retrait * prixExtension * p.batiment.revente;
+        if (retrait > 0 && veutTracer(2, societe.id, null, f.bien))
+          tracer(
+            s,
+            'entreprise',
+            'desinvestissement',
+            2,
+            `${societe.nom} : désinvestissement de ${Math.round(retrait)} sur ${BIENS[f.bien].nom}`,
+            {
+              acteurId: societe.id,
+              bienId: f.bien,
+              lieuId: f.lieu,
+              detail: { retrait, capacite: f.capacite, marge: f.marge },
+            },
+          );
       }
     }
+    if (veutTracer(2, societe.id, null, f.bien))
+      tracer(s, 'production', 'site_bilan', 2, `${societe.nom} : bilan de ${BIENS[f.bien].nom}`, {
+        acteurId: societe.id,
+        bienId: f.bien,
+        lieuId: f.lieu,
+        detail: {
+          capacite: f.capacite,
+          revenu: Math.round(f.revenuJour),
+          cout: Math.round(f.coutJour),
+          margeLissee: f.marge,
+          tresorerie: Math.round(societe.tresorerie),
+        },
+      });
     f.revenuJour = 0;
     f.coutJour = 0;
   }
   const reserve = e.reserveJours * coutPleineCapacite;
-  if (societe.tresorerie > reserve)
-    prelever(societe, (societe.tresorerie - reserve) * e.partPrelevement);
+  if (societe.tresorerie > reserve) {
+    const part = (societe.tresorerie - reserve) * e.partPrelevement;
+    prelever(societe, part);
+    if (veutTracer(2, societe.id))
+      tracer(
+        s,
+        'production',
+        'reserve_proprietaire',
+        2,
+        `${societe.nom} : prélèvement du propriétaire`,
+        {
+          acteurId: societe.id,
+          detail: { prelevement: Math.round(part), reserve: Math.round(reserve) },
+        },
+      );
+  }
   if (societe.tresorerie >= 0) societe.deficitDepuis = null;
   else if (societe.deficitDepuis === null) societe.deficitDepuis = s.tick;
   else if (s.tick - societe.deficitDepuis >= e.faillite) faillite(s, societe, p);
