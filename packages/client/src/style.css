@@ -1135,6 +1135,15 @@ body.jeu-actif {
 .vue-large {
   max-width: 64rem;
 }
+/* Sur PC, les écrans d'analyse occupent toute la largeur disponible. */
+@media (min-width: 64rem) {
+  .vue-large {
+    max-width: none;
+  }
+  .vue-large .graphique-svg {
+    max-height: 24rem;
+  }
+}
 .sous-nav {
   display: flex;
   gap: 0.25rem;
@@ -1362,10 +1371,10 @@ th[aria-sort='descending'] .tri::after {
     grid-column: 1 / span 2;
   }
   .tb-flux {
-    grid-column: 3 / span 2;
+    grid-column: 3 / span 1;
   }
   .tb-classements {
-    grid-column: 5 / span 2;
+    grid-column: 4 / span 3;
   }
   .tb-panneau {
     display: flex;
@@ -1416,13 +1425,23 @@ th[aria-sort='descending'] .tri::after {
     gap: 0.4rem;
   }
   .tb-corps .chiffres {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
     gap: 0.3rem;
     margin: 0.2rem 0;
   }
   .tb-corps .chiffres > div {
+    min-width: 0;
     padding: 0.25rem 0.4rem;
     font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+  .tb-corps table {
+    width: 100%;
+    font-size: 0.78rem;
+  }
+  .tb-corps table th {
+    font-size: 0.72rem;
+    line-height: 1.1;
   }
   .tb-corps .grand {
     font-size: 1rem;
@@ -1652,23 +1671,23 @@ th[aria-sort='descending'] .tri::after {
 
 /* Flotte et société : sur PC, les cartes se rangent en colonnes au lieu d'une pile étroite. */
 @media (min-width: 64rem) {
-  .vue:has(> .cartes),
-  .vue:has(.vehicule-carte) {
+  .vue:not(.vue-large):has(> .cartes),
+  .vue:not(.vue-large):has(.vehicule-carte) {
     max-width: 90rem;
   }
   .vue .cartes {
     grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
     align-items: start;
   }
-  .vue:has(.chiffres) {
+  .vue:not(.vue-large):has(.chiffres) {
     max-width: 70rem;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.4rem 1.5rem;
     align-content: start;
   }
-  .vue:has(.chiffres) > h2,
-  .vue:has(.chiffres) > .chiffres {
+  .vue:not(.vue-large):has(.chiffres) > h2,
+  .vue:not(.vue-large):has(.chiffres) > .chiffres {
     grid-column: 1 / -1;
   }
 }
