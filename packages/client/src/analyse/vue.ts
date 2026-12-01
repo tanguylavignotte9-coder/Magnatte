@@ -5,6 +5,7 @@ import { ecranClassements } from './classements.js';
 import { ecranFlux } from './flux.js';
 import { ecranIndices } from './indices.js';
 import { ecranOffre } from './offre.js';
+import { ecranPopulations } from './populations.js';
 import { ecranPrix } from './prix.js';
 import { REQUETE_LARGE, tableauDeBord } from './tableau-de-bord.js';
 
@@ -14,6 +15,7 @@ const ECRANS = [
   { cle: 'indices', titre: 'Indices' },
   { cle: 'offre', titre: 'Offre et demande' },
   { cle: 'flux', titre: 'Flux' },
+  { cle: 'populations', titre: 'Populations' },
   { cle: 'classements', titre: 'Classements' },
   { cle: 'comparateur', titre: 'Comparateur' },
 ] as const;
@@ -35,6 +37,8 @@ export function vueAnalyses(jeu: Jeu, sous: string, versLieu: (lieu: number) => 
         return ecranOffre(jeu);
       case 'flux':
         return ecranFlux(jeu);
+      case 'populations':
+        return ecranPopulations();
       case 'classements':
         return ecranClassements(jeu);
       case 'comparateur':

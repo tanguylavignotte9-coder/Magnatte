@@ -138,6 +138,14 @@ export const MIGRATIONS_BASE: readonly string[] = [
     visite_faite INTEGER NOT NULL DEFAULT 0
   );
   `,
+  `
+  CREATE TABLE hist_population (
+    jour INTEGER NOT NULL,
+    lieu INTEGER NOT NULL,
+    habitants REAL NOT NULL,
+    PRIMARY KEY (jour, lieu)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 /** Exécute `fn` dans une transaction : tout est écrit, ou rien. Réentrant. */

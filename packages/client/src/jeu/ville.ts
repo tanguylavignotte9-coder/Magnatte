@@ -152,6 +152,33 @@ function ecartsDepuis(
   return resultats.sort((a, b) => b.pourcent - a.pourcent).slice(0, 5);
 }
 
+const LIBELLES_TENDANCE = {
+  croissance: '↗ en croissance',
+  stable: '→ stable',
+  declin: '↘ en déclin',
+} as const;
+
+/** Population d'une ville : habitants, tendance (croissance, stable, déclin) et petite courbe d'évolution. */
+function blocPopulation(lieu: number): HTMLElement {
+  const bloc = h('p', {}, h('strong', {}, 'Population : '), 'chargement…');
+  void api
+    .ville(lieu, '30j')
+    .then((r) => {
+      const pop = r.populationVille;
+      if (pop === null) {
+        bloc.replaceChildren();
+        return;
+      }
+      bloc.replaceChildren(
+        h('strong', {}, 'Population : '),
+        `${entier(pop.habitants)} habitants (${LIBELLES_TENDANCE[pop.tendance]}, ${pourcentSigne(pop.tauxAnnuel * 100)} par an à ce rythme ; départ ${entier(pop.initiale)}) `,
+        miniCourbe(r.population),
+      );
+    })
+    .catch(() => bloc.replaceChildren());
+  return bloc;
+}
+
 /** Analyse de base d'un lieu : indice de prix, extrêmes, échanges avec le reste du monde, écarts, production. */
 function analyse(jeu: Jeu, lieu: number): HTMLElement {
   const monde = jeu.etat.monde;
@@ -170,6 +197,7 @@ function analyse(jeu: Jeu, lieu: number): HTMLElement {
   const ecarts = ecartsDepuis(jeu, lieu);
   const produits = monde.producteurs.filter((p) => p.lieu === lieu);
   const echanges = h('p', { class: 'aide' }, 'Échanges avec le reste du monde : chargement…');
+  const populationBloc = blocPopulation(lieu);
   const production = h('span', {}, produits.map((p) => BIENS[p.bien]?.nom ?? '').join(', ') || '—');
   void api
     .ville(lieu, '7j')
@@ -196,6 +224,7 @@ function analyse(jeu: Jeu, lieu: number): HTMLElement {
       echanges.textContent = 'Échanges avec le reste du monde : indisponibles.';
     });
   zone.append(
+    populationBloc,
     h(
       'p',
       {},
@@ -206,7 +235,7 @@ function analyse(jeu: Jeu, lieu: number): HTMLElement {
     h('p', {}, h('strong', {}, 'Les moins chers : '), extremes(rapports.slice(-3).reverse())),
     echanges,
     h('p', {}, h('strong', {}, 'Production locale : '), production),
-    entreprisesDeLaVille(lieu),
+    entreprisesDeLaVille(jeu, lieu),
     h('strong', {}, 'Écarts rentables au départ'),
     ecarts.length === 0
       ? h('p', { class: 'aide' }, 'Aucun écart rentable depuis ce lieu pour le moment.')

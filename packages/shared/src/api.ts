@@ -97,8 +97,19 @@ export interface MarcheLieu {
   prixBase: number;
 }
 
+/** Population d'une ville : habitants actuels et initiaux, tendance du moment. */
+export interface PopulationVille {
+  habitants: number;
+  initiale: number;
+  /** Taux de croissance annuel équivalent du moment (fraction). */
+  tauxAnnuel: number;
+  tendance: 'croissance' | 'stable' | 'declin';
+}
+
 export interface LieuDetail extends LieuResume {
   marches: MarcheLieu[];
+  /** `null` pour un lieu qui n'est pas une ville. */
+  population: PopulationVille | null;
 }
 
 export const NOM_COOKIE_SESSION = 'magnatte_session';
@@ -179,6 +190,10 @@ export interface ReponseVille {
   lieu: number;
   periode: Periode;
   jours: number;
+  /** Population actuelle et tendance (`null` hors des villes). */
+  populationVille: PopulationVille | null;
+  /** Habitants de la ville (échantillon journalier, dernier point = maintenant) ; vide hors des villes. */
+  population: number[];
   biens: {
     bien: string;
     prix: number[];
@@ -187,6 +202,24 @@ export interface ReponseVille {
     imports: number;
     exports: number;
   }[];
+}
+
+/** Évolution de la population d'une ville sur la période. */
+export interface EvolutionVille {
+  lieu: number;
+  nom: string;
+  type: string;
+  habitants: number;
+  initiale: number;
+  /** Variation sur la période (fraction). */
+  evolution: number;
+  serie: number[];
+}
+
+export interface ReponsePopulations {
+  periode: Periode;
+  jours: number;
+  villes: EvolutionVille[];
 }
 
 export interface FluxPaire {
@@ -265,6 +298,8 @@ export type TailleEntreprise = 'petite' | 'moyenne' | 'grande' | 'tres_grande';
  */
 export interface EntrepriseResume {
   id: number;
+  /** Tick de la création (converti par le client en date de Paris). */
+  creeTick: number;
   nom: string;
   genre: 'joueur' | 'simule';
   /** Nom du joueur (selon son réglage de confidentialité) ou de la personne fictive propriétaire. */
@@ -292,8 +327,6 @@ export interface SiteAnnuaire {
 }
 
 export interface EntrepriseFiche extends EntrepriseResume {
-  /** Jour de la création, en tick de jeu (converti par le client en date de Paris). */
-  creeTick: number;
   /** Tick de la faillite pour une entreprise disparue, `null` sinon. */
   finTick: number | null;
   sites: SiteAnnuaire[];

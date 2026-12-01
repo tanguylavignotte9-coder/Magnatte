@@ -11,7 +11,17 @@ import {
 import { ouvrirBase, type Base } from './db.js';
 import { ErreurMetier } from './erreurs.js';
 import { Historique } from './historique.js';
-import { bilans, flux, indices, lireBien, lireLieux, lirePeriode, series } from './statistiques.js';
+import {
+  bilans,
+  flux,
+  indices,
+  lireBien,
+  lireLieux,
+  lirePeriode,
+  populations,
+  series,
+  ville,
+} from './statistiques.js';
 
 const p = paramsParDefaut();
 let db: Base;
@@ -197,5 +207,32 @@ describe('paramètres des requêtes', () => {
     expect(() => lireLieux('99', 27)).toThrow(/Lieu inconnu/);
     expect(() => lireLieux('a', 27)).toThrow(/Lieu inconnu/);
     expect(() => lireLieux('-1', 27)).toThrow(/Lieu inconnu/);
+  });
+});
+
+describe('historique : populations des villes', () => {
+  it('enregistre la population de chaque ville une fois par jour et la sert en série, classement compris', () => {
+    const etat = creerMonde(1, p, 0);
+    // Une ville croît franchement pendant que le monde avance de deux jours.
+    const id = etat.carte.lieux.findIndex((l) => l.type === 'ville');
+    avancer(etat, 2 * TICKS_PAR_JOUR);
+    (etat.populations[id] as { habitants: number }).habitants *= 1.5;
+    const nbVilles = etat.carte.lieux.filter(
+      (l) => l.type !== 'mine' && (etat.populations[l.id]?.initiale ?? 0) > 0,
+    ).length;
+    const jours = db.prepare('SELECT count(*) AS n FROM hist_population').get() as { n: number };
+    expect(jours.n).toBe(2 * nbVilles);
+    const r = populations(db, etat, 'tout');
+    expect(r.villes).toHaveLength(nbVilles);
+    const evolue = r.villes.find((v) => v.lieu === id);
+    expect(evolue?.evolution).toBeGreaterThan(0.4);
+    expect(evolue?.habitants).toBe(Math.round((etat.populations[id]?.habitants ?? 0) * 1000));
+    expect(r.villes.every((v) => v.serie.length <= 60)).toBe(true);
+    const fiche = ville(db, etat, p, id, 'tout');
+    expect(fiche.population.length).toBeGreaterThan(1);
+    expect(fiche.populationVille?.tendance).toBeDefined();
+    const site = etat.carte.lieux.findIndex((l) => l.type === 'mine');
+    expect(ville(db, etat, p, site, 'tout').population).toEqual([]);
+    expect(ville(db, etat, p, site, 'tout').populationVille).toBeNull();
   });
 });

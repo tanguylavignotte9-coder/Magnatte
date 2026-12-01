@@ -20,7 +20,7 @@ export const onglet: Onglet = (conteneur) => {
     if (courant === null) return;
     lire<LieuDetail>(`/api/admin/monde/${courant}`)
       .then((lieu) => {
-        titre.textContent = `${lieu.nom} (${TYPES[lieu.type] ?? lieu.type.replace(/_/g, ' ')})${lieu.habitants > 0 ? `, ${nombre(lieu.habitants)} habitants` : ''}`;
+        titre.textContent = `${lieu.nom} (${TYPES[lieu.type] ?? lieu.type.replace(/_/g, ' ')})${lieu.population !== null ? `, ${nombre(lieu.habitants)} habitants (départ ${nombre(lieu.population.initiale)}, ${lieu.population.tendance === 'croissance' ? 'en croissance' : lieu.population.tendance === 'declin' ? 'en déclin' : 'stable'})` : ''}`;
         corps.replaceChildren(
           ...lieu.marches.map((m) => {
             const ecart = m.prixBase > 0 ? (m.prix / m.prixBase - 1) * 100 : 0;

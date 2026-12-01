@@ -116,6 +116,7 @@ function resume(c: ContexteAnnuaire, x: Societe, k: Comptes): EntrepriseResume {
   const siegeId = x.siege ?? sites[0]?.lieuId ?? null;
   return {
     id: x.id,
+    creeTick: x.creeTick,
     nom: x.nom,
     genre: x.genre,
     proprietaire: proprietaireAffiche(c, x),
@@ -224,7 +225,6 @@ export function ficheEntreprise(c: ContexteAnnuaire, id: number): EntrepriseFich
   const r = resume(c, x, k);
   return {
     ...r,
-    creeTick: x.creeTick,
     finTick: x.finTick,
     sites: (k.sitesParSociete.get(x.id) ?? []).map(({ lieuId, lieu, type, bien }) => ({
       lieuId,

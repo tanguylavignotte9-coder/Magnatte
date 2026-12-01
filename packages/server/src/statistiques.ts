@@ -8,11 +8,14 @@ import {
   variationPourcent,
   volatilite,
   type BilanLieu,
+  type EvolutionVille,
   type FluxPaire,
+  type PopulationVille,
   type Periode,
   type ReponseBilans,
   type ReponseFlux,
   type ReponseIndices,
+  type ReponsePopulations,
   type ReponseSeries,
   type ReponseVille,
   type SerieMarche,
@@ -27,6 +30,7 @@ export const MAX_POINTS_SERIE = 300;
 export const MAX_POINTS_INDICE = 90;
 export const MAX_PAIRES_FLUX = 40;
 export const MAX_POINTS_VILLE = 24;
+export const MAX_POINTS_POPULATION = 60;
 
 const arrondi = (x: number, d = 2): number => {
   const f = 10 ** d;
@@ -401,6 +405,57 @@ function seriesTotales(
   };
 }
 
+/** Population d'une ville : habitants, tendance du moment (`null` hors des villes). */
+export function populationVille(etat: Etat, p: Params, id: number): PopulationVille | null {
+  const lieu = etat.carte.lieux[id];
+  const pop = etat.populations[id];
+  if (lieu === undefined || pop === undefined || !estVille(lieu)) return null;
+  const c = p.croissance;
+  return {
+    habitants: Math.round(pop.habitants * 1000),
+    initiale: Math.round(pop.initiale * 1000),
+    tauxAnnuel: Math.pow(1 + pop.taux, 365) - 1,
+    tendance:
+      pop.taux > 0.1 * c.tauxMax
+        ? 'croissance'
+        : pop.taux < -0.1 * c.declinMax
+          ? 'declin'
+          : 'stable',
+  };
+}
+
+/** Série de population d'une ville sur la période (échantillons journaliers, dernier point = maintenant). */
+function seriePopulation(db: Base, etat: Etat, lieu: number, debut: number, max: number): number[] {
+  const lignes = db
+    .prepare('SELECT habitants FROM hist_population WHERE lieu = ? AND jour >= ? ORDER BY jour')
+    .all(lieu, Math.floor(debut / TICKS_PAR_JOUR)) as unknown as { habitants: number }[];
+  const valeurs = [...lignes.map((l) => l.habitants), etat.populations[lieu]?.habitants ?? 0];
+  return decimer(
+    valeurs.map((_, i) => i),
+    max,
+  ).map((i) => valeurs[i] as number);
+}
+
+/** Évolution des populations de toutes les villes sur la période (classement et courbes). */
+export function populations(db: Base, etat: Etat, periode: Periode): ReponsePopulations {
+  const debut = debutFenetre(etat, periode);
+  const villes: EvolutionVille[] = etat.carte.lieux.filter(estVille).map((l) => {
+    const pop = etat.populations[l.id] ?? { habitants: 0, initiale: 0 };
+    const serie = seriePopulation(db, etat, l.id, debut, MAX_POINTS_POPULATION);
+    const premier = serie[0] as number;
+    return {
+      lieu: l.id,
+      nom: l.nom,
+      type: l.type,
+      habitants: Math.round(pop.habitants * 1000),
+      initiale: Math.round(pop.initiale * 1000),
+      evolution: premier > 0 ? (serie[serie.length - 1] as number) / premier - 1 : 0,
+      serie: serie.map((x) => Math.round(x * 1000)),
+    };
+  });
+  return { periode, jours: arrondi(Math.max(0, etat.tick - debut) / TICKS_PAR_JOUR), villes };
+}
+
 /** Fiche d'un lieu : pour chaque bien, une mini-courbe de prix et les bilans de la période. */
 export function ville(
   db: Base,
@@ -424,6 +479,10 @@ export function ville(
     lieu,
     periode,
     jours,
+    populationVille: populationVille(etat, p, lieu),
+    population: estVille(etat.carte.lieux[lieu] as Etat['carte']['lieux'][number])
+      ? seriePopulation(db, etat, lieu, debut, MAX_POINTS_VILLE).map((x) => Math.round(x * 1000))
+      : [],
     biens: BIENS.map((b, bien) => {
       const l = parBien.get(bien) ?? [];
       const m = etat.marches[lieu * g + bien];

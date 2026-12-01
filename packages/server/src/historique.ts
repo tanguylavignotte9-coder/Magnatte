@@ -1,5 +1,5 @@
 import type { Etat, Params } from '@magnatte/simulation';
-import { TICKS_PAR_JOUR } from '@magnatte/simulation';
+import { TICKS_PAR_JOUR, estVille } from '@magnatte/simulation';
 import { transaction, type Base } from './db.js';
 import { journaliser } from './journal.js';
 
@@ -32,7 +32,24 @@ export class Historique {
     this.noterExpeditions(etat);
     const periode = Math.max(1, Math.round(this.reglages.periode()));
     if (etat.tick % periode === 0) this.echantillonner(etat, p);
-    if (etat.tick % TICKS_PAR_JOUR === 0) this.compacter(etat.tick);
+    if (etat.tick % TICKS_PAR_JOUR === 0) {
+      this.echantillonnerPopulations(etat);
+      this.compacter(etat.tick);
+    }
+  }
+
+  /** Population de chaque ville, une fois par jour de jeu. */
+  echantillonnerPopulations(etat: Etat): void {
+    const jour = Math.floor(etat.tick / TICKS_PAR_JOUR);
+    transaction(this.db, () => {
+      const requete = this.db.prepare(
+        'INSERT OR REPLACE INTO hist_population (jour, lieu, habitants) VALUES (?, ?, ?)',
+      );
+      etat.carte.lieux.forEach((l, i) => {
+        const pop = etat.populations[i];
+        if (estVille(l) && pop !== undefined) requete.run(jour, i, pop.habitants);
+      });
+    });
   }
 
   echantillonner(etat: Etat, p: Params): void {
@@ -74,7 +91,7 @@ export class Historique {
         .run(seuil);
       this.db.prepare('DELETE FROM hist_marche WHERE tick < ?').run(limite);
       const jourLimite = Math.floor(limite / TICKS_PAR_JOUR);
-      for (const table of ['hist_flux', 'hist_flux_liaison', 'hist_flux_joueur'])
+      for (const table of ['hist_flux', 'hist_flux_liaison', 'hist_flux_joueur', 'hist_population'])
         this.db.prepare(`DELETE FROM ${table} WHERE jour < ?`).run(jourLimite);
     });
   }
@@ -131,7 +148,7 @@ export class Historique {
     transaction(this.db, () => {
       this.db.prepare('DELETE FROM hist_marche WHERE tick > ?').run(etat.tick);
       const jour = Math.floor(etat.tick / TICKS_PAR_JOUR);
-      for (const table of ['hist_flux', 'hist_flux_liaison', 'hist_flux_joueur'])
+      for (const table of ['hist_flux', 'hist_flux_liaison', 'hist_flux_joueur', 'hist_population'])
         this.db.prepare(`DELETE FROM ${table} WHERE jour > ?`).run(jour);
     });
     this.dernierIdExpedition = etat.prochainIdExpedition - 1;
@@ -140,7 +157,13 @@ export class Historique {
   /** Nouvelle partie : tout l'historique est effacé. */
   vider(acteur: string, maintenant: number): void {
     transaction(this.db, () => {
-      for (const table of ['hist_marche', 'hist_flux', 'hist_flux_liaison', 'hist_flux_joueur'])
+      for (const table of [
+        'hist_marche',
+        'hist_flux',
+        'hist_flux_liaison',
+        'hist_flux_joueur',
+        'hist_population',
+      ])
         this.db.exec(`DELETE FROM ${table}`);
       journaliser(this.db, maintenant, 'historique_vide', acteur, {});
     });

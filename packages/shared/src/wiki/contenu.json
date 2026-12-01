@@ -72,7 +72,7 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Le stock cible couvre {{economie.jours_couverture}} du flux de référence du marché : les habitants et leur panier, plus les intrants consommés et la production des sites installés sur place. Quand le stock est égal à la cible, le prix est celui de base. Près de la cible, le prix vaut le prix de base multiplié par le rapport stock sur cible, élevé à la puissance moins {{economie.sensibilite_prix}} : la courbe est douce, un camion plein ne bouscule pas un marché moyen. Quand le stock s’éloigne de plus de {{economie.zone_douce}} fois de sa cible (dans un sens ou dans l’autre), la pente se raidit à {{economie.sensibilite_loin}} : les pénuries et les surplus profonds se paient cher, sans jamais sortir des bornes. Un marché sans activité propre est calculé comme s’il avait un flux de référence d’au moins {{economie.stock_cible_min}} unités par jour, pour ne pas être nerveux par construction."
+          "texte": "Le stock cible couvre {{economie.jours_couverture}} du flux de référence du marché : les habitants actuels (leur nombre évolue : voir [[croissance-villes|la croissance des villes]]) et leur panier, plus les intrants consommés et la production des sites installés sur place. Quand le stock est égal à la cible, le prix est celui de base. Près de la cible, le prix vaut le prix de base multiplié par le rapport stock sur cible, élevé à la puissance moins {{economie.sensibilite_prix}} : la courbe est douce, un camion plein ne bouscule pas un marché moyen. Quand le stock s’éloigne de plus de {{economie.zone_douce}} fois de sa cible (dans un sens ou dans l’autre), la pente se raidit à {{economie.sensibilite_loin}} : les pénuries et les surplus profonds se paient cher, sans jamais sortir des bornes. Un marché sans activité propre est calculé comme s’il avait un flux de référence d’au moins {{economie.stock_cible_min}} unités par jour, pour ne pas être nerveux par construction."
         },
         {
           "type": "paragraphe",
@@ -239,6 +239,10 @@
         {
           "type": "paragraphe",
           "texte": "Salaires abstraits, chaque jour : part de main-d’œuvre du bien, multipliée par son prix de base, le volume par jour et un facteur lié à la ville : {{production.batiment_salaire_megalopole}} dans la mégalopole, {{production.batiment_salaire_grande_ville}} dans une grande ville, {{production.batiment_salaire_ville}} dans une ville, {{production.batiment_salaire_site}} sur un site de ressources. Démolir un bâtiment (stocks vides) rend {{production.batiment_revente}} de son prix de construction."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Les bâtiments des joueurs comptent dans l’offre locale : en approvisionnant une ville, vous améliorez la satisfaction de ses habitants et vous l’aidez à croître (voir [[croissance-villes|la croissance des villes]])."
         }
       ]
     },
@@ -366,11 +370,43 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Une entreprise dont la trésorerie reste négative plus de {{entreprises.faillite_jours}} fait faillite : elle disparaît et son emplacement se libère. Un joueur peut y construire normalement ; sinon, chaque jour, un emplacement éligible dont la marge dépasse {{entreprises.creation_marge_min}} peut attirer une nouvelle entreprise (probabilité {{entreprises.creation_probabilite}} par jour, au plus {{entreprises.creation_plafond}} entreprises par emplacement et {{entreprises.creation_max_jour}} fondations par jour), avec un nouveau propriétaire et un capital de départ de {{entreprises.capital_jours}} de coûts."
+          "texte": "Une entreprise dont la trésorerie reste négative plus de {{entreprises.faillite_jours}} fait faillite : elle disparaît et son emplacement se libère. Un joueur peut y construire normalement ; sinon, chaque jour, un emplacement éligible dont la marge dépasse {{entreprises.creation_marge_min}} peut attirer une nouvelle entreprise (probabilité {{entreprises.creation_probabilite}} par jour, au plus {{entreprises.creation_plafond}} entreprises par emplacement et {{entreprises.creation_max_jour}} fondations par jour), avec un nouveau propriétaire et un capital de départ de {{entreprises.capital_jours}} de coûts. Quand la demande d’une ville n’est pas couverte, une entreprise peut aussi se fonder dans toute ville où ce bâtiment est autorisé : voir [[croissance-villes|la croissance des villes]]."
         },
         {
           "type": "paragraphe",
           "texte": "Toutes les entreprises, les vôtres comme les simulées, figurent dans l’[[annuaire|annuaire]]."
+        }
+      ]
+    },
+    {
+      "id": "croissance-villes",
+      "theme": "monde",
+      "titre": "Croissance des villes",
+      "resume": "La population des villes évolue lentement avec la satisfaction de leurs besoins, et de nouvelles entreprises s’installent là où la demande n’est pas couverte.",
+      "blocs": [
+        {
+          "type": "paragraphe",
+          "texte": "Le monde est figé : aucune ville n’apparaît ni ne disparaît. Mais la population de chaque ville est un état qui évolue lentement. Une fois par jour, chaque ville mesure la satisfaction de ses besoins : la couverture de la veille de chaque bien du panier des ménages, pondérée par la valeur du panier, lissée sur {{population.lissage_jours}}. Les prix élevés et les ruptures la font baisser."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Au-dessus de {{population.seuil_satisfaction}} de satisfaction, la ville croît, au plus de {{population.taux_croissance_max}} par jour ; en dessous, elle décline, au plus de {{population.taux_declin_max}} par jour : le déclin est volontairement plus lent que la croissance. La réponse est progressive (sensibilité {{population.sensibilite_croissance}}) et ralentit près des limites : une mégalopole ne dépasse jamais {{population.plafond_megalopole}} sa population de départ ni ne passe sous {{population.plancher_megalopole}}, une grande ville {{population.plafond_grande_ville}} et {{population.plancher_grande_ville}}, une ville {{population.plafond_ville}} et {{population.plancher_ville}}."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Plus une ville grandit, plus elle consomme. Si l’offre ne suit pas (capacités limitées, sites de ressources en nombre fixe), les prix montent, la satisfaction baisse et la croissance s’arrête d’elle-même. Vous pouvez faire croître une ville en l’approvisionnant : vos bâtiments et vos livraisons comptent dans l’offre locale."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Quand la demande locale reste non couverte pendant {{entreprises.demande_duree_jours}} (prix au-dessus de {{entreprises.demande_prix_multiple}} le prix de base, plus de {{entreprises.demande_part_import}} de la consommation importée du reste du monde, ou déficit structurel : la demande de référence dépasse l’offre installée), une entreprise simulée peut se fonder dans toute ville où le bâtiment est autorisé, avec une probabilité de {{entreprises.demande_probabilite}} par jour et au plus {{entreprises.demande_creation_max_jour}} fondations par jour pour le monde. Sa capacité de départ est de {{entreprises.demande_part_deficit}} du déficit local. Les sites de ressources, eux, ne se multiplient pas : leur capacité peut monter jusqu’à son plafond, ce qui borne naturellement la croissance."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Chaque ville compte au plus {{entreprises.demande_plafond_couple}} producteurs d’un même bien, et un nombre de sites proportionnel à sa population ({{entreprises.demande_plafond_ville}} par million d’habitants) ; aucun bien n’attire de nouvelle entreprise si les producteurs en place gagnent moins de {{entreprises.demande_marge_producteurs}} en moyenne."
+        },
+        {
+          "type": "paragraphe",
+          "texte": "Coupe-circuit : la variable « Croissance des villes » ({{population.croissance_active}}) fige tout le monde quand elle est désactivée. La fiche de chaque ville montre sa population, sa tendance et sa courbe ; l’écran Populations des analyses classe les villes par évolution."
         }
       ]
     },

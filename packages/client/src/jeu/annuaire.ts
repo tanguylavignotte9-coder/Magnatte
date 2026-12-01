@@ -329,7 +329,9 @@ export function vueAnnuaire(
 }
 
 /** Entreprises présentes dans une ville (siège ou site), pour la fiche de ville : liens vers l'annuaire. */
-export function entreprisesDeLaVille(lieu: number): HTMLElement {
+export function entreprisesDeLaVille(jeu: Jeu, lieu: number): HTMLElement {
+  const instant = jeu.etat.joueur?.instantMs ?? Date.now();
+  const tick = jeu.etat.joueur?.tick ?? 0;
   const liste = h('ul', { class: 'liste-sites' }, h('li', { class: 'aide' }, 'Chargement…'));
   lire<ReponseAnnuaire>(`/api/annuaire?ville=${lieu}&parPage=50`)
     .then((r) => {
@@ -341,7 +343,7 @@ export function entreprisesDeLaVille(lieu: number): HTMLElement {
                 'li',
                 {},
                 h('a', { href: `#/entreprises/annuaire/${e.id}` }, e.nom),
-                ` — ${e.secteurLibelle}, ${e.tailleLibelle.toLowerCase()}`,
+                ` — ${e.secteurLibelle}, ${e.tailleLibelle.toLowerCase()}, créée le ${dateHeure(instant - (tick - e.creeTick) * 60_000)}`,
               ),
             )),
       );

@@ -213,7 +213,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   /** 8 → 9 : population des villes devenue un état (valeurs initiales par défaut du registre au moment de la migration). */
   8: (brut) => {
     const params = paramsParDefaut();
-    const lieux = ((brut['carte'] as { lieux?: Lieu[] } | undefined)?.lieux ?? []) as Lieu[];
+    const lieux = (brut['carte'] as { lieux?: Lieu[] } | undefined)?.lieux ?? [];
     return {
       ...brut,
       version: 9,

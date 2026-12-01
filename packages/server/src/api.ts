@@ -384,6 +384,16 @@ export function creerApi(
     },
     {
       methode: 'GET',
+      motif: /^\/api\/stats\/populations$/,
+      gestionnaire: async (c) => {
+        limiterStats(c);
+        return Promise.resolve(
+          stats.populations(d.db, d.moteur.etat, stats.lirePeriode(c.parametres.get('periode'))),
+        );
+      },
+    },
+    {
+      methode: 'GET',
       motif: /^\/api\/stats\/indices$/,
       gestionnaire: async (c) => {
         limiterStats(c);
@@ -759,6 +769,7 @@ export function creerApi(
       nom: lieu.nom,
       type: lieu.type,
       habitants: Math.round(habitants(d.moteur.etat, lieu.id) * 1000),
+      population: stats.populationVille(d.moteur.etat, d.moteur.parametres, lieu.id),
       marches: BIENS.map((bien, i) => {
         const marche = d.moteur.etat.marches[id * g + i];
         return {
