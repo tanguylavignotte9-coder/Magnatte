@@ -11,6 +11,7 @@ import {
   type BilanBien,
   type Diagnostic,
   type FailliteNegociant,
+  type FailliteProducteur,
 } from './diagnostic.js';
 
 /** Seuils de lecture des métriques (outil de mesure, pas des règles de jeu). */
@@ -361,6 +362,39 @@ export interface MetriquesGraine {
     /** Entreprises simulées de production à la fin, rapportées au départ. */
     rapportEntreprises: number;
   };
+  /** Producteurs : cycle de vie, marge et utilisation par bien, fenêtres des 30 derniers jours (prompt 10). */
+  producteurs: {
+    registre: FailliteProducteur[];
+    naissancesSemaine: number[];
+    faillitesSemaine: number[];
+    ageMedianFaillite: number;
+    margeMedianeFaillite10j: number;
+    /** Par bien : marge théorique moyenne et utilisation moyenne sur toute la période, puis sur les 30 derniers jours ; importations (part de la consommation) sur les 30 derniers jours. */
+    parBien: {
+      id: string;
+      marge: number;
+      margeFin: number;
+      utilisation: number;
+      utilisationFin: number;
+      importFin: number;
+      importTotal: number;
+      /** Part importée de la consommation, par semaine (renseignée pour les biens importés à plus de 2 % au total). */
+      importSemaines: number[];
+    }[];
+    /** Médiane, sur les biens, de la marge moyenne des 30 derniers jours. */
+    margeMedianeFin: number;
+    /** Plus forte part d'importations (30 derniers jours) parmi les biens consommés. */
+    importMaxFin: { id: string; valeur: number };
+    /** Entreprises de production actives, une dizaine de points. */
+    entreprisesTrajectoire: number[];
+  };
+  /** Flotte : temps des véhicules par mode (chargé, à vide, attente utile, inactif), taille sur les 30 derniers jours. */
+  flotteDetail: {
+    temps: Record<string, { charge: number; vide: number; attente: number; inactif: number }>;
+    variation30: number;
+    min30: number;
+    max30: number;
+  };
   production: {
     capaciteRelativeMoyenne: number;
     auPlafond: number;
@@ -606,6 +640,71 @@ function oscillation(c: Collecteur, etat: Etat, p: Params): MetriquesGraine['osc
   };
 }
 
+const FENETRE = 30;
+const moyenneTab = (t: number[]): number =>
+  t.length > 0 ? t.reduce((a, b) => a + b, 0) / t.length : 0;
+
+/** Variation relative (max − min) / moyenne de la flotte sur les 30 derniers jours. */
+export function variationFenetre(serie: number[]): { variation: number; min: number; max: number } {
+  const w = serie.slice(-FENETRE);
+  if (w.length === 0) return { variation: 0, min: 0, max: 0 };
+  const min = Math.min(...w);
+  const max = Math.max(...w);
+  const m = moyenneTab(w);
+  return { variation: m > 0 ? (max - min) / m : 0, min, max };
+}
+
+function statsProducteurs(d: Diagnostic, p: Params): MetriquesGraine['producteurs'] {
+  const sp = d.producteurs;
+  const colonne = (lignes: number[][], b: number, fin: boolean): number[] =>
+    (fin ? lignes.slice(-FENETRE) : lignes).map((l) => l[b]);
+  const parBien = p.biens.map((bien, b) => {
+    const impF = sp.importJour.slice(-FENETRE).reduce((t, l) => t + l[b], 0);
+    const consoF = sp.consoJour.slice(-FENETRE).reduce((t, l) => t + l[b], 0);
+    const impT = sp.importJour.reduce((t, l) => t + l[b], 0);
+    const consoT = sp.consoJour.reduce((t, l) => t + l[b], 0);
+    return {
+      id: bien.id,
+      marge: moyenneTab(colonne(sp.margeJour, b, false)),
+      margeFin: moyenneTab(colonne(sp.margeJour, b, true)),
+      utilisation: moyenneTab(colonne(sp.utilisationJour, b, false)),
+      utilisationFin: moyenneTab(colonne(sp.utilisationJour, b, true)),
+      importFin: consoF > 0 ? impF / consoF : 0,
+      importTotal: consoT > 0 ? impT / consoT : 0,
+      importSemaines:
+        consoT > 0 && impT / consoT > 0.02
+          ? Array.from({ length: Math.ceil(sp.importJour.length / 7) }, (_, w) => {
+              const i = sp.importJour.slice(w * 7, w * 7 + 7).reduce((t, l) => t + l[b], 0);
+              const c = sp.consoJour.slice(w * 7, w * 7 + 7).reduce((t, l) => t + l[b], 0);
+              return c > 0 ? i / c : 0;
+            })
+          : [],
+    };
+  });
+  const parSemaine = (serie: number[]): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < serie.length; i += 7)
+      out.push(serie.slice(i, i + 7).reduce((a, b) => a + b, 0));
+    return out;
+  };
+  const pire = parBien.reduce(
+    (m, x) => (x.importFin > m.importFin ? x : m),
+    parBien[0] ?? { id: '-', importFin: 0 },
+  );
+  const pas = Math.max(1, Math.floor(sp.entreprisesJour.length / 10));
+  return {
+    registre: sp.registre,
+    naissancesSemaine: parSemaine(sp.naissances),
+    faillitesSemaine: parSemaine(sp.faillites),
+    ageMedianFaillite: mediane(sp.registre.map((r) => r.ageJours)),
+    margeMedianeFaillite10j: mediane(sp.registre.map((r) => r.margeMoyenne10j)),
+    parBien,
+    margeMedianeFin: mediane(parBien.filter((x) => x.utilisation > 0).map((x) => x.margeFin)),
+    importMaxFin: { id: pire.id, valeur: pire.importFin },
+    entreprisesTrajectoire: sp.entreprisesJour.filter((_, i) => i % pas === pas - 1),
+  };
+}
+
 export function calculerMetriques(
   c: Collecteur,
   etat: Etat,
@@ -712,6 +811,28 @@ export function calculerMetriques(
     bilans: bilansPhysiques(etat, p),
     carburant: statsCarburant(dg, jours, p),
     ...statsEntreprises(c, etat, p),
+    producteurs: statsProducteurs(dg, p),
+    flotteDetail: {
+      temps: Object.fromEntries(
+        MODES.map((m) => {
+          const total = Math.max(1, dg.echantillonsUtilisation[m]);
+          const u = dg.utilisation[m];
+          return [
+            m,
+            {
+              charge: u.charge / total,
+              vide: u.vide / total,
+              attente: u.attente / total,
+              inactif: u.inactif / total,
+            },
+          ];
+        }),
+      ),
+      ...(() => {
+        const v = variationFenetre(dg.flotte);
+        return { variation30: v.variation, min30: v.min, max30: v.max };
+      })(),
+    },
     impactCamion: c.impactCamionDepart,
     population: statsPopulation(c, etat, p),
     production: {

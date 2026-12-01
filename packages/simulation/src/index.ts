@@ -31,3 +31,9 @@ export * from './bench/metriques.js';
 export * from './bench/lancer.js';
 export * from './bench/rapport.js';
 export { tauxJournalier, satisfactionBesoins } from './population.js';
+export {
+  lireConditions,
+  SEUILS_ARRET,
+  type ConditionArret,
+  type Instantane,
+} from './bench/arret.js';

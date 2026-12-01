@@ -70,6 +70,21 @@ for (const m of resultat.graines) {
     `  biens collés aux bornes (marchés ordinaires, jours-marchés plafond/plancher) : ${m.prix.biensCollants.map((b) => `${b.id} ${b.haute}/${b.basse}`).join(', ')}`,
   );
   console.log(
+    `  producteurs : faillites ${m.producteurs.registre.length}, âge médian ${m.producteurs.ageMedianFaillite.toFixed(0)} j, marge théorique médiane (10 j avant) ${pct(m.producteurs.margeMedianeFaillite10j)} ; marge médiane des biens sur 30 j ${pct(m.producteurs.margeMedianeFin)} ; camions : chargé ${pct(m.flotteDetail.temps['route']?.charge ?? 0)}, vide ${pct(m.flotteDetail.temps['route']?.vide ?? 0)}, attente ${pct(m.flotteDetail.temps['route']?.attente ?? 0)}, inactif ${pct(m.flotteDetail.temps['route']?.inactif ?? 0)} ; flotte 30 j ${m.flotteDetail.min30}-${m.flotteDetail.max30}`,
+  );
+  console.log(
+    `  par bien (marge/utilisation/import, 30 derniers jours) : ${m.producteurs.parBien.map((x) => `${x.id} ${pct(x.margeFin)}/${pct(x.utilisationFin)}/${pct(x.importFin)}`).join(' ; ')}`,
+  );
+  for (const x of m.producteurs.parBien.filter((y) => y.importSemaines.length > 0))
+    console.log(
+      `  chronologie ${x.id} : import par semaine ${x.importSemaines.map((v) => (v * 100).toFixed(0)).join(' ')} % ; faillites de producteurs aux jours ${
+        m.producteurs.registre
+          .filter((r) => r.biens.includes(x.id))
+          .map((r) => r.jour)
+          .join(', ') || '-'
+      }`,
+    );
+  console.log(
     `  plus importés : ${m.resteDuMonde.parBien
       .slice(0, 4)
       .map((b) => `${b.id} ${pct(b.partImports)}`)

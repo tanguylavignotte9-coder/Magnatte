@@ -1,9 +1,16 @@
 // Banc d'essai : simule le monde de façon accélérée et écrit un rapport Markdown dans rapports/.
-// Usage : npm run bench -- --graines 1,2,3 --jours 90 --budget 15
+// Usage : npm run bench -- --graines 1,2,3 --jours 90 --budget 15 [--arret-si famine,faillites-producteurs=0.15,import-bien] [--etat-tous 3]
+// L'état intermédiaire est écrit dans <sortie>/etat-intermediaire.json ; le run s'arrête de lui-même quand une condition est franchie.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VARIABLE_DEFINITIONS, createRegistry, setValue } from '@magnatte/shared';
-import { SEUILS_MESURE, compilerParams, lancerBanc, rapportMarkdown } from '@magnatte/simulation';
+import {
+  SEUILS_MESURE,
+  compilerParams,
+  lancerBanc,
+  lireConditions,
+  rapportMarkdown,
+} from '@magnatte/simulation';
 
 function option(nom: string, defaut: string): string {
   const i = process.argv.indexOf(`--${nom}`);
@@ -51,6 +58,9 @@ if (acceleration > 1) {
     );
   }
 }
+const conditions = lireConditions(option('arret-si', ''));
+const etatTous = Number(option('etat-tous', '3'));
+mkdirSync(dossier, { recursive: true });
 const resultat = lancerBanc(compilerParams(registre.values), {
   seuils: { ...SEUILS_MESURE, accelerationCroissance: acceleration },
   graines,
@@ -58,9 +68,24 @@ const resultat = lancerBanc(compilerParams(registre.values), {
   budgetMs: budgetMinutes * 60_000,
   maintenant: () => performance.now(),
   origineMs: Date.UTC(2026, 0, 1),
+  arretSi: conditions,
+  etatTousJours: etatTous,
+  surEtat: (inst, arret) => {
+    writeFileSync(
+      join(dossier, 'etat-intermediaire.json'),
+      JSON.stringify({ ...inst, arret }, null, 1),
+      'utf8',
+    );
+    if (arret !== null)
+      console.log(`  ARRÊT au jour ${inst.jour} (graine ${inst.graine}) : ${arret}`);
+  },
   surProgres: (m) => console.log(`  ${m}`),
 });
 const maintenant = new Date();
+for (const a of resultat.arrets)
+  console.log(
+    `Arrêté au jour ${a.jour} (graine ${a.graine}, ${(a.tempsMs / 1000).toFixed(0)} s réelles) pour le critère ${a.raison}`,
+  );
 const rapport = rapportMarkdown(resultat, jours, maintenant.toISOString());
 mkdirSync(dossier, { recursive: true });
 const fichier = join(dossier, `banc-${maintenant.toISOString().replace(/[:.]/g, '-')}.md`);

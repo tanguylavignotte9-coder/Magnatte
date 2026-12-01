@@ -329,7 +329,7 @@ const FRACTIONS = [1, 0.75, 0.5, 0.3, 0.15] as const;
  * dans la limite de la trésorerie, valeur de la tournée (meilleure affaire au départ de la destination). Renvoie le
  * choix, ou le niveau d'entonnoir où l'offre échoue.
  */
-function evaluerOffre(
+export function evaluerOffre(
   s: Etat,
   p: Params,
   v: Vehicule,

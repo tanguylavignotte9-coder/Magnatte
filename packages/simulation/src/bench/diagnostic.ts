@@ -1,8 +1,9 @@
 import { estVille } from '../init.js';
+import { margeLocale } from '../entreprises.js';
 import { stockCible } from '../marche.js';
 import type { Params } from '../params.js';
 import { coutsTrajets, indexTrajet, trajetsDe } from '../routes.js';
-import { MODES, TICKS_PAR_JOUR, type Etat, type Mode } from '../types.js';
+import { MODES, TICKS_PAR_JOUR, type Etat, type Mode, type Producteur } from '../types.js';
 
 /**
  * Instruments de diagnostic du banc d'essai (prompt 9, étape 1.A) : écart d'arbitrage exploitable, classes de
@@ -34,6 +35,8 @@ export function classerMarches(
 export interface Ecart {
   marge: number;
   volume: number;
+  origine?: number;
+  destination?: number;
 }
 
 /**
@@ -75,7 +78,7 @@ export function ecartsExploitables(etat: Etat, p: Params, bien: number): Ecart[]
           mo.prix + volume * couts.cout[idx] + p.valeurTemps * mo.prix * (couts.temps[idx] / 1440);
         const marge = (md.prix - rendu) / Math.max(mo.prix, 0.01 * prixBase);
         if (meilleure === null || marge > meilleure.marge)
-          meilleure = { marge, volume: echangeable };
+          meilleure = { marge, volume: echangeable, origine: o, destination: d };
       }
       if (meilleure !== null) out.push(meilleure);
     }
@@ -98,7 +101,43 @@ export function resumeEcarts(ecarts: Ecart[]): { ponderee: number; meilleure: nu
 export interface Utilisation {
   charge: number;
   vide: number;
+  /** Attente utile : file de chargement ou liste d'ordres en cours (le véhicule travaille sans rouler). */
+  attente: number;
+  /** Arrêt sans affaire : aucune expédition, aucun ordre en cours (inactivité). */
+  inactif: number;
+  /** Somme de l'attente et de l'inactivité (ancienne mesure « à l'arrêt »). */
   arret: number;
+}
+
+/** Un producteur disparu : âge, taille (capacité décidée), cause apparente, marge moyenne des 10 jours précédents. */
+export interface FailliteProducteur {
+  jour: number;
+  ageJours: number;
+  sites: number;
+  capacite: number;
+  biens: string[];
+  cause: string;
+  margeMoyenne10j: number;
+}
+
+export interface SuiviProducteurs {
+  suivi: Map<
+    number,
+    { creeTick: number; sites: number; capacite: number; biens: string[]; marges: number[] }
+  >;
+  decedes: Set<number>;
+  registre: FailliteProducteur[];
+  naissances: number[];
+  faillites: number[];
+  /** Par jour et par bien : marge théorique pondérée par la capacité, utilisation de la capacité. */
+  margeJour: number[][];
+  utilisationJour: number[][];
+  /** Par jour et par bien : importations et consommation (ménages + intrants) du jour. */
+  importJour: number[][];
+  consoJour: number[][];
+  precedent: { produit: number[]; importe: number[]; conso: number[]; compteurs: number[] };
+  /** Nombre d'entreprises de production actives par jour. */
+  entreprisesJour: number[];
 }
 
 /** Bilan physique d'un bien, en unités, cumulé sur la période mesurée. */
@@ -132,6 +171,7 @@ export interface Cycle {
 }
 
 export interface Diagnostic {
+  producteurs: SuiviProducteurs;
   classes: Uint8Array;
   /** Jours-marchés au plafond et au plancher, par classe, et jours-marchés par classe. */
   saturation: { haute: number[]; basse: number[]; total: number[] };
@@ -170,9 +210,9 @@ export function creerDiagnostic(etat: Etat, p: Params, epaisseur: number): Diagn
   const { classes } = classerMarches(etat, p, epaisseur);
   const zeros = (): Record<Mode, number> => ({ route: 0, mer: 0, air: 0 });
   const vide = (): Record<Mode, Utilisation> => ({
-    route: { charge: 0, vide: 0, arret: 0 },
-    mer: { charge: 0, vide: 0, arret: 0 },
-    air: { charge: 0, vide: 0, arret: 0 },
+    route: { charge: 0, vide: 0, attente: 0, inactif: 0, arret: 0 },
+    mer: { charge: 0, vide: 0, attente: 0, inactif: 0, arret: 0 },
+    air: { charge: 0, vide: 0, attente: 0, inactif: 0, arret: 0 },
   });
   const cycle: Cycle = {
     naissances: [],
@@ -184,7 +224,27 @@ export function creerDiagnostic(etat: Etat, p: Params, epaisseur: number): Diagn
   for (const x of etat.societes)
     if (x.genre === 'simule' && x.secteur === 'transport')
       cycle.suivi.set(x.id, { creeTick: x.creeTick, vehicules: 0 });
+  const g = p.biens.length;
+  const producteurs: SuiviProducteurs = {
+    suivi: new Map(),
+    decedes: new Set(),
+    registre: [],
+    naissances: [],
+    faillites: [],
+    margeJour: [],
+    utilisationJour: [],
+    importJour: [],
+    consoJour: [],
+    precedent: {
+      produit: new Array<number>(g).fill(0),
+      importe: new Array<number>(g).fill(0),
+      conso: new Array<number>(g).fill(0),
+      compteurs: [0, 0, 0, 0],
+    },
+    entreprisesJour: [],
+  };
   return {
+    producteurs,
     classes,
     saturation: {
       haute: CLASSES.map(() => 0),
@@ -216,9 +276,16 @@ export function creerDiagnostic(etat: Etat, p: Params, epaisseur: number): Diagn
 export function echantillonnerFlotte(d: Diagnostic, etat: Etat): void {
   for (const v of etat.vehicules) {
     const u = d.utilisation[v.mode];
-    if (v.expedition === null) u.arret++;
-    else if (v.cargaison !== null) u.charge++;
-    else u.vide++;
+    if (v.expedition !== null) {
+      if (v.cargaison !== null) u.charge++;
+      else u.vide++;
+    } else if (v.attenteDepuis !== null || v.statut === 'ordres') {
+      u.attente++;
+      u.arret++;
+    } else {
+      u.inactif++;
+      u.arret++;
+    }
     d.echantillonsUtilisation[v.mode]++;
   }
 }
@@ -278,6 +345,98 @@ function suivreCycle(d: Diagnostic, etat: Etat, jour: number): void {
   );
   c.naissances.push(nes);
   c.faillites.push(morts);
+}
+
+/**
+ * Producteurs : registre du cycle de vie, marge théorique et utilisation de la capacité par bien, importations et
+ * consommation par bien et par jour. Marge théorique d'un site : (prix local de vente − coût des intrants aux prix
+ * locaux − main-d'œuvre abstraite) / prix de vente.
+ */
+function suivreProducteurs(d: Diagnostic, etat: Etat, p: Params, jour: number): void {
+  const g = p.biens.length;
+  const sp = d.producteurs;
+  const marge = new Array<number>(g).fill(0);
+  const poids = new Array<number>(g).fill(0);
+  const capaciteBien = new Array<number>(g).fill(0);
+  const parSociete = new Map<number, Producteur[]>();
+  for (const f of etat.producteurs) {
+    const w = f.capacite * p.biens[f.bien].rendement;
+    marge[f.bien] += margeLocale(etat, p, f.lieu, f.bien) * w;
+    poids[f.bien] += w;
+    capaciteBien[f.bien] += w;
+    parSociete.set(f.societe, [...(parSociete.get(f.societe) ?? []), f]);
+  }
+  sp.margeJour.push(marge.map((x, b) => (poids[b] > 0 ? x / poids[b] : 0)));
+  const bilan = etat.bilan;
+  const produit = Array.from(bilan.produit);
+  sp.utilisationJour.push(
+    produit.map((x, b) =>
+      capaciteBien[b] > 0 ? (x - sp.precedent.produit[b]) / capaciteBien[b] : 0,
+    ),
+  );
+  const importe = Array.from(bilan.importe);
+  const conso = bilan.consommeMenages.map((x, b) => x + bilan.consommeIntrants[b]);
+  sp.importJour.push(importe.map((x, b) => x - sp.precedent.importe[b]));
+  sp.consoJour.push(conso.map((x, b) => x - sp.precedent.conso[b]));
+  sp.precedent.produit = produit;
+  sp.precedent.importe = importe;
+  sp.precedent.conso = conso;
+  // Cycle de vie.
+  const k = etat.compteurs;
+  const compteurs = [
+    k.faillProdIntrantsRares,
+    k.faillProdIntrantsChers,
+    k.faillProdProduitBas,
+    k.faillProdAutre,
+  ];
+  const noms = ['intrants rares', 'intrants chers', 'produit bradé', 'autre'];
+  const causesDuJour: string[] = [];
+  compteurs.forEach((c, i) => {
+    for (let n = sp.precedent.compteurs[i]; n < c; n++) causesDuJour.push(noms[i]);
+  });
+  sp.precedent.compteurs = compteurs;
+  let nes = 0;
+  let morts = 0;
+  let actives = 0;
+  for (const x of etat.societes) {
+    if (x.genre !== 'simule' || x.secteur === 'transport') continue;
+    const sites = parSociete.get(x.id) ?? [];
+    if (x.etat === 'active') {
+      actives++;
+      let connu = sp.suivi.get(x.id);
+      if (connu === undefined) {
+        nes++;
+        connu = { creeTick: x.creeTick, sites: 0, capacite: 0, biens: [], marges: [] };
+        sp.suivi.set(x.id, connu);
+      }
+      connu.sites = sites.length;
+      connu.capacite = sites.reduce((t, f) => t + f.capaciteCible * p.biens[f.bien].rendement, 0);
+      connu.biens = sites.map((f) => p.biens[f.bien].id);
+      const m =
+        sites.length > 0
+          ? sites.reduce((t, f) => t + margeLocale(etat, p, f.lieu, f.bien), 0) / sites.length
+          : 0;
+      connu.marges.push(m);
+      if (connu.marges.length > 10) connu.marges.shift();
+    } else if (!sp.decedes.has(x.id)) {
+      sp.decedes.add(x.id);
+      morts++;
+      const connu = sp.suivi.get(x.id);
+      const marges = connu?.marges ?? [];
+      sp.registre.push({
+        jour,
+        ageJours: ((x.finTick ?? 0) - x.creeTick) / TICKS_PAR_JOUR,
+        sites: connu?.sites ?? 0,
+        capacite: connu?.capacite ?? 0,
+        biens: connu?.biens ?? [],
+        cause: causesDuJour.shift() ?? 'autre',
+        margeMoyenne10j: marges.length > 0 ? marges.reduce((a, b) => a + b, 0) / marges.length : 0,
+      });
+    }
+  }
+  sp.naissances.push(nes);
+  sp.faillites.push(morts);
+  sp.entreprisesJour.push(actives);
 }
 
 /** À appeler après chaque changement de jour. */
@@ -342,6 +501,7 @@ export function collecterDiagnosticJour(d: Diagnostic, etat: Etat, p: Params, jo
   }
   d.prochainIdProducteur = etat.prochainIdProducteur;
   suivreCycle(d, etat, jour);
+  suivreProducteurs(d, etat, p, jour);
 }
 
 /** Bilan physique par bien sur toute la période (à appeler à la fin). */

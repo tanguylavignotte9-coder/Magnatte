@@ -240,6 +240,10 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
   l.push(`- Date : ${dateTexte}`);
   l.push(`- Durée demandée : ${joursDemandes} jours de jeu par graine`);
   l.push(`- Temps réel total : ${(r.tempsMs / 1000).toFixed(1)} s`);
+  for (const a of r.arrets)
+    l.push(
+      `- **Arrêté au jour ${a.jour} pour le critère « ${a.raison} »** (graine ${a.graine}, ${(a.tempsMs / 1000).toFixed(0)} s de temps réel) : le run était déjà en échec, les graines suivantes du lot n'ont pas été simulées.`,
+    );
   if (r.budgetAtteint)
     l.push(
       `- **Budget de temps atteint : rapport partiel.** Graines non simulées : ${r.grainesIgnorees.join(', ') || 'aucune'}`,
@@ -274,6 +278,35 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
     l.push(
       `- Véhicules réels (chargé en route / vide en route / à l'arrêt) : ${MODES.map((k) => `${k} ${pct(m.transport.vehicules[k]?.charge ?? 0)} / ${pct(m.transport.vehicules[k]?.vide ?? 0)} / ${pct(m.transport.vehicules[k]?.arret ?? 0)}`).join(' ; ')}`,
     );
+    {
+      const f = m.flotteDetail.temps['route'];
+      l.push(
+        `- Temps des camions : chargé en route ${pct(f?.charge ?? 0)}, à vide en route ${pct(f?.vide ?? 0)}, attente utile (chargement, déchargement, ordres) ${pct(f?.attente ?? 0)}, inactif sans affaire ${pct(f?.inactif ?? 0)} ; taille de la flotte sur les 30 derniers jours : ${m.flotteDetail.min30} à ${m.flotteDetail.max30} (variation ${pct(m.flotteDetail.variation30)})`,
+      );
+    }
+    {
+      const pr = m.producteurs;
+      l.push(
+        `- Cycle de vie des producteurs : ${pr.registre.length} faillite(s), âge médian ${pr.ageMedianFaillite.toFixed(1)} j, marge théorique médiane dans les 10 jours précédents ${pct(pr.margeMedianeFaillite10j)} ; naissances/semaine ${pr.naissancesSemaine.join(' ')} ; faillites/semaine ${pr.faillitesSemaine.join(' ')} ; marge médiane des biens sur les 30 derniers jours ${pct(pr.margeMedianeFin)} ; entreprises de production ${pr.entreprisesTrajectoire.join(' → ')}`,
+      );
+      l.push(
+        `- Par bien (marge théorique / utilisation de la capacité / importations, sur 30 derniers jours puis total) : ${pr.parBien
+          .map(
+            (x) =>
+              `${x.id} ${pct(x.margeFin)}/${pct(x.utilisationFin)}/${pct(x.importFin)} (${pct(x.marge)}/${pct(x.utilisation)}/${pct(x.importTotal)})`,
+          )
+          .join(' ; ')}`,
+      );
+      if (pr.registre.length > 0)
+        l.push(
+          `- Registre des faillites de producteurs : ${pr.registre
+            .map(
+              (x) =>
+                `j${x.jour} ${x.biens.join('+') || '?'} (âge ${x.ageJours.toFixed(0)} j, capacité ${x.capacite.toFixed(0)}, ${x.cause}, marge ${pct(x.margeMoyenne10j)})`,
+            )
+            .join(' ; ')}`,
+        );
+    }
     l.push(
       `- Carburant par jour : production ${m.carburant.productionJour.toFixed(0)}, ménages ${m.carburant.menagesJour.toFixed(0)}, véhicules ${m.carburant.vehiculesJour.toFixed(0)}, importations ${m.carburant.importeJour.toFixed(0)} ; prix relatif médian ${m.carburant.prixRelatifMedian.toFixed(2)} ×`,
     );
