@@ -15,7 +15,7 @@ import {
   type Population,
 } from './types.js';
 
-export const VERSION_SCHEMA = 9;
+export const VERSION_SCHEMA = 10;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';

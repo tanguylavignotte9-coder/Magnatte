@@ -105,6 +105,24 @@ interface Opportunite {
   /** Profit net attendu et score (profit par minute de rotation). */
   net: number;
   score: number;
+  /** Marge brute attendue (recette moins achat), pour comparer à la marge réalisée. */
+  brute: number;
+  km: number;
+}
+
+/** Raison la plus avancée de l'entonnoir d'une décision à vide (niveau croissant = plus proche d'une affaire). */
+const RAISONS = [
+  'negoRaisonChemin',
+  'negoRaisonCarburant',
+  'negoRaisonReserve',
+  'negoRaisonDeficit',
+  'negoRaisonQuantite',
+  'negoRaisonFonds',
+  'negoRaisonPlafond',
+  'negoRaisonMarge',
+] as const;
+interface Entonnoir {
+  niveau: number;
 }
 
 const arrondiBas = (x: number): number => Math.floor(x * 100) / 100;
@@ -163,17 +181,23 @@ function meilleureAffaire(
   origine: number,
   tresorerie: number,
   enRoute: Float64Array,
+  entonnoir?: Entonnoir,
 ): Opportunite | null {
   const g = p.biens.length;
   const n = s.carte.lieux.length;
   let meilleure: Opportunite | null = null;
+  const atteint = (niveau: number): void => {
+    if (entonnoir !== undefined && niveau > entonnoir.niveau) entonnoir.niveau = niveau;
+  };
   const prixCarburant = s.marches[origine * g + p.carburant].prix;
   for (let d = 0; d < n; d++) {
     if (d === origine) continue;
     const trajet = trajetDirect(s, v, origine, d);
     if (trajet === null) continue;
     // Pas de départ sans carburant sur place (il est acheté au marché de départ).
+    atteint(1);
     if (!carburantSuffisant(s, p, v.mode, origine, kmTrajet(trajet))) continue;
+    atteint(2);
     const duree = dureesTroncons(trajet, p).reduce((a, b) => a + b, 0);
     const jours = duree / TICKS_PAR_JOUR;
     // Carburant, entretien et amortissement du véhicule pendant l'aller-retour.
@@ -191,9 +215,13 @@ function meilleureAffaire(
       const cibleD = stockCible(md, p);
       const dispo = mo.stock - p.reserveOrigine * cibleO;
       const deficit = (cibleD - md.stock - enRoute[d * g + b]) * p.partComblee;
-      if (dispo <= 0 || deficit <= 0) continue;
+      if (dispo <= 0) continue;
+      atteint(3);
+      if (deficit <= 0) continue;
+      atteint(4);
       let q = Math.min(p.capacite[v.mode] / bien.volume, dispo, deficit);
       if (q * bien.volume < p.lotMin) continue;
+      atteint(5);
       const entreeO = {
         stock: mo.stock,
         cible: cibleO,
@@ -208,11 +236,15 @@ function meilleureAffaire(
       );
       if (achat > dispoArgent) {
         q = arrondiBas((q * dispoArgent) / achat);
-        if (q * bien.volume < p.lotMin) continue;
+        if (q * bien.volume < p.lotMin) {
+          atteint(tresorerie * p.negociants.partCargaison < tresorerie - fixes ? 7 : 6);
+          continue;
+        }
         achat = devisTransaction(entreeO, q, 'achat').total;
       }
       q = arrondiBas(q);
       if (!(q > 0)) continue;
+      atteint(8);
       const vente = devisTransaction(
         {
           stock: md.stock + enRoute[d * g + b],
@@ -228,7 +260,15 @@ function meilleureAffaire(
       if (net <= 0 || net < p.margeMin * cout) continue;
       const score = net / (2 * duree + 60);
       if (meilleure === null || score > meilleure.score)
-        meilleure = { bien: b, destination: d, quantite: q, net, score };
+        meilleure = {
+          bien: b,
+          destination: d,
+          quantite: q,
+          net,
+          score,
+          brute: vente - achat,
+          km: kmTrajet(trajet),
+        };
     }
   }
   return meilleure;
@@ -351,7 +391,8 @@ export function decisionNegociant(s: Etat, p: Params, societe: Societe): void {
       continue;
     }
     s.compteurs.negoDecisions++;
-    const affaire = meilleureAffaire(s, p, v, v.lieu, societe.tresorerie, enRoute);
+    const entonnoir: Entonnoir = { niveau: 0 };
+    const affaire = meilleureAffaire(s, p, v, v.lieu, societe.tresorerie, enRoute, entonnoir);
     if (affaire !== null) {
       const ok = lancer(v, [
         { type: 'acheter', bien: affaire.bien, quantite: affaire.quantite },
@@ -360,12 +401,18 @@ export function decisionNegociant(s: Etat, p: Params, societe: Societe): void {
       if (ok && v.cargaison !== null) {
         enRoute[affaire.destination * g + affaire.bien] += affaire.quantite;
         s.compteurs.voyagesNegociants++;
+        s.compteurs.negoMargeAttendue += affaire.brute;
+        s.compteurs.negoKmCharge += affaire.km;
       }
       continue;
     }
     s.compteurs.negoSansAffaire++;
+    s.compteurs[RAISONS[[0, 1, 2, 3, 4, 5, 5, 6, 7][entonnoir.niveau]]]++;
     const lieu = meilleurePosition(s, p, v, societe.tresorerie, enRoute);
-    if (lieu !== null) commander(s, p, { type: 'deplacer', vehicule: v.id, destination: lieu });
+    if (lieu !== null && commander(s, p, { type: 'deplacer', vehicule: v.id, destination: lieu })) {
+      const trajet = trajetDirect(s, v, v.lieu, lieu);
+      if (trajet !== null) s.compteurs.negoKmVide += kmTrajet(trajet);
+    }
   }
 }
 
@@ -381,7 +428,7 @@ export function bilanNegociant(s: Etat, p: Params, societe: Societe): void {
     for (const v of s.vehicules)
       if (v.societe === societe.id && v.cargaison !== null)
         s.compteurs.negoCargaisonsPerdues += v.cargaison.cout;
-    faillite(s, societe);
+    faillite(s, societe, p);
     s.compteurs.faillitesNegociants++;
     s.compteurs.faillitesEntreprises--;
   }

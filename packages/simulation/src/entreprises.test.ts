@@ -166,7 +166,7 @@ describe('trésorerie, investissement, faillite et remplacement', () => {
     const site = e.producteurs.find((f) => f.societe === x.id) as (typeof e.producteurs)[number];
     const lieu = site.lieu;
     const bien = site.bien;
-    faillite(e, x);
+    faillite(e, x, q);
     expect(e.producteurs.some((f) => f.lieu === lieu && f.bien === bien)).toBe(false);
     const avant = e.societes.length;
     fondationsDuJour(e, q);

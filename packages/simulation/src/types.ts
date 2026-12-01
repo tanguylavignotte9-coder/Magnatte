@@ -168,6 +168,23 @@ export interface Compteurs {
   negoDecisions: number;
   negoSansAffaire: number;
   negoReevaluations: number;
+  /** Diagnostic V2 (prompt 9) : carburant brûlé par les véhicules, kilomètres décidés à vide et chargés, marge brute attendue à la décision, entonnoir des décisions à vide sans affaire (raison la plus avancée), causes de faillite des producteurs. */
+  carburantVehicules: number;
+  negoKmVide: number;
+  negoKmCharge: number;
+  negoMargeAttendue: number;
+  negoRaisonChemin: number;
+  negoRaisonCarburant: number;
+  negoRaisonReserve: number;
+  negoRaisonDeficit: number;
+  negoRaisonQuantite: number;
+  negoRaisonFonds: number;
+  negoRaisonPlafond: number;
+  negoRaisonMarge: number;
+  faillProdIntrantsRares: number;
+  faillProdIntrantsChers: number;
+  faillProdProduitBas: number;
+  faillProdAutre: number;
   expeditionsCreees: number;
   refusFlotte: number;
   refusLiaison: number;
@@ -185,6 +202,22 @@ export const COMPTEURS_DIAGNOSTIC_NEGOCIANTS = {
   negoDecisions: 0,
   negoSansAffaire: 0,
   negoReevaluations: 0,
+  carburantVehicules: 0,
+  negoKmVide: 0,
+  negoKmCharge: 0,
+  negoMargeAttendue: 0,
+  negoRaisonChemin: 0,
+  negoRaisonCarburant: 0,
+  negoRaisonReserve: 0,
+  negoRaisonDeficit: 0,
+  negoRaisonQuantite: 0,
+  negoRaisonFonds: 0,
+  negoRaisonPlafond: 0,
+  negoRaisonMarge: 0,
+  faillProdIntrantsRares: 0,
+  faillProdIntrantsChers: 0,
+  faillProdProduitBas: 0,
+  faillProdAutre: 0,
 } as const;
 
 /** Nombre de ticks (minutes de jeu) dans un jour de jeu. */

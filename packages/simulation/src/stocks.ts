@@ -320,6 +320,7 @@ export function acheterCarburant(
   m.stock = devis.stockApres;
   m.prix = devis.prixApres;
   s.bilan.consommeIntrants[p.carburant] = s.bilan.consommeIntrants[p.carburant] + q;
+  s.compteurs.carburantVehicules += q;
   if (societe.genre === 'simule') s.compteurs.negoCarburant += devis.total;
   enregistrer(s, p, societe, `Carburant (${q} unités) à ${nomLieu(s, lieu)}`, -devis.total);
   return { ok: true, message: `Carburant : ${euros(devis.total)}.`, montant: -devis.total };

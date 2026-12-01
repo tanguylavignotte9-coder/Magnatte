@@ -6,6 +6,7 @@ import {
   type TypeVille,
 } from '@magnatte/shared';
 import { productionStructurelle } from './init.js';
+import { stockCible } from './marche.js';
 import { next, nextInt, shuffle, type RngState } from './rng.js';
 import { retirerVehicule } from './societes.js';
 import type { Params } from './params.js';
@@ -180,8 +181,33 @@ export function prelever(societe: Societe, montant: number): void {
   societe.prelevements += montant;
 }
 
+/**
+ * Diagnostic : cause apparente de la faillite d'un producteur, d'après l'état de ses marchés locaux au moment de la
+ * chute (intrants rares, intrants chers, produit bradé, autre). Compteurs seulement, aucune incidence sur le jeu.
+ */
+function classerFailliteProducteur(s: Etat, p: Params, societe: Societe): void {
+  const g = p.biens.length;
+  const sites = s.producteurs.filter((f) => f.societe === societe.id);
+  let rares = false;
+  let chers = false;
+  let bas = false;
+  for (const f of sites) {
+    for (const i of p.biens[f.bien].intrants) {
+      const m = s.marches[f.lieu * g + i.bien];
+      if (m.stock < 0.5 * stockCible(m, p)) rares = true;
+      if (m.prix > 1.5 * p.biens[i.bien].prixBase) chers = true;
+    }
+    if (s.marches[f.lieu * g + f.bien].prix < 0.7 * p.biens[f.bien].prixBase) bas = true;
+  }
+  if (rares) s.compteurs.faillProdIntrantsRares++;
+  else if (chers) s.compteurs.faillProdIntrantsChers++;
+  else if (bas) s.compteurs.faillProdProduitBas++;
+  else s.compteurs.faillProdAutre++;
+}
+
 /** Faillite d'une entreprise simulée : elle disparaît, ses sites se libèrent, ses véhicules sont retirés. */
-export function faillite(s: Etat, societe: Societe): void {
+export function faillite(s: Etat, societe: Societe, p: Params): void {
+  if (societe.secteur !== 'transport') classerFailliteProducteur(s, p, societe);
   s.producteurs = s.producteurs.filter((f) => f.societe !== societe.id);
   for (const v of s.vehicules.filter((x) => x.societe === societe.id)) retirerVehicule(s, v);
   societe.etat = 'faillite';
@@ -242,7 +268,7 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
     prelever(societe, (societe.tresorerie - reserve) * e.partPrelevement);
   if (societe.tresorerie >= 0) societe.deficitDepuis = null;
   else if (societe.deficitDepuis === null) societe.deficitDepuis = s.tick;
-  else if (s.tick - societe.deficitDepuis >= e.faillite) faillite(s, societe);
+  else if (s.tick - societe.deficitDepuis >= e.faillite) faillite(s, societe, p);
 }
 
 /** Décisions des entreprises de production, chacune à sa phase ; oubli des faillites anciennes. */

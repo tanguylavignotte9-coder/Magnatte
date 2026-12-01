@@ -230,6 +230,15 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       compteurs: { creationsDemande: 0, ...((brut['compteurs'] ?? {}) as Record<string, number>) },
     };
   },
+  /** 9 → 10 : compteurs de diagnostic V2 (carburant des véhicules, entonnoir des décisions, causes de faillite). */
+  9: (brut) => ({
+    ...brut,
+    version: 10,
+    compteurs: {
+      ...COMPTEURS_DIAGNOSTIC_NEGOCIANTS,
+      ...((brut['compteurs'] ?? {}) as Record<string, number>),
+    },
+  }),
 };
 
 export function serialiser(etat: Etat): string {

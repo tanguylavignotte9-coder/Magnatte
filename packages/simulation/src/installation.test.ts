@@ -206,7 +206,7 @@ describe('fondation par la demande', () => {
     }
     expect(societe?.etat).toBe('faillite');
     expect(e.producteurs.some((f) => f.societe === societe?.id)).toBe(false);
-    faillite(e, societe as NonNullable<typeof societe>);
+    faillite(e, societe as NonNullable<typeof societe>, p);
   });
 
   it('quelques jours accélérés avec croissance : le monde reste cohérent, des entreprises s’installent', () => {
