@@ -33,18 +33,21 @@ export function habitants(s: Etat, lieu: number): number {
 
 /**
  * Production quotidienne nécessaire pour chaque bien : demande des ménages, carburant brûlé par les véhicules
- * (`carburantVehicules`, par jour) et intrants des recettes remontés jusqu'aux matières premières.
+ * (`carburantVehicules`, par jour) et intrants des recettes remontés jusqu'aux matières premières. Avec `masse`, le
+ * besoin d'une seule masse terrestre (ses villes seulement).
  */
 export function productionStructurelle(
   carte: Carte,
   p: Params,
   populations?: readonly Population[],
   carburantVehicules = 0,
+  masse?: 0 | 1,
 ): number[] {
   const g = p.biens.length;
   const besoin = new Array<number>(g).fill(0);
   besoin[p.carburant] = carburantVehicules;
   for (const l of carte.lieux) {
+    if (masse !== undefined && l.masse !== masse) continue;
     for (let b = 0; b < g; b++)
       besoin[b] =
         besoin[b] +
@@ -66,43 +69,74 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
   const carte = genererCarte(graine, p);
   const rng = createRng(graine + 7919);
   const g = p.biens.length;
-  const besoin = productionStructurelle(carte, p);
-
-  // Sites de production : sites de ressources pour le niveau 1, villes éligibles pour les autres.
+  // Sites de production, masse terrestre par masse terrestre (décision 035) : chaque masse habitée a ses propres
+  // sources de chaque matière première et au moins un producteur de chaque bien transformé, dimensionnés sur SA
+  // demande. Le transport maritime n'est plus indispensable à l'approvisionnement des biens essentiels.
+  const masses = [0, 1] as const;
+  const popMasse = masses.map((m) =>
+    carte.lieux.reduce((t, l) => (l.masse === m ? t + populationInitiale(l, p) : t), 0),
+  );
+  const besoinMasse = masses.map((m) => productionStructurelle(carte, p, undefined, 0, m));
   const sites: { lieu: number; bien: number; capacite: number }[] = [];
-  const ajouter = (lieu: number, bien: number, part: number): void => {
-    const prevue = besoin[bien] * part;
+  const ajouter = (lieu: number, bien: number, masse: 0 | 1, part: number): void => {
+    const prevue = besoinMasse[masse][bien] * part;
     sites.push({ lieu, bien, capacite: (prevue * p.margeCapacite) / p.biens[bien].rendement });
   };
   BIENS.forEach((data, bien) => {
-    if (data.niveau === 1) {
-      const sites = carte.lieux.filter((l) => l.ressources.some((r) => r.bien === bien));
-      const poids = sites.map(
-        (s) => (s.ressources.find((r) => r.bien === bien) as { poids: number }).poids,
-      );
+    for (const masse of masses) {
+      if (!(besoinMasse[masse][bien] > 0)) continue;
+      if (data.niveau === 1) {
+        const sources = carte.lieux.filter(
+          (l) => l.masse === masse && l.ressources.some((r) => r.bien === bien),
+        );
+        const poids = sources.map(
+          (s) => (s.ressources.find((r) => r.bien === bien) as { poids: number }).poids,
+        );
+        const somme = poids.reduce((a, b) => a + b, 0);
+        sources.forEach((s, i) => ajouter(s.id, bien, masse, poids[i] / somme));
+        continue;
+      }
+      const habites = carte.lieux.filter((l) => l.masse === masse && estVille(l));
+      const eligibles = habites.filter((l) => data.lieuxProduction?.includes(l.type as TypeVille));
+      // Une masse sans ville du type prévu produit quand même le bien dans sa plus grande ville.
+      const possibles =
+        eligibles.length > 0
+          ? eligibles
+          : [
+              habites.reduce((a, b) =>
+                populationInitiale(b, p) > populationInitiale(a, p) ? b : a,
+              ),
+            ];
+      const [min, max] = data.nbProducteurs ?? [1, 1];
+      // Le nombre de producteurs du monde reste celui des données ; la masse la plus peuplée garde le surplus.
+      const part = popMasse[masse] / (popMasse[0] + popMasse[1]);
+      const nb = Math.min(possibles.length, Math.max(1, Math.round(nextInt(rng, min, max) * part)));
+      const choisis = shuffle(rng, possibles).slice(0, nb);
+      const poids = choisis.map(() => nextRange(rng, 0.6, 1.4));
       const somme = poids.reduce((a, b) => a + b, 0);
-      sites.forEach((s, i) => ajouter(s.id, bien, poids[i] / somme));
-      return;
+      choisis.forEach((l, i) => ajouter(l.id, bien, masse, poids[i] / somme));
     }
-    const eligibles = carte.lieux.filter((l) =>
-      data.lieuxProduction?.includes(l.type as TypeVille),
-    );
-    const [min, max] = data.nbProducteurs ?? [1, 1];
-    const nb = Math.min(eligibles.length, nextInt(rng, min, max));
-    const choisis = shuffle(rng, eligibles).slice(0, nb);
-    const poids = choisis.map(() => nextRange(rng, 0.6, 1.4));
-    const somme = poids.reduce((a, b) => a + b, 0);
-    choisis.forEach((l, i) => ajouter(l.id, bien, poids[i] / somme));
   });
 
   // La flotte initiale est dimensionnée sur la demande de transport ; le carburant qu'elle brûle s'ajoute à la
-  // demande structurelle (carburant, puis pétrole), donc à la capacité des sites concernés.
+  // demande structurelle de chaque masse (au prorata de ses habitants), donc à la capacité des sites concernés.
   const flotte = flotteInitiale(carte, p, sites, (lieu) =>
     populationInitiale(carte.lieux[lieu], p),
   );
-  const avec = productionStructurelle(carte, p, undefined, carburantAttendu(p, flotte));
+  const carburantFlotte = carburantAttendu(p, flotte);
+  const avecFlotte = masses.map((m) =>
+    productionStructurelle(
+      carte,
+      p,
+      undefined,
+      (carburantFlotte * popMasse[m]) / (popMasse[0] + popMasse[1]),
+      m,
+    ),
+  );
   for (const site of sites) {
-    if (besoin[site.bien] > 0) site.capacite *= avec[site.bien] / besoin[site.bien];
+    const m = carte.lieux[site.lieu].masse;
+    if (besoinMasse[m][site.bien] > 0)
+      site.capacite *= avecFlotte[m][site.bien] / besoinMasse[m][site.bien];
   }
 
   // Marchés : stock initial = stock cible (référence structurelle), prix de base.

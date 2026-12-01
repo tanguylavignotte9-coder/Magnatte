@@ -170,6 +170,53 @@ export interface Cycle {
   registre: FailliteNegociant[];
 }
 
+/** Importations et consommation par masse terrestre (cumuls des marchés) : [masse][bien]. */
+export interface CumulsMasses {
+  importe: number[][];
+  conso: number[][];
+}
+
+export interface SuiviMasses {
+  /** [jour][masse][bien] */
+  importJour: number[][][];
+  consoJour: number[][][];
+  /** [masse][jour] : prix relatif moyen du carburant dans les villes de la masse. */
+  prixCarburant: number[][];
+  precedent: CumulsMasses;
+}
+
+export function cumulsParMasse(etat: Etat, p: Params): CumulsMasses {
+  const g = p.biens.length;
+  const importe = [new Array<number>(g).fill(0), new Array<number>(g).fill(0)];
+  const conso = [new Array<number>(g).fill(0), new Array<number>(g).fill(0)];
+  etat.marches.forEach((m, i) => {
+    const masse = etat.carte.lieux[Math.floor(i / g)].masse;
+    const b = i % g;
+    importe[masse][b] += m.cumImport;
+    conso[masse][b] += m.cumConso + m.cumIntrants;
+  });
+  return { importe, conso };
+}
+
+/** À appeler chaque jour : flux du jour par masse terrestre et prix du carburant de ses villes. */
+function suivreMasses(d: SuiviMasses, etat: Etat, p: Params): void {
+  const g = p.biens.length;
+  const courant = cumulsParMasse(etat, p);
+  d.importJour.push(courant.importe.map((l, m) => l.map((x, b) => x - d.precedent.importe[m][b])));
+  d.consoJour.push(courant.conso.map((l, m) => l.map((x, b) => x - d.precedent.conso[m][b])));
+  d.precedent = courant;
+  const somme = [0, 0];
+  const villes = [0, 0];
+  etat.marches.forEach((m, i) => {
+    if (i % g !== p.carburant) return;
+    const lieu = etat.carte.lieux[Math.floor(i / g)];
+    if (!estVille(lieu)) return;
+    somme[lieu.masse] += m.prix / p.biens[p.carburant].prixBase;
+    villes[lieu.masse]++;
+  });
+  for (const m of [0, 1]) d.prixCarburant[m].push(villes[m] > 0 ? somme[m] / villes[m] : 1);
+}
+
 export interface Diagnostic {
   producteurs: SuiviProducteurs;
   classes: Uint8Array;
@@ -199,6 +246,8 @@ export interface Diagnostic {
   cycle: Cycle;
   /** Prix du carburant : relatif au prix de base, une valeur par jour (moyenne des villes). */
   prixCarburant: number[];
+  /** Mesures par masse terrestre : importations et consommation par jour et par bien, prix du carburant par jour. */
+  masses: SuiviMasses;
   /** Fondations de sites de production par couple (lieu, bien), depuis le départ. */
   fondationsParCouple: Map<string, number>;
   prochainIdProducteur: number;
@@ -266,6 +315,12 @@ export function creerDiagnostic(etat: Etat, p: Params, epaisseur: number): Diagn
     stockFinal: new Float64Array(p.biens.length),
     cycle,
     prixCarburant: [],
+    masses: {
+      importJour: [],
+      consoJour: [],
+      prixCarburant: [[], []],
+      precedent: cumulsParMasse(etat, p),
+    },
     fondationsParCouple: new Map(),
     prochainIdProducteur: etat.prochainIdProducteur,
     flotte: [],
@@ -493,6 +548,7 @@ export function collecterDiagnosticJour(d: Diagnostic, etat: Etat, p: Params, jo
     stock,
   });
   d.prixCarburant.push(villes > 0 ? prix / villes : 1);
+  suivreMasses(d.masses, etat, p);
   d.carburantPrecedent = courant;
   for (const f of etat.producteurs) {
     if (f.id < d.prochainIdProducteur) continue;

@@ -1,6 +1,6 @@
 import type { Params } from '../params.js';
 import type { Etat } from '../types.js';
-import type { Collecteur } from './metriques.js';
+import { statsMasses, type Collecteur } from './metriques.js';
 
 /**
  * Arrêt anticipé du banc d'essai : une simulation dont l'échec est déjà avéré ne doit pas continuer. Chaque condition
@@ -74,15 +74,12 @@ export interface Instantane {
 export function instantane(c: Collecteur, etat: Etat, p: Params, graine: number): Instantane {
   const k = etat.compteurs;
   const sp = c.diag.producteurs;
-  const fenetre = (lignes: number[][], b: number): number =>
-    lignes.slice(-30).reduce((t, l) => t + l[b], 0);
+  // Importations du reste du monde : le pire couple (bien, masse terrestre) sur les 30 derniers jours.
   let pire = { id: '-', valeur: 0 };
   if (sp.importJour.length >= 30) {
-    p.biens.forEach((bien, b) => {
-      const conso = fenetre(sp.consoJour, b);
-      const v = conso > 0 ? fenetre(sp.importJour, b) / conso : 0;
-      if (v > pire.valeur) pire = { id: bien.id, valeur: v };
-    });
+    for (const x of statsMasses(c.diag, p))
+      if (x.importMax.valeur > pire.valeur)
+        pire = { ...x.importMax, id: `${x.importMax.id}, masse ${x.masse}` };
   }
   const prods = etat.societes.filter(
     (x) => x.genre === 'simule' && x.etat === 'active' && x.secteur !== 'transport',
@@ -102,7 +99,7 @@ export function instantane(c: Collecteur, etat: Etat, p: Params, graine: number)
     entreprisesProd: prods,
     rapportEntreprises: c.entreprisesDepart > 0 ? prods / c.entreprisesDepart : 1,
     importMax30: pire,
-    prixCarburant: c.diag.prixCarburant.at(-1) ?? 1,
+    prixCarburant: Math.max(...c.diag.masses.prixCarburant.map((s) => s.at(-1) ?? 1)),
   };
 }
 

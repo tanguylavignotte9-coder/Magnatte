@@ -78,21 +78,19 @@ describe('génération de la carte', () => {
   );
 
   it.each(GRAINES)(
-    'graine %i : ressources inégalement réparties, aucune masse ne produit tout',
+    'graine %i : chaque masse terrestre a au moins un site de chaque matière première',
     (graine) => {
       const carte = genererCarte(graine, p);
       const matieres = BIENS.map((b, i) => ({ b, i })).filter(({ b }) => b.niveau === 1);
-      let manquants = 0;
       for (const masse of [0, 1]) {
         const produits = new Set(
           carte.lieux
             .filter((l) => l.masse === masse)
             .flatMap((l) => l.ressources.map((r) => r.bien)),
         );
-        manquants += matieres.filter(({ i }) => !produits.has(i)).length;
-        expect(produits.size).toBeLessThan(matieres.length + 1);
+        for (const { b, i } of matieres)
+          expect(produits.has(i), `masse ${masse} : ${b.nom}`).toBe(true);
       }
-      expect(manquants).toBeGreaterThan(0);
     },
   );
 

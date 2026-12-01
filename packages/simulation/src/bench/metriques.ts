@@ -307,8 +307,10 @@ export interface MetriquesGraine {
     vehiculesAchetes: number;
     vehiculesRevendus: number;
     sorties: number;
-    /** Rentabilité médiane : (trésorerie + prélèvements + valeur de revente des véhicules − capital) / capital. */
+    /** Rentabilité médiane en continuité d'exploitation : (trésorerie + prélèvements + véhicules au prix d'achat − capital) / capital. */
     rentabiliteMediane: number;
+    /** Même mesure avec les véhicules valorisés à leur prix de revente (liquidation). */
+    rentabiliteLiquidation: number;
     /** Faillites rapportées aux négociants ayant existé (départ + fondations). */
     partFaillites: number;
     /** Cycle de vie : naissances et faillites par semaine, âge et taille à la faillite, causes. */
@@ -395,6 +397,14 @@ export interface MetriquesGraine {
     min30: number;
     max30: number;
   };
+  /** Par masse terrestre : prix du carburant (médian, 95e centile) et importations du reste du monde sur les 30 derniers jours. */
+  masses: {
+    masse: number;
+    carburantMedian: number;
+    carburantP95: number;
+    importMax: { id: string; valeur: number };
+    importParBien: { id: string; valeur: number }[];
+  }[];
   /** Marchés qui ont le plus importé du reste du monde sur la période (suivi des importations). */
   importateurs: {
     lieu: string;
@@ -445,14 +455,24 @@ function statsEntreprises(
   for (const v of etat.vehicules) {
     if (negociants.some((x) => x.id === v.societe)) flotte[v.mode]++;
   }
-  const rentabilites = negociants
-    .filter((x) => x.capital > 0)
-    .map((x) => {
-      const revente = etat.vehicules
-        .filter((v) => v.societe === x.id)
-        .reduce((t, v) => t + p.vehicule[v.mode].prixAchat * p.vehicule[v.mode].revente, 0);
-      return (x.tresorerie + x.prelevements + revente - x.capital) / x.capital;
-    });
+  // Deux valorisations des véhicules : en continuité d'exploitation (au prix d'achat, comme la règle de flotte des
+  // négociants) et en liquidation (au prix de revente). La seconde pénalise mécaniquement une flotte qui grandit :
+  // chaque véhicule acheté perd aussitôt la décote de revente (décision 036).
+  const rentabilite = (liquidation: boolean): number[] =>
+    negociants
+      .filter((x) => x.capital > 0)
+      .map((x) => {
+        const valeur = etat.vehicules
+          .filter((v) => v.societe === x.id)
+          .reduce(
+            (t, v) =>
+              t + p.vehicule[v.mode].prixAchat * (liquidation ? p.vehicule[v.mode].revente : 1),
+            0,
+          );
+        return (x.tresorerie + x.prelevements + valeur - x.capital) / x.capital;
+      });
+  const rentabilites = rentabilite(false);
+  const rentabilitesLiquidation = rentabilite(true);
   const k = etat.compteurs;
   const existees = c.entreprisesDepart + k.creationsEntreprises;
   return {
@@ -481,6 +501,7 @@ function statsEntreprises(
       sorties: k.sortiesNegociants,
       ordresBloques: k.ordresBloquesNegociants,
       rentabiliteMediane: mediane(rentabilites),
+      rentabiliteLiquidation: mediane(rentabilitesLiquidation),
       partFaillites:
         c.negociantsDepart + k.creationsNegociants > 0
           ? k.faillitesNegociants / (c.negociantsDepart + k.creationsNegociants)
@@ -579,6 +600,30 @@ function statsCarburant(d: Diagnostic, jours: number, p: Params): MetriquesGrain
         ? d.prixCarburant.filter((x) => x >= 0.8 * p.courbe.prixMax).length / d.prixCarburant.length
         : 0,
   };
+}
+
+/** Mesures par masse terrestre : carburant et importations sur les 30 derniers jours (chaque bien, chaque masse). */
+export function statsMasses(d: Diagnostic, p: Params): MetriquesGraine['masses'] {
+  return [0, 1].map((masse) => {
+    const imp = d.masses.importJour.slice(-FENETRE);
+    const con = d.masses.consoJour.slice(-FENETRE);
+    const importParBien = p.biens.map((bien, b) => {
+      const i = imp.reduce((t, j) => t + j[masse][b], 0);
+      const c = con.reduce((t, j) => t + j[masse][b], 0);
+      return { id: bien.id, valeur: c > 0 ? i / c : 0 };
+    });
+    const prix = d.masses.prixCarburant[masse];
+    return {
+      masse,
+      carburantMedian: mediane(prix),
+      carburantP95: centile(prix, 0.95),
+      importMax: importParBien.reduce((m, x) => (x.valeur > m.valeur ? x : m), {
+        id: '-',
+        valeur: 0,
+      }),
+      importParBien,
+    };
+  });
 }
 
 function statsPopulation(c: Collecteur, etat: Etat, p: Params): MetriquesGraine['population'] {
@@ -820,6 +865,7 @@ export function calculerMetriques(
     },
     bilans: bilansPhysiques(etat, p),
     carburant: statsCarburant(dg, jours, p),
+    masses: statsMasses(dg, p),
     ...statsEntreprises(c, etat, p),
     producteurs: statsProducteurs(dg, p),
     flotteDetail: {

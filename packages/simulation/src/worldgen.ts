@@ -254,6 +254,24 @@ function genererUneFois(graine: number, p: Params, rng: RngState): Carte {
     const choix = possibles[nextInt(rng, 0, possibles.length - 1)];
     if (choix !== undefined) site.ressources.push({ bien: choix.i, poids: 1 });
   }
+  // Garantie (décision 035) : chaque masse terrestre a au moins un site de chaque matière première. Sans cela, une
+  // masse entière dépendrait du transport maritime pour un bien essentiel, et c'est le reste du monde qui comble
+  // l'écart quand les cargos ne sont pas rentables. Le site choisi est de préférence du type prévu pour la matière.
+  for (const masse of [0, 1] as const) {
+    for (const [indice, bien] of BIENS.entries()) {
+      if (bien.niveau !== 1) continue;
+      const surMasse = sites.filter((s) => s.masse === masse);
+      if (surMasse.some((s) => s.ressources.some((r) => r.bien === indice))) continue;
+      const compatibles = surMasse.filter((s) => bien.sites?.includes(s.type as TypeSite));
+      const pool = compatibles.length > 0 ? compatibles : surMasse;
+      if (pool.length === 0) continue;
+      const choisi = pool.reduce((a, b) => (b.ressources.length < a.ressources.length ? b : a));
+      choisi.ressources.push({
+        bien: indice,
+        poids: Math.round(nextRange(rng, 0.6, 1.4) * 100) / 100,
+      });
+    }
+  }
 
   return { graine, lieux, liaisons };
 }
@@ -305,8 +323,10 @@ export function verifierCarte(carte: Carte): string[] {
     problemes.push('Aucune liaison maritime entre les deux masses.');
   }
   for (const [i, b] of BIENS.entries()) {
-    if (b.niveau === 1 && !carte.lieux.some((l) => l.ressources.some((r) => r.bien === i))) {
-      problemes.push(`Aucun site ne produit « ${b.nom} ».`);
+    if (b.niveau !== 1) continue;
+    for (const masse of [0, 1]) {
+      if (!carte.lieux.some((l) => l.masse === masse && l.ressources.some((r) => r.bien === i)))
+        problemes.push(`Aucun site de la masse ${masse} ne produit « ${b.nom} ».`);
     }
   }
   return problemes;

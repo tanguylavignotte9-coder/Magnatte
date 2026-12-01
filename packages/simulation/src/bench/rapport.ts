@@ -27,6 +27,8 @@ export interface Criteres {
   saturationLargeMax: number;
   /** Carburant : part des jours où son prix moyen est près du plafond. */
   carburantPlafondMax: number;
+  /** Carburant : prix relatif médian maximal sur chaque masse terrestre (en multiple du prix de base). */
+  carburantMedianMax: number;
   /** Faillites de producteurs rapportées aux producteurs ayant existé. */
   faillitesProducteursMax: number;
   /** Part du temps où les camions des négociants sont à l'arrêt (sans affaire). */
@@ -61,6 +63,7 @@ export const CRITERES: Criteres = {
   saturationOrdinaireMax: 0.05,
   saturationLargeMax: 0.3,
   carburantPlafondMax: 0.05,
+  carburantMedianMax: 1.5,
   faillitesProducteursMax: 0.15,
   arretMax: 0.75,
   kmVideMax: 0.5,
@@ -139,6 +142,23 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
       valeur: `prix relatif médian ${m.carburant.prixRelatifMedian.toFixed(2)} ×, 95e centile ${m.carburant.prixRelatifP95.toFixed(2)} ×, ${pct(m.carburant.partJoursAuPlafond)} des jours près du plafond`,
     },
     {
+      libelle: 'Importations du reste du monde sous le seuil, chaque bien, chaque masse terrestre',
+      ok: m.masses.every((x) => x.importMax.valeur <= c.resteDuMondeMax),
+      valeur: m.masses
+        .map((x) => `masse ${x.masse} : pire ${x.importMax.id} ${pct(x.importMax.valeur)}`)
+        .join(' ; '),
+    },
+    {
+      libelle: 'Carburant sous 1,5 × son prix de base sur chaque masse terrestre',
+      ok: m.masses.every((x) => x.carburantMedian <= c.carburantMedianMax),
+      valeur: m.masses
+        .map(
+          (x) =>
+            `masse ${x.masse} : médian ${x.carburantMedian.toFixed(2)} ×, 95e centile ${x.carburantP95.toFixed(2)} ×`,
+        )
+        .join(' ; '),
+    },
+    {
       libelle: 'Volatilité quotidienne entre 1 et 6 %',
       ok: m.volatilite.moyenne >= c.volatiliteMin && m.volatilite.moyenne <= c.volatiliteMax,
       valeur: `variation moyenne ${pct(m.volatilite.moyenne)} par jour`,
@@ -187,7 +207,7 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
       {
         libelle: 'Rentabilité médiane des négociants positive',
         ok: m.negociants.rentabiliteMediane > 0,
-        valeur: pct(m.negociants.rentabiliteMediane),
+        valeur: `${pct(m.negociants.rentabiliteMediane)} en continuité d’exploitation (${pct(m.negociants.rentabiliteLiquidation)} avec les véhicules à leur prix de revente)`,
       },
       {
         libelle: 'Refus d’expédition simulés bas',
