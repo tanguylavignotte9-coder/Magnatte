@@ -746,7 +746,7 @@ export function creerApi(
       id: l.id,
       nom: l.nom,
       type: l.type,
-      habitants: Math.round(habitants(l, d.moteur.parametres) * 1000),
+      habitants: Math.round(habitants(d.moteur.etat, l.id) * 1000),
     }));
   }
 
@@ -758,7 +758,7 @@ export function creerApi(
       id: lieu.id,
       nom: lieu.nom,
       type: lieu.type,
-      habitants: Math.round(habitants(lieu, d.moteur.parametres) * 1000),
+      habitants: Math.round(habitants(d.moteur.etat, lieu.id) * 1000),
       marches: BIENS.map((bien, i) => {
         const marche = d.moteur.etat.marches[id * g + i];
         return {

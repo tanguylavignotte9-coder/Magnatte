@@ -71,6 +71,18 @@ export interface Marche {
   prixHier: number;
 }
 
+/** Population d'une ville : état qui évolue lentement avec la satisfaction des besoins (zéros hors des villes). */
+export interface Population {
+  /** Habitants actuels, en milliers. */
+  habitants: number;
+  /** Habitants à la création du monde, en milliers : référence du plafond et du plancher. */
+  initiale: number;
+  /** Satisfaction des besoins lissée sur quelques jours (0 à 1). */
+  satisfaction: number;
+  /** Taux de croissance journalier appliqué au dernier calcul (fraction, négatif en déclin). */
+  taux: number;
+}
+
 /** Personne fictive, propriétaire d'entreprises simulées (nom tiré de la graine du monde). */
 export interface Personne {
   id: number;
@@ -133,6 +145,8 @@ export interface Compteurs {
   /** Entreprises simulées : faillites et fondations depuis la création du monde. */
   faillitesEntreprises: number;
   creationsEntreprises: number;
+  /** Entreprises fondées parce que la demande locale n'était pas couverte (hors emplacements de la génération). */
+  creationsDemande: number;
   /** Négociants : fondations, faillites, voyages décidés, listes d'ordres bloquées. */
   creationsNegociants: number;
   faillitesNegociants: number;
@@ -344,6 +358,8 @@ export interface Etat {
   carte: Carte;
   /** Indice = lieu × nombre de biens + bien. */
   marches: Marche[];
+  /** Population des villes, indice = lieu (zéros pour un lieu qui n'est pas une ville). */
+  populations: Population[];
   producteurs: Producteur[];
   /** Personnes fictives propriétaires des entreprises simulées. */
   personnes: Personne[];

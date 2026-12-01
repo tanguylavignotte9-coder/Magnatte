@@ -10,7 +10,7 @@ function consommation(s: Etat, p: Params, dt: number): void {
   const g = p.biens.length;
   for (const l of s.carte.lieux) {
     if (!estVille(l)) continue;
-    const pop = habitants(l, p);
+    const pop = habitants(s, l.id);
     for (let b = 0; b < g; b++) {
       const bien = p.biens[b];
       if (bien.panier <= 0) continue;
@@ -74,7 +74,7 @@ function production(s: Etat, p: Params, dt: number): void {
 export function recalculerReferences(s: Etat, p: Params): void {
   const g = p.biens.length;
   for (const l of s.carte.lieux) {
-    const pop = habitants(l, p);
+    const pop = habitants(s, l.id);
     for (let b = 0; b < g; b++) {
       const m = s.marches[l.id * g + b];
       m.demande = pop * p.biens[b].panier;

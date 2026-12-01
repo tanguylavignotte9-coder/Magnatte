@@ -1,4 +1,5 @@
 import { pasEconomie } from './economie.js';
+import { croissanceVilles } from './population.js';
 import { decisionsEntreprises } from './entreprises.js';
 import { decisionsNegociants } from './negociants.js';
 import { estSaPhase } from './phases.js';
@@ -25,6 +26,7 @@ export function step(etat: Etat, params: Params): Etat {
   facturerBatiments(etat, params);
   verifierFaillites(etat, params);
   pasEconomie(etat, params);
+  croissanceVilles(etat, params);
   decisionsEntreprises(etat, params);
   if (params.negociants.actifs) decisionsNegociants(etat, params);
   else {

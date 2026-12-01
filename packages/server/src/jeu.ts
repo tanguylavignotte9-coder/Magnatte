@@ -303,7 +303,7 @@ export class Jeu {
       masse: l.masse,
       port: l.port,
       aeroport: l.aeroport,
-      habitants: estVille(l) ? Math.round(habitants(l, this.d.moteur.parametres) * 1000) : 0,
+      habitants: estVille(l) ? Math.round(habitants(this.d.moteur.etat, l.id) * 1000) : 0,
     }));
     const routeKm = lieux.map((a) =>
       lieux.map((b) => {

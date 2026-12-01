@@ -6,8 +6,9 @@ import {
   secteurDeBien,
   type ParisTime,
 } from '@magnatte/shared';
-import { VERSION_SCHEMA } from './init.js';
-import { COMPTEURS_DIAGNOSTIC_NEGOCIANTS, type Etat } from './types.js';
+import { VERSION_SCHEMA, populationInitiale } from './init.js';
+import { paramsParDefaut } from './params.js';
+import { COMPTEURS_DIAGNOSTIC_NEGOCIANTS, type Etat, type Lieu } from './types.js';
 
 const MS_PAR_TICK = 60_000;
 
@@ -209,6 +210,20 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       ...((brut['compteurs'] ?? {}) as Record<string, number>),
     },
   }),
+  /** 8 → 9 : population des villes devenue un état (valeurs initiales par défaut du registre au moment de la migration). */
+  8: (brut) => {
+    const params = paramsParDefaut();
+    const lieux = ((brut['carte'] as { lieux?: Lieu[] } | undefined)?.lieux ?? []) as Lieu[];
+    return {
+      ...brut,
+      version: 9,
+      populations: lieux.map((l) => {
+        const initiale = populationInitiale(l, params);
+        return { habitants: initiale, initiale, satisfaction: 1, taux: 0 };
+      }),
+      compteurs: { creationsDemande: 0, ...((brut['compteurs'] ?? {}) as Record<string, number>) },
+    };
+  },
 };
 
 export function serialiser(etat: Etat): string {

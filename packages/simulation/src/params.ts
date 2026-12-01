@@ -41,6 +41,17 @@ export interface Params {
   stockCibleMin: number;
   poidsOffre: number;
   habitants: { megalopole: number; grande_ville: number; ville: number };
+  /** Croissance des villes : coupe-circuit, taux journaliers maximaux (fractions), seuil neutre, sensibilité, lissage (jours), plafonds et planchers en multiples de la population initiale. */
+  croissance: {
+    active: boolean;
+    tauxMax: number;
+    declinMax: number;
+    seuil: number;
+    sensibilite: number;
+    lissage: number;
+    plafond: { megalopole: number; grande_ville: number; ville: number };
+    plancher: { megalopole: number; grande_ville: number; ville: number };
+  };
   margeCapacite: number;
   seuilInvestissement: number;
   seuilDesinvestissement: number;
@@ -175,6 +186,24 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
     volatiliteDemande: pct('economie.volatilite_demande'),
     stockCibleMin: n('economie.stock_cible_min'),
     poidsOffre: pct('economie.poids_offre'),
+    croissance: {
+      active: n('population.croissance_active') >= 1,
+      tauxMax: pct('population.taux_croissance_max'),
+      declinMax: pct('population.taux_declin_max'),
+      seuil: pct('population.seuil_satisfaction'),
+      sensibilite: n('population.sensibilite_croissance'),
+      lissage: n('population.lissage_jours'),
+      plafond: {
+        megalopole: n('population.plafond_megalopole'),
+        grande_ville: n('population.plafond_grande_ville'),
+        ville: n('population.plafond_ville'),
+      },
+      plancher: {
+        megalopole: n('population.plancher_megalopole'),
+        grande_ville: n('population.plancher_grande_ville'),
+        ville: n('population.plancher_ville'),
+      },
+    },
     habitants: {
       megalopole: n('population.habitants_megalopole'),
       grande_ville: n('population.habitants_grande_ville'),

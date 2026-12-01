@@ -12,25 +12,38 @@ import {
   type Carte,
   type Etat,
   type Lieu,
+  type Population,
 } from './types.js';
 
-export const VERSION_SCHEMA = 8;
+export const VERSION_SCHEMA = 9;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';
 
-/** Population d'une ville, en milliers d'habitants. */
-export function habitants(l: Lieu, p: Params): number {
+/** Population initiale d'une ville, en milliers d'habitants (type de ville × facteur propre à la ville). */
+export function populationInitiale(l: Lieu, p: Params): number {
   return estVille(l) ? p.habitants[l.type as TypeVille] * l.facteurTaille : 0;
 }
 
+/** Population actuelle d'une ville, en milliers d'habitants (lue dans l'état : elle évolue). */
+export function habitants(s: Etat, lieu: number): number {
+  return s.populations[lieu].habitants;
+}
+
 /** Production quotidienne nécessaire pour chaque bien (demande des ménages + intrants des recettes). */
-export function productionStructurelle(carte: Carte, p: Params): number[] {
+export function productionStructurelle(
+  carte: Carte,
+  p: Params,
+  populations?: readonly Population[],
+): number[] {
   const g = p.biens.length;
   const besoin = new Array<number>(g).fill(0);
   for (const l of carte.lieux) {
     for (let b = 0; b < g; b++)
-      besoin[b] = besoin[b] + habitants(l, p) * (p.biens[b] as { panier: number }).panier;
+      besoin[b] =
+        besoin[b] +
+        (populations?.[l.id].habitants ?? populationInitiale(l, p)) *
+          (p.biens[b] as { panier: number }).panier;
   }
   for (const niveau of [3, 2] as const) {
     for (let b = 0; b < g; b++) {
@@ -91,6 +104,10 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     jour: 0,
     carte,
     marches,
+    populations: carte.lieux.map((l): Population => {
+      const initiale = populationInitiale(l, p);
+      return { habitants: initiale, initiale, satisfaction: 1, taux: 0 };
+    }),
     producteurs: [],
     personnes: [],
     prochainIdPersonne: 1,
@@ -124,6 +141,7 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     compteurs: {
       faillitesEntreprises: 0,
       creationsEntreprises: 0,
+      creationsDemande: 0,
       creationsNegociants: 0,
       faillitesNegociants: 0,
       voyagesNegociants: 0,
