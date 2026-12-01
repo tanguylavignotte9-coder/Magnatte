@@ -30,6 +30,7 @@
     "labo:flux": "tsc --build packages/shared packages/simulation && tsx scripts/labo-flux.ts",
     "labo:p5": "tsc --build packages/shared packages/simulation && tsx scripts/labo-p5.ts",
     "labo:bloque": "tsc --build packages/shared packages/simulation && tsx scripts/labo-flux-bloque.ts",
+    "chocs": "tsc --build packages/shared packages/simulation && tsx scripts/chocs.ts",
     "chaud": "tsc --build packages/shared packages/simulation && tsx scripts/chaud.ts"
   },
   "devDependencies": {

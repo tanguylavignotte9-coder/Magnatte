@@ -4,7 +4,7 @@ Jeu navigateur (PC et mobile) d'économie simulée en temps réel. Conception : 
 
 ## Jouer
 
-Une fois connecté, le jeu propose six onglets (barre du bas sur mobile, barre latérale sur PC) : **Accueil**, **Carte**, **Analyses**, **Flotte**, **Entreprises** (Mes sociétés, Entrepôts, Production, Annuaire de toutes les entreprises) et **Plus** (manuel, classement, messages, visite guidée, paramètres, déconnexion). Parcours type : louer un camion dans une ville, y acheter un bien (fiche de la ville), envoyer le camion vers une autre ville, y vendre. L'administrateur peut se donner de l'argent depuis Entreprises > Mes sociétés, et voit la liste des sociétés dans l'administration.
+Une fois connecté, le jeu propose six onglets (barre du bas sur mobile, barre latérale sur PC) : **Accueil**, **Carte**, **Analyses**, **Flotte**, **Entreprises** (Mes sociétés, Entrepôts, Production, Annuaire de toutes les entreprises) et **Plus** (manuel, classement, messages, visite guidée, paramètres, déconnexion). Le compte administrateur voit en plus un onglet **Debug** (bandeau gauche) : flux en direct des événements du serveur et des décisions des entreprises simulées, filtres, suivi ciblé d'une entreprise, d'un véhicule ou d'un bien, export en JSON lignes ou CSV (niveau réglable : variables « Debug » de l'admin). Parcours type : louer un camion dans une ville, y acheter un bien (fiche de la ville), envoyer le camion vers une autre ville, y vendre. L'administrateur peut se donner de l'argent depuis Entreprises > Mes sociétés, et voit la liste des sociétés dans l'administration.
 
 ## Lancer le jeu (Windows)
 
@@ -77,7 +77,7 @@ Le monde est recalculé **à chaque minute de jeu** ; les prix sont une fonction
 
 Courbe de prix à deux pentes, politique des négociants révisée (décisions 021 à 023), population des villes qui évolue avec la satisfaction des besoins et entreprises qui s'installent là où la demande n'est pas couverte (décisions 024 et 025). Voir `docs/design.md` (« V2 : stabilisation et croissance des villes ») et `docs/equilibrage-notes.md`.
 
-- **Croissance des villes** : coupe-circuit `population.croissance_active` (page admin, catégorie Population), **désactivé par défaut** ; l'activer (ou charger le preset « Croissance des villes ») pour essayer, le remettre à 0 la suspend aussitôt. Population actuelle et tendance dans la fiche de ville, panneau « Populations » dans Analyses, population courante dans l'aperçu du monde de l'admin.
+- **Croissance des villes** : coupe-circuit `population.croissance_active` (page admin, catégorie Population), **activé par défaut** ; le remettre à 0 la suspend aussitôt. Population actuelle et tendance dans la fiche de ville, panneau « Populations » dans Analyses, population courante dans l'aperçu du monde de l'admin.
 
 ## V2 : refonte des IA économiques (prompt 9)
 

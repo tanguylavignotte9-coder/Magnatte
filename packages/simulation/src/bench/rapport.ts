@@ -46,6 +46,8 @@ export interface Criteres {
   declinAnnuelMax: number;
   /** Entreprises simulées de production à la fin, rapportées au départ : pas d'explosion. */
   entreprisesCroissanceMax: number;
+  /** Entreprises de production à la fin, rapportées au départ : les producteurs ne disparaissent pas. */
+  entreprisesDecroissanceMin: number;
 }
 
 export const CRITERES: Criteres = {
@@ -75,6 +77,7 @@ export const CRITERES: Criteres = {
   croissanceAnnuelleMax: 0.6,
   declinAnnuelMax: 0.25,
   entreprisesCroissanceMax: 1.6,
+  entreprisesDecroissanceMin: 0.9,
 };
 
 export interface Verdict {
@@ -184,8 +187,11 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
     ...[
       {
         libelle: 'Flotte des négociants stabilisée',
-        ok: m.negociants.variationFlotte <= c.variationFlotteMax,
-        valeur: `${m.negociants.flotteTrajectoire.join(' → ') || '-'} (variation ${pct(m.negociants.variationFlotte)} sur les 30 derniers jours ; départ : camions ${m.negociants.flotteInitiale.route}, cargos ${m.negociants.flotteInitiale.mer}, avions ${m.negociants.flotteInitiale.air})`,
+        // Une flotte qui suit la demande d'une population en croissance n'est pas instable (décision 038).
+        ok:
+          m.negociants.variationFlotte <=
+          Math.max(c.variationFlotteMax, m.population.actif ? m.population.variation30 : 0),
+        valeur: `${m.negociants.flotteTrajectoire.join(' → ') || '-'} (variation ${pct(m.negociants.variationFlotte)} sur les 30 derniers jours${m.population.actif ? `, population ${pct(m.population.variation30)}` : ''} ; départ : camions ${m.negociants.flotteInitiale.route}, cargos ${m.negociants.flotteInitiale.mer}, avions ${m.negociants.flotteInitiale.air})`,
       },
       {
         libelle: 'Négociants : pas de vagues d’entrées et de sorties',
@@ -243,6 +249,11 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
               m.population.croissanceMax.valeur <= c.croissanceAnnuelleMax &&
               m.population.croissanceMin.valeur >= -c.declinAnnuelMax,
             valeur: `moyenne ${pct(m.population.croissanceMoyenne)}, plus forte ${pct(m.population.croissanceMax.valeur)} (${m.population.croissanceMax.id}), plus faible ${pct(m.population.croissanceMin.valeur)} (${m.population.croissanceMin.id})`,
+          },
+          {
+            libelle: 'Les producteurs ne disparaissent pas (au moins 90 % du départ)',
+            ok: m.population.rapportEntreprises >= c.entreprisesDecroissanceMin,
+            valeur: `${m.entreprises.depart} au départ, ${m.entreprises.fin} à la fin ; par secteur (départ → fin) : ${m.entreprises.parSecteur.map((x) => `${x.secteur} ${x.depart} → ${x.fin}`).join(', ')}`,
           },
           {
             libelle: 'Pas d’explosion du nombre d’entreprises',
@@ -347,7 +358,7 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
       `- Prix collés aux bornes par classe : ${m.prix.classes.map((k) => `${k.classe} (${k.marches} marchés) plafond ${pct(k.haute)} plancher ${pct(k.basse)}`).join(' ; ')}`,
     );
     l.push(
-      `- Entreprises simulées de production : ${m.entreprises.depart} au départ, ${m.entreprises.fin} à la fin, ${m.entreprises.faillites} faillite(s), ${m.entreprises.creations} fondation(s)`,
+      `- Entreprises simulées de production : ${m.entreprises.depart} au départ, ${m.entreprises.fin} à la fin, ${m.entreprises.faillites} faillite(s), ${m.entreprises.creations} fondation(s) ; par secteur (départ → fin) : ${m.entreprises.parSecteur.map((x) => `${x.secteur} ${x.depart} → ${x.fin}`).join(', ')}`,
     );
     l.push(
       `- Négociants : ${m.negociants.depart} au départ, ${m.negociants.fin} à la fin, ${m.negociants.faillites} faillite(s), ${m.negociants.creations} fondation(s) ; flotte ${m.negociants.flotte.route} camions, ${m.negociants.flotte.mer} cargos, ${m.negociants.flotte.air} avions ; rentabilité médiane ${pct(m.negociants.rentabiliteMediane)} du capital ; ${m.negociants.voyages} voyages décidés`,

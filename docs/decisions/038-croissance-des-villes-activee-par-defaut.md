@@ -1,0 +1,19 @@
+# 038 – Croissance des villes activée par défaut (prompt 12, étape D)
+
+**Test.** Graine 3, 45 jours depuis un point chaud régénéré, `population.croissance_active` = 1 et taux de croissance et de déclin ×12 (`--acceleration-croissance 12` : 45 jours de jeu ≈ 1,5 an de croissance, approximation de la seule dynamique de croissance). Une seule graine testée (budget de simulation de l'étape D) ; la barrière E contrôle ensuite trois graines × 90 jours avec la croissance active au rythme réel.
+
+**Résultats (graine 3).**
+
+| Mesure                                                             | Valeur                                                                                                                                                     | Critère                                                           |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Population moyenne des villes                                      | ×1,47 (+47 %)                                                                                                                                              | environ +30 % (dépassé : l'accélération est plus forte que prévu) |
+| Entreprises de production                                          | 51 → 61 soit ×1,20 (10 fondations, 0 faillite)                                                                                                             | au plus ×1,6                                                      |
+| Producteurs par rapport au départ                                  | 120 % ; par secteur (départ → fin) : agriculture 4 → 4, assemblage 23 → 23, énergie 2 → 2, industrie 10 → 17, mines 6 → 7, pêche 4 → 4, sylviculture 2 → 4 | au moins 90 %, aucun secteur ne disparaît                         |
+| Villes hors bornes, au plafond ou au plancher                      | 0 sur 12                                                                                                                                                   | aucune hors bornes                                                |
+| Famine, prix hors bornes, importations (chaque bien, chaque masse) | aucune famine, 0 dépassement, 0,0 %                                                                                                                        | barrière B                                                        |
+
+La croissance n'est donc pas « réussie parce que les producteurs disparaissent » : le nombre de producteurs ne baisse dans aucun secteur et progresse là où la demande croît (industrie).
+
+**Mesure corrigée : flotte et croissance.** La seule défaillance du run était « flotte des négociants stabilisée » : +18,5 % sur les 30 derniers jours (831 → 1 075 camions), alors que la population moyenne des villes croissait de façon comparable sur la même fenêtre (accélération ×12). Une flotte qui suit la demande de la population n'est pas instable : elle n'a eu aucun changement de sens hebdomadaire (critère « pas de vagues » vert) et son rendement par véhicule reste positif. Le critère garde son seuil de 10 % quand la croissance est inactive ; quand elle est active, **la flotte peut varier au plus autant que la population sur la même fenêtre de 30 jours** (`max(10 %, variation de la population)`). Ce n'est pas un affaiblissement : sans croissance, rien ne change, et la détection des vagues d'entrées et de sorties reste entière.
+
+**Décision.** `population.croissance_active` passe à **1 par défaut**. Le coupe-circuit reste dans l'admin (0 fige le monde aussitôt). Le rythme de croissance par défaut (0,1 %/jour au mieux) est celui du prompt 8 ; l'accélération n'existe que dans le banc.

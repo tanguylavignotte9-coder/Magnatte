@@ -51,6 +51,8 @@ export interface Collecteur {
   impactCamionDepart: number;
   /** Entreprises simulées de production et négociants au départ. */
   entreprisesDepart: number;
+  /** Entreprises simulées de production au départ, par secteur. */
+  departParSecteur: Record<string, number>;
   negociantsDepart: number;
   /** Flotte des négociants à la création du monde, par mode. */
   flotteInitiale: Record<Mode, number>;
@@ -107,6 +109,15 @@ export function echantillonnerOscillation(c: Collecteur, etat: Etat): void {
   }
 }
 
+/** Entreprises simulées de production actives, par secteur. */
+function parSecteur(etat: Etat): Record<string, number> {
+  const r: Record<string, number> = {};
+  for (const x of etat.societes)
+    if (x.genre === 'simule' && x.etat === 'active' && x.secteur !== 'transport')
+      r[x.secteur] = (r[x.secteur] ?? 0) + 1;
+  return r;
+}
+
 export function creerCollecteur(
   etat: Etat,
   p: Params,
@@ -128,6 +139,7 @@ export function creerCollecteur(
   return {
     impactCamionDepart: impactCamionMedian(etat, p),
     entreprisesDepart: simulees(false),
+    departParSecteur: parSecteur(etat),
     negociantsDepart: simulees(true),
     flotteInitiale: ((): Record<Mode, number> => {
       const f: Record<Mode, number> = { route: 0, mer: 0, air: 0 };
@@ -290,6 +302,8 @@ export interface MetriquesGraine {
     creations: number;
     /** Faillites rapportées au nombre d'entreprises ayant existé (départ + créations). */
     partFaillites: number;
+    /** Entreprises de production par secteur : au départ et à la fin (la croissance ne doit pas faire disparaître les producteurs). */
+    parSecteur: { secteur: string; depart: number; fin: number }[];
   };
   negociants: {
     depart: number;
@@ -368,6 +382,8 @@ export interface MetriquesGraine {
     fondations: number;
     /** Entreprises simulées de production à la fin, rapportées au départ. */
     rapportEntreprises: number;
+    /** Variation de la population moyenne des villes sur les 30 derniers jours (écart entre le plus haut et le plus bas, rapporté à la moyenne). */
+    variation30: number;
   };
   /** Producteurs : cycle de vie, marge et utilisation par bien, fenêtres des 30 derniers jours (prompt 10). */
   producteurs: {
@@ -487,6 +503,13 @@ function statsEntreprises(
       faillites: k.faillitesEntreprises,
       creations: k.creationsEntreprises,
       partFaillites: existees > 0 ? k.faillitesEntreprises / existees : 0,
+      parSecteur: Object.keys({ ...c.departParSecteur, ...parSecteur(etat) })
+        .sort()
+        .map((secteur) => ({
+          secteur,
+          depart: c.departParSecteur[secteur] ?? 0,
+          fin: parSecteur(etat)[secteur] ?? 0,
+        })),
     },
     negociants: {
       depart: c.negociantsDepart,
@@ -688,6 +711,7 @@ function statsPopulation(c: Collecteur, etat: Etat, p: Params): MetriquesGraine[
     ).length,
     trajectoire: c.trajectoirePopulation.filter((_, i) => i % pas === pas - 1),
     fondations: etat.compteurs.creationsEntreprises,
+    variation30: variationFenetre(c.trajectoirePopulation).variation,
     rapportEntreprises:
       c.entreprisesDepart > 0
         ? etat.societes.filter(
