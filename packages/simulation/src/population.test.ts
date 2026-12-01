@@ -6,7 +6,9 @@ import { mettreAJourVille, satisfactionBesoins, tauxJournalier } from './populat
 import { avancer, step } from './step.js';
 import { TICKS_PAR_JOUR, type Etat } from './types.js';
 
-const base = paramsParDefaut();
+const defauts = paramsParDefaut();
+/** Les tests exercent la croissance : le coupe-circuit est fermé (le défaut du registre est « désactivée »). */
+const base: Params = { ...defauts, croissance: { ...defauts.croissance, active: true } };
 /** Défauts, avec croissance accélérée pour que les tests tiennent en quelques jours de jeu. */
 const vite: Params = {
   ...base,
@@ -139,6 +141,8 @@ describe('coupe-circuit et déterminisme', () => {
     const nul: Params = {
       ...vite,
       croissance: { ...vite.croissance, tauxMax: 0, declinMax: 0 },
+      // Sans fondation par la demande non plus : c'est ce que suspend aussi le coupe-circuit.
+      entreprises: { ...vite.entreprises, demandeMaxJour: 0 },
     };
     const a = creerMonde(2, coupe, 0);
     const b = creerMonde(2, nul, 0);
@@ -147,7 +151,10 @@ describe('coupe-circuit et déterminisme', () => {
     jours(b, nul, 3);
     expect(a.populations.map((x) => x.habitants)).toEqual(initiales);
     expect(b.populations.map((x) => x.habitants)).toEqual(initiales);
-    expect(a.marches).toEqual(b.marches);
+    // Seuls les compteurs de suivi de la demande non couverte diffèrent (ils ne sont tenus que croissance active).
+    const sansSuivi = (e: Etat): unknown[] =>
+      e.marches.map((m) => ({ ...m, joursDeficit: 0, impRef: 0, usageRef: 0 }));
+    expect(sansSuivi(a)).toEqual(sansSuivi(b));
     expect(verifierInvariants(a, coupe)).toEqual([]);
   });
 

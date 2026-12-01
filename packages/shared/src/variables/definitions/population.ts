@@ -43,8 +43,8 @@ export const VARIABLES_POPULATION: readonly VariableDefinition[] = [
     '0 ou 1',
     0,
     1,
-    1,
-    'Coupe-circuit : 1 laisse la population des villes évoluer avec la satisfaction des besoins ; 0 fige le monde (chaque ville garde sa population actuelle, comme avant la croissance). Pris en compte au tick suivant. À essayer depuis l’admin si la croissance déstabilise l’économie : mettre 0 la suspend aussitôt.',
+    0,
+    'Coupe-circuit de la croissance : 0 fige le monde (chaque ville garde sa population et aucune entreprise ne se fonde pour couvrir une demande, comme avant la croissance) ; 1 laisse la population évoluer avec la satisfaction des besoins et les entreprises s’installer là où la demande n’est pas couverte. Pris en compte au tick suivant. Désactivé par défaut : la croissance n’a pas atteint tous ses critères d’équilibrage (voir docs/equilibrage-notes.md) ; à essayer depuis l’admin, et à couper aussitôt si elle déstabilise l’économie.',
   ),
   v(
     'Population',

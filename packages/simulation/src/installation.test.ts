@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { decisionEntreprise, faillite } from './entreprises.js';
 import { recalculerReferences } from './economie.js';
 import { creerMonde, estVille } from './init.js';
-import { actualiserDeficits, fondationsParDemande, implantationAutorisee } from './installation.js';
+import {
+  actualiserDeficits,
+  fondationsParDemande,
+  implantationAutorisee,
+  installationDuJour,
+} from './installation.js';
 import { verifierInvariants } from './invariants.js';
 import { paramsParDefaut, type Params } from './params.js';
 import { creerSociete } from './societes.js';
@@ -10,7 +15,9 @@ import { construireBatiment } from './actifs.js';
 import { avancer } from './step.js';
 import { TICKS_PAR_JOUR, type Etat } from './types.js';
 
-const base = paramsParDefaut();
+const defauts = paramsParDefaut();
+/** Les tests exercent la croissance : le coupe-circuit est fermé (le défaut du registre est « désactivée »). */
+const base: Params = { ...defauts, croissance: { ...defauts.croissance, active: true } };
 const avec = (modif: Partial<Params['entreprises']>): Params => ({
   ...base,
   entreprises: { ...base.entreprises, demandeProbabilite: 1, ...modif },
@@ -56,6 +63,22 @@ describe('règle d’implantation', () => {
 });
 
 describe('fondation par la demande', () => {
+  it('le coupe-circuit de la croissance suspend aussi les fondations par la demande', () => {
+    const coupe: Params = { ...p, croissance: { ...p.croissance, active: false } };
+    const e = creerMonde(1, coupe, 0);
+    const { lieu, bien } = couple(e);
+    const m = e.marches[lieu * g + bien];
+    m.prix = p.biens[bien].prixBase * 3;
+    m.joursDeficit = p.entreprises.demandeDuree - 1;
+    e.tick = TICKS_PAR_JOUR;
+    installationDuJour(e, coupe);
+    expect(e.compteurs.creationsDemande).toBe(0);
+    m.prix = p.biens[bien].prixBase * 3;
+    m.joursDeficit = p.entreprises.demandeDuree - 1;
+    installationDuJour(e, p);
+    expect(e.compteurs.creationsDemande).toBeGreaterThan(0);
+  });
+
   it('se déclenche sur une demande non couverte depuis assez longtemps, pas avant', () => {
     const e = creerMonde(1, p, 0);
     const { lieu, bien } = couple(e);

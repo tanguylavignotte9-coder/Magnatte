@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "Croissance des villes",
+  "values": {
+    "population.croissance_active": 1
+  }
+}

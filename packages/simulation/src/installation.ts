@@ -105,9 +105,9 @@ export function fondationsParDemande(s: Etat, p: Params): void {
   }
 }
 
-/** À appeler à chaque changement de jour. */
+/** À appeler à chaque changement de jour ; le coupe-circuit de la croissance suspend aussi les fondations par la demande. */
 export function installationDuJour(s: Etat, p: Params): void {
-  if (s.tick % TICKS_PAR_JOUR !== 0) return;
+  if (!p.croissance.active || s.tick % TICKS_PAR_JOUR !== 0) return;
   actualiserDeficits(s, p);
   fondationsParDemande(s, p);
 }

@@ -418,6 +418,7 @@ describe('variables, presets et actions admin', () => {
     await initialiser();
     const liste = (await admin.appel('GET', '/api/admin/presets')).json as unknown as PresetInfo[];
     expect(liste.filter((p) => p.usine).map((p) => p.nom)).toEqual([
+      'Croissance des villes',
       'Économie calme',
       'Économie tendue',
       'Négociants actifs',

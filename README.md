@@ -40,6 +40,7 @@ npm test               # tests unitaires et d'intégration (Vitest)
 npm run lint           # ESLint
 npm run typecheck      # TypeScript strict
 npm run format:check   # Prettier
+npm run ci             # enchaîne exactement les commandes du workflow GitHub (à lancer avant chaque push)
 ```
 
 Banc d’essai de simulation (le monde avance à la minute : 60 à 120 jours sur 3 graines suffisent ; rapport dans `rapports/`, budget de temps réel en minutes) :
@@ -47,6 +48,7 @@ Banc d’essai de simulation (le monde avance à la minute : 60 à 120 jours sur
 ```bash
 npm run bench -- --graines 1,2,3 --jours 90 --budget 15
 npm run bench -- --var transport.negociants_actifs=1   # une variable modifiée pour cette exécution seulement
+npm run bench -- --var population.croissance_active=1 --acceleration-croissance 4 --jours 90   # croissance des villes accélérée ×4 (approximation de la seule dynamique de croissance)
 ```
 
 Tests des lanceurs (nécessite Go) : `cd launchers && go test ./...`
@@ -67,5 +69,11 @@ Carte à côtes lissées, observatoire dense sur PC, fiche de ville dense, soci�
 
 Le monde est recalculé **à chaque minute de jeu** ; les prix sont une fonction directe du stock local (stocks multipliés, sensibilité relevée) ; les producteurs sont des **entreprises simulées** avec propriétaire fictif, trésorerie, faillite et remplaçantes ; le transport simulé peut être assuré par des **négociants-transporteurs** (vrais véhicules, mêmes commandes que les joueurs) ; l'**annuaire** liste toutes les entreprises sans révéler leur trésorerie. Voir `docs/design.md` (« V2 : fondations »), `docs/decisions/014` à `020` et `docs/equilibrage-notes.md`.
 
-- **Basculer entre les négociants et l'ancien répartiteur central** : variable `transport.negociants_actifs` (page admin, catégorie Transport, « redémarrage requis »), prise en compte à la prochaine nouvelle partie (admin > Serveur). La valeur par défaut est celle décidée à la session d'équilibrage du prompt 7 (voir `docs/equilibrage-notes.md`).
+- **Basculer entre les négociants et l'ancien répartiteur central** (défaut : ancien répartiteur, les critères des négociants ne sont pas atteints ; preset « Négociants actifs » pour essayer) : variable `transport.negociants_actifs` (page admin, catégorie Transport, « redémarrage requis »), prise en compte à la prochaine nouvelle partie (admin > Serveur). La valeur par défaut est celle décidée à la session d'équilibrage du prompt 7 (voir `docs/equilibrage-notes.md`).
 - `npm run charge -- --negociants` mesure le trafic réseau avec les négociants actifs (20 clients).
+
+## V2 : stabilisation et croissance des villes (prompt 8)
+
+Courbe de prix à deux pentes, politique des négociants révisée (décisions 021 à 023), population des villes qui évolue avec la satisfaction des besoins et entreprises qui s'installent là où la demande n'est pas couverte (décisions 024 et 025). Voir `docs/design.md` (« V2 : stabilisation et croissance des villes ») et `docs/equilibrage-notes.md`.
+
+- **Croissance des villes** : coupe-circuit `population.croissance_active` (page admin, catégorie Population), **désactivé par défaut** ; l'activer (ou charger le preset « Croissance des villes ») pour essayer, le remettre à 0 la suspend aussitôt. Population actuelle et tendance dans la fiche de ville, panneau « Populations » dans Analyses, population courante dans l'aperçu du monde de l'admin.

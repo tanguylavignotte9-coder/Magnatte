@@ -216,6 +216,18 @@ Toutes les valeurs sont des variables du registre ; décisions de détail dans `
 
 **Wiki.** Pages « Un monde vivant » : rythme, entreprises simulées, négociants, annuaire ; formation des prix mise à jour. Aucun nombre écrit en dur.
 
+### V2 : stabilisation et croissance des villes (prompt 8)
+
+**Étape 1 – stabilisation.** Courbe de prix à deux pentes et flux plancher des marchés minces relevé (décision 021) ; impact d'un camion plein mesuré par la médiane de l'impact (1,5 à 1,6 % sur trois graines). Politique des négociants révisée (décision 022) et critères du banc d'essai révisés (décision 023) : arbitrage mesuré sur les marchés épais et, à part, sur les marchés minces ; flotte d'au moins 80 % de la cible ; faillites de négociants sous 30 % ; rentabilité médiane positive. Diagnostic des faillites dans le rapport. Session n° 1 : critères non atteints, **ancien répartiteur par défaut**, état précis dans `docs/equilibrage-notes.md`. Script `npm run ci` (mêmes commandes que le workflow).
+
+**Étape 2 – croissance des villes** (décisions 024 et 025).
+- *Population* : état du snapshot (schéma 9), mis à jour chaque jour par ville : satisfaction des besoins lissée (couverture de la veille des biens du panier, pondérée par leur valeur) → taux journalier borné (croissance plus rapide que le déclin), amortissement logistique, plafond et plancher par type de ville en multiples de la population initiale. Variables de la catégorie Population ; coupe-circuit `population.croissance_active`. Défauts lents (environ +44 % par an au mieux).
+- *Frein naturel* : plus de population, plus de demande ; si l'offre ne suit pas, les prix montent, la satisfaction baisse et la croissance s'arrête.
+- *Fondation par la demande* : une entreprise se fonde dans toute ville où le bâtiment est autorisé quand la demande reste non couverte (prix, importations ou déficit structurel) plusieurs jours de suite ; dimensionnée sur une fraction du déficit local ; plafonds par couple ville-bien, par ville (proportionnel à la population) et par jour.
+- *Interface* : fiche de ville (population, tendance, courbe, entreprises présentes avec leur date de création), panneau « Populations » dans Analyses, population courante dans l'aperçu du monde de l'admin, page de wiki « Croissance des villes ».
+- *Banc d'essai* : trajectoires, croissance annuelle équivalente, villes aux bornes, entreprises fondées ; `--acceleration-croissance N` multiplie les taux de croissance et de déclin (approximation de la seule dynamique de croissance).
+- *État livré* : coupe-circuit **désactivé par défaut** (critères de la session n° 2 non tous atteints : explosion du nombre d'entreprises fondées) ; preset « Croissance des villes » pour essayer.
+
 ## Transport et logistique
 
 Un véhicule est un objet physique qui se trouve en un point du graphe, porte une cargaison limitée et suit une liste d'ordres (aller à A, charger, aller à B, décharger). Le joueur décide, le véhicule met le temps qu'il faut.
@@ -424,9 +436,9 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
 
 - **Contenu** : pas d'une minute avec décisions étalées par acteur ; prix fonction directe du stock, sans lissage ; référence de demande structurelle ; stocks multipliés (environ ×10, critère « un camion plein = 1 à 3 % du prix d'un marché moyen ») ; producteurs simulés devenus entreprises avec propriétaires fictifs, trésorerie, faillite et remplacement ; transporteurs simulés devenus négociants-transporteurs avec véhicules individuels et mêmes commandes que les joueurs ; annuaire des entreprises ; application « Entreprises » dédiée (sociétés, entrepôts, production, annuaire) ; une session d'équilibrage de 15 minutes.
 - **Vérification** : le monde reste stable (pas de famine, pas de vague de faillites) ; un camion plein ne déplace le prix que de quelques pour cent ; l'annuaire liste les entreprises simulées et celles des joueurs sans révéler leur trésorerie ; la CI est verte.
-- **Réalisé** : voir « V2 : fondations ». **Reporté** : activation des négociants par défaut (faillites et flotte qui fond, voir `docs/equilibrage-notes.md`), suppression de l'ancien répartiteur central, anticipation des livraisons des autres négociants dans la politique, bornage des écarts d'arbitrage des marchés minces. **Hors périmètre rencontré** : fondation d'entreprises dans des villes non éligibles et croissance de la population (prompt 8).
+- **Réalisé** : voir « V2 : fondations ». **Repris au prompt 8** : politique des négociants, courbe de prix, fondation dans de nouvelles villes, croissance de la population.
 
-### Prompt 8 – V2 : stabilisation puis croissance des villes (deux étapes)
+### Prompt 8 – V2 : stabilisation puis croissance des villes (deux étapes) (fait, avec réserves : négociants et croissance désactivés par défaut)
 
 - **Étape 1 – stabilisation** : courbe de prix moins explosive sur les marchés minces ; politique des négociants qui anticipe les livraisons des autres, évalue sa marge attendue et ne ruine pas les petites sociétés ; diagnostic des faillites ; activation des négociants par défaut et suppression de l'ancien répartiteur si les critères sont atteints ; script `npm run ci` ; une session d'équilibrage de 15 minutes.
 - **Étape 2 – croissance** (seulement si l'économie de l'étape 1 est stable) : population des villes devenue un état qui évolue lentement selon la satisfaction des besoins, avec plafonds, vitesse limitée et coupe-circuit ; installation de nouvelles entreprises simulées là où la demande n'est pas couverte ; critères de stabilité dans le banc d'essai ; une session d'équilibrage dédiée de 15 minutes.

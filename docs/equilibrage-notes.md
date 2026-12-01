@@ -99,3 +99,19 @@ Lot 1 : 3 graines × 90 jours avec négociants (`--var transport.negociants_acti
 - Revoir la mesure d'arbitrage (voir ci-dessus).
 
 **Décision de passage à l'étape 2** : aucune famine, aucun prix hors bornes, aucune flotte effondrée sous le système par défaut (l'ancien répartiteur n'a pas de flotte) ; le point « prix collés aux bornes » reste au-dessus de 5 % avec les négociants. L'étape 2 s'appuie sur l'ancien répartiteur par défaut ; sa session mesurera aussi les critères de l'étape 1 sur ce système.
+
+## Prompt 8, étape 2 : session n° 2 (environ 5 minutes de temps réel sur 15 autorisées)
+
+Lot 1 : 3 graines × 90 jours avec les taux de croissance et de déclin multipliés par 4 (`--acceleration-croissance 4` : approximation de la seule dynamique de croissance, pas des autres systèmes ; 90 jours ≈ 1 an de croissance), transport par défaut (ancien répartiteur) : 39/45. Contrôle après une correction (`entreprises.demande_probabilite` 30 → 10 %) : 39/45. Arrêt : un troisième lot aurait dépassé la méthode (une à deux corrections puis un contrôle) ; la seconde correction envisagée (`entreprises.demande_duree_jours` 5 → 20) n'a donc pas été simulée et n'est pas appliquée.
+
+**Ce qui marche.**
+
+- La population suit la satisfaction : croissance annuelle équivalente moyenne de 30 à 34 % (de +20 % à +41 % selon la ville, aucun déclin), sous le plafond ; aucune ville au plafond, au plancher ou hors bornes ; aucune famine ; prix dans les bornes ; importations du reste du monde de 0,0 à 0,1 % ; faillites d'entreprises de 6 à 10 % ; volatilité et oscillation dans les critères.
+- Les fondations par la demande fonctionnent (déclenchement sur déficit durable, plafonds, dimensionnement, offre des joueurs comptée, faillite en ville qui décline : tests unitaires).
+
+**Ce qui dérive.**
+
+- **Explosion du nombre d'entreprises** : de 120 à 142 entreprises à la fin pour 50 au départ (×2,3 à ×2,5 ; critère ×1,6), de 55 à 63 fondations par la demande en 90 jours accélérés, pour une population en hausse de 30 % seulement. La probabilité (30 → 10 %) n'a presque rien changé : la limite vient de la persistance des marchés signalés (une nouvelle entreprise ne couvre que 25 % du déficit local, le marché est resignalé après `demande_duree_jours`). Variables suspectes et pistes : `entreprises.demande_duree_jours` (5 jours : relever à 20 ou plus), `entreprises.demande_part_deficit` (25 % : plus grand pour moins d'entreprises plus grosses), `entreprises.demande_plafond_ville`, `entreprises.demande_plafond_couple`, `entreprises.demande_creation_max_jour`. La cause exacte (prix, importations ou déficit structurel du monde) n'a pas été isolée : une analyse supplémentaire dépassait la méthode.
+- **Écart d'arbitrage des marchés épais** : 95e centile de 416 à 451 % avec l'ancien répartiteur (critère 300 %) : donnée de l'étape 1, non causée par la croissance (voir étape 1).
+
+**Décision.** Coupe-circuit **désactivé par défaut** (`population.croissance_active` = 0) : le monde livré est celui d'avant la croissance. Pour essayer : admin, catégorie Population, mettre « Croissance des villes (coupe-circuit) » à 1, ou charger le preset « Croissance des villes » ; lire la page « Populations » des analyses et la fiche de chaque ville ; remettre 0 coupe tout aussitôt (population figée à sa valeur du moment, fondations par la demande suspendues). Pour essayer vite : `npm run bench -- --var population.croissance_active=1 --acceleration-croissance 4 --jours 90`.

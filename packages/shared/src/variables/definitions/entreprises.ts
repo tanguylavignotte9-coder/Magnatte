@@ -200,7 +200,7 @@ export const VARIABLES_ENTREPRISES: readonly VariableDefinition[] = [
     '%',
     0,
     100,
-    30,
+    10,
     'Probabilité qu’une entreprise se fonde, un jour donné, sur un marché dont la demande n’est pas couverte depuis assez longtemps.',
   ),
   v(
