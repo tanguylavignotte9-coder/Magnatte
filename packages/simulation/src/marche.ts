@@ -81,5 +81,5 @@ export function impactCamionMedian(s: Etat, p: Params): number {
       return apres / prixCible(m.stock, cible, b.prixBase, p) - 1;
     })
     .sort((a, b) => a - b);
-  return impacts.length === 0 ? 0 : (impacts[Math.floor(impacts.length / 2)] as number);
+  return impacts.length === 0 ? 0 : (impacts[Math.floor(impacts.length / 2)]);
 }
