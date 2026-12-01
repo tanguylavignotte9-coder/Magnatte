@@ -143,12 +143,18 @@ describe('trésorerie, investissement, faillite et remplacement', () => {
     const sites = e.producteurs.filter((f) => f.societe === x.id).length;
     expect(sites).toBeGreaterThan(0);
     const total = e.producteurs.length;
+    // Sites en activité à marge nulle : ni investissement ni réduction de capacité ne vient masquer le déficit.
+    const activite = (): void => {
+      for (const f of e.producteurs) f.revenuJour = f.coutJour = 1;
+    };
+    activite();
     x.tresorerie = -1;
     decisionEntreprise(e, p, x);
     expect(x.etat).toBe('active');
     expect(x.deficitDepuis).not.toBeNull();
     e.tick += p.entreprises.faillite + 1;
     x.tresorerie = -1;
+    activite();
     decisionEntreprise(e, p, x);
     expect(x.etat).toBe('faillite');
     expect(e.producteurs.length).toBe(total - sites);
@@ -210,6 +216,8 @@ describe('trésorerie, investissement, faillite et remplacement', () => {
     const cible = neuf.capaciteCible;
     for (let jour = 1; jour <= 4; jour++) {
       e.tick += TICKS_PAR_JOUR;
+      // Le site vend tous les jours à marge nulle : il ne se réduit ni ne s'étend une fois monté en charge.
+      neuf.revenuJour = neuf.coutJour = 1;
       decisionEntreprise(e, q, societe);
       expect(neuf.capaciteCible).toBe(cible);
     }

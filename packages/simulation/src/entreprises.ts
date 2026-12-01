@@ -38,7 +38,7 @@ export function emplacementsEligibles(carte: Carte): Emplacement[] {
 }
 
 /** Coût de production d'une unité aux prix de base : intrants et salaire abstrait. */
-function coutUnitaireBase(p: Params, bien: number): number {
+export function coutUnitaireBase(p: Params, bien: number): number {
   const b = p.biens[bien];
   return (
     b.prixBase * b.partSalaire +
@@ -231,11 +231,12 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
   const e = p.entreprises;
   const sites = s.producteurs.filter((f) => f.societe === societe.id);
   const jours = Math.max(1, p.periodeDecisionProducteur / TICKS_PAR_JOUR);
-  let coutPeriode = 0;
+  // Réserve de trésorerie : jours de coûts de la pleine capacité (et non des coûts réalisés : un site à l'arrêt
+  // ne doit pas voir sa réserve fondre, le propriétaire en prélèverait le reste).
+  const coutPleineCapacite = sites.reduce((t, f) => t + coutJourSite(p, f.bien, f.capacite), 0);
   for (const f of sites) {
     const bien = p.biens[f.bien];
     societe.tresorerie += f.revenuJour - f.coutJour;
-    coutPeriode += f.coutJour;
     // Montée en charge d'un site fondé : pas de décision d'investissement tant qu'il n'a pas atteint sa cible.
     if (f.capacite < f.capaciteCible) {
       f.capacite = Math.min(
@@ -247,6 +248,8 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
       continue;
     }
     const prixExtension = p.batiment.cout[bien.niveau] / p.batiment.volumeJour[bien.niveau];
+    // Un site à l'arrêt (aucune vente : son prix est sous son coût) ne change pas de capacité : le prix local dépend de
+    // la capacité par la cible du stock, réduire un site à l'arrêt ferait baisser son prix et l'enfoncerait.
     if (f.revenuJour > 0) {
       const marge = (f.revenuJour - f.coutJour) / f.revenuJour;
       f.marge += p.lissageMarge * (marge - f.marge);
@@ -254,7 +257,7 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
         const voulu =
           Math.min(f.capaciteInitiale * p.capaciteMax, f.capacite * (1 + p.tauxInvestissement)) -
           f.capacite;
-        const reserve = e.reserveJours * (coutPeriode / jours);
+        const reserve = e.reserveJours * coutPleineCapacite;
         const moyens = Math.max(0, societe.tresorerie - reserve);
         const ajout = Math.min(voulu, moyens / prixExtension);
         if (ajout > 0) {
@@ -279,7 +282,7 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
     f.revenuJour = 0;
     f.coutJour = 0;
   }
-  const reserve = e.reserveJours * (coutPeriode / jours);
+  const reserve = e.reserveJours * coutPleineCapacite;
   if (societe.tresorerie > reserve)
     prelever(societe, (societe.tresorerie - reserve) * e.partPrelevement);
   if (societe.tresorerie >= 0) societe.deficitDepuis = null;

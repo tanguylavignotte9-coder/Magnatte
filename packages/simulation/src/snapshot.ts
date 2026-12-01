@@ -264,6 +264,8 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       ),
     },
   }),
+  /** 10 → 11 : signal d'inactivité de la flotte des négociants (valeur neutre : la moitié des camions). */
+  10: (brut) => ({ ...brut, version: 11, inactiviteFlotte: 0.5 }),
 };
 
 export function serialiser(etat: Etat): string {

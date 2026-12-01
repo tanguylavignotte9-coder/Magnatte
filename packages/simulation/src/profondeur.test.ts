@@ -3,6 +3,7 @@ import { INDEX_BIENS } from '@magnatte/shared';
 import { appliquerCommande, type Action, type ResultatCommande } from './commandes.js';
 import { creerMonde, estVille, VERSION_SCHEMA } from './init.js';
 import { verifierInvariants } from './invariants.js';
+import { fixerPrix } from './marche.js';
 import { paramsSansTransport } from './params.js';
 import { indexTrajet, trajetsDe } from './routes.js';
 import { creerSociete, valeurNette } from './societes.js';
@@ -603,6 +604,8 @@ describe('chaîne complète : extraire, transporter, transformer, vendre', () =>
     let ventes = 0;
     for (let tick = 0; tick < 14 * TICKS_PAR_JOUR; tick += 30) {
       avancer(d.s, p, 30);
+      // Monde d'essai sans négociants : personne n'approvisionne les villes en carburant, on le leur apporte.
+      for (const lieu of [usine.id, mine.id, charbonnage.id]) fixerPrix(d.s, p, lieu, CARBURANT, 1);
       for (const c of flotte) {
         const v = d.s.vehicules.find((y) => y.id === c.id) as (typeof d.s.vehicules)[number];
         if (v.expedition !== null) continue;

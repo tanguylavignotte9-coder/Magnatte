@@ -409,6 +409,8 @@ export interface Etat {
   prochainIdProducteur: number;
   /** Jours consécutifs de tension du monde sur chaque bien (demande structurelle près de la capacité décidée), un par bien. */
   tensions: number[];
+  /** Part (lissée) des camions des négociants sans affaire : signal d'entrée et de sortie de la flotte. */
+  inactiviteFlotte: number;
   expeditions: Expedition[];
   prochainIdExpedition: number;
   prochaineArrivee: number;

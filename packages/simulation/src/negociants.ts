@@ -407,7 +407,10 @@ export function evaluerOffre(
  * acceptables, ou `OFFRES_EXAMINEES` offres examinées (borne technique du coût d'une décision).
  */
 const OFFRES_RETENUES = 4;
+/** Évaluations coûteuses (devis avec impact) par décision. Les refus bon marché (chemin, carburant, réserve, déficit déjà réservés) ne comptent pas. */
 const OFFRES_EXAMINEES = 60;
+/** Taille de la liste d'offres approchées gardée par lieu : assez grande pour que les offres réservées par les camions précédents ne masquent pas les suivantes. */
+const OFFRES_CANDIDATES = 400;
 
 /** Meilleure affaire d'un véhicule à l'arrêt, ou le niveau d'entonnoir atteint par la meilleure offre refusée. */
 function meilleureAffaire(
@@ -435,11 +438,11 @@ function meilleureAffaire(
         tableVide.cout[offre.o];
       if (valeur <= 0) continue;
       const score = valeur / (tableVide.duree[offre.o] + offre.duree + 60);
-      if (haut.length === OFFRES_EXAMINEES && score <= haut[haut.length - 1].score) continue;
+      if (haut.length === OFFRES_CANDIDATES && score <= haut[haut.length - 1].score) continue;
       let i = haut.length;
       while (i > 0 && haut[i - 1].score < score) i--;
       haut.splice(i, 0, { offre, score });
-      if (haut.length > OFFRES_EXAMINEES) haut.pop();
+      if (haut.length > OFFRES_CANDIDATES) haut.pop();
     }
     approchees = haut;
     fret.candidats.set(cle, approchees);
@@ -448,10 +451,13 @@ function meilleureAffaire(
   let niveau = fret.sansCandidat.get(cle) ?? CHEMIN;
   let meilleur: Choix | null = null;
   let retenues = 0;
+  let couteuses = 0;
   for (const { offre } of approchees) {
     const r = evaluerOffre(s, p, v, tresorerie, fret, mode, offre);
-    if (typeof r === 'number') niveau = Math.max(niveau, r);
-    else {
+    if (typeof r === 'number') {
+      niveau = Math.max(niveau, r);
+      if (r >= QUANTITE && ++couteuses >= OFFRES_EXAMINEES) break;
+    } else {
       retenues++;
       if (meilleur === null || r.score > meilleur.score) meilleur = r;
       if (retenues >= OFFRES_RETENUES) break;
@@ -627,11 +633,11 @@ function fermer(s: Etat, p: Params, societe: Societe): void {
 function ajusterFlotte(s: Etat, p: Params, societe: Societe): void {
   const c = p.negociants;
   if (s.tick - societe.creeTick < c.maturite) return;
-  const { nb, mode, prixMoyen } = profilFlotte(s, p, societe);
+  const { nb, mode } = profilFlotte(s, p, societe);
   // Arrondi aléatoire : un petit négociant ne double pas sa flotte chaque jour.
   const voulu = c.croissanceJour * nb;
   const pas = Math.floor(voulu) + (next(s) < voulu - Math.floor(voulu) ? 1 : 0);
-  if (societe.rendement > c.rendementEntree * prixMoyen) {
+  if (s.inactiviteFlotte < c.inactiviteEntree && societe.rendement > 0) {
     const prix = p.vehicule[mode].prixAchat;
     const modele = s.vehicules.find((v) => v.societe === societe.id && v.mode === mode);
     const lieu = modele?.lieu ?? societe.siege ?? 0;
@@ -639,7 +645,7 @@ function ajusterFlotte(s: Etat, p: Params, societe: Societe): void {
       if (!acheterVehicule(s, p, societe, lieu, mode)) break;
       s.compteurs.vehiculesAchetesNegociants++;
     }
-  } else if (societe.rendement < c.rendementSortie * prixMoyen) {
+  } else if (s.inactiviteFlotte > c.inactiviteSortie) {
     const inutilises = s.vehicules.filter(
       (v) =>
         v.societe === societe.id &&
@@ -707,8 +713,8 @@ export function fondationsNegociants(s: Etat, p: Params): void {
       s.tick - x.creeTick >= c.maturite,
   );
   if (murs.length === 0) return;
-  const relatifs = murs.map((x) => x.rendement / profilFlotte(s, p, x).prixMoyen);
-  if (mediane(relatifs) <= c.rendementEntree) return;
+  if (s.inactiviteFlotte >= c.inactiviteEntree) return;
+  if (mediane(murs.map((x) => x.rendement)) <= 0) return;
   const villes = villesDuMode(s, 'route');
   let crees = 0;
   while (crees < c.creationMaxJour && next(s) < c.creationProbabilite) {
@@ -736,5 +742,26 @@ export function decisionsNegociants(s: Etat, p: Params): void {
   for (const x of actifs) {
     if (x.etat === 'active' && estSaPhase(s.tick, x.id, TICKS_PAR_JOUR)) bilanNegociant(s, p, x);
   }
-  if (s.tick % TICKS_PAR_JOUR === 0) fondationsNegociants(s, p);
+  if (s.tick % TICKS_PAR_JOUR === 0) {
+    mettreAJourInactivite(s, p);
+    fondationsNegociants(s, p);
+  }
+}
+
+/**
+ * Signal de flotte : chaque jour, part des camions des négociants sans affaire (libres, sans cargaison), lissée sur
+ * `transport.negociants_lissage_jours`. Entre le seuil d'entrée et le seuil de sortie, la flotte ne change pas.
+ */
+export function mettreAJourInactivite(s: Etat, p: Params): void {
+  const negociants = new Set(
+    s.societes.filter((x) => x.genre === 'simule' && x.secteur === 'transport').map((x) => x.id),
+  );
+  let total = 0;
+  let libres = 0;
+  for (const v of s.vehicules) {
+    if (v.mode !== 'route' || !negociants.has(v.societe)) continue;
+    total++;
+    if (estLibre(v) && v.cargaison === null) libres++;
+  }
+  if (total > 0) s.inactiviteFlotte += (libres / total - s.inactiviteFlotte) / p.negociants.lissage;
 }

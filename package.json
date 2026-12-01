@@ -27,6 +27,7 @@
     "bench": "tsc --build packages/shared packages/simulation && tsx scripts/bench.ts",
     "charge": "tsc --build packages/shared packages/simulation packages/server && tsx scripts/charge.ts",
     "labo": "tsc --build packages/shared packages/simulation && tsx scripts/labo.ts",
+    "labo:flux": "tsc --build packages/shared packages/simulation && tsx scripts/labo-flux.ts",
     "labo:p5": "tsc --build packages/shared packages/simulation && tsx scripts/labo-p5.ts"
   },
   "devDependencies": {

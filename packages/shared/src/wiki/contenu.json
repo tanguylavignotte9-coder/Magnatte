@@ -430,7 +430,7 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Un négociant à la trésorerie négative depuis plus de {{transport.negociants_faillite_jours}} fait faillite : ses véhicules quittent la flotte et sa cargaison est perdue. Il n’y a pas de flotte imposée : un négociant dont les véhicules rapportent plus que {{transport.negociants_rendement_entree}} du prix d’achat par jour en achète d’autres, un négociant qui rapporte moins que {{transport.negociants_rendement_sortie}} en revend et finit par fermer sans faillite, et de nouveaux négociants se fondent quand le rendement médian du secteur est élevé. La flotte de camions de départ est dimensionnée sur la quantité de marchandises à transporter et les distances. Ils laissent des occasions aux joueurs : un négociant ne voit que ce que vous voyez."
+          "texte": "Un négociant à la trésorerie négative depuis plus de {{transport.negociants_faillite_jours}} fait faillite : ses véhicules quittent la flotte et sa cargaison est perdue. Il n’y a pas de flotte imposée : quand moins de {{transport.negociants_inactivite_entree}} des camions restent sans affaire, les négociants rentables en achètent d’autres et de nouveaux négociants peuvent se fonder ; quand plus de {{transport.negociants_inactivite_sortie}} restent sans affaire, ils revendent leurs véhicules inutilisés et finissent par fermer sans faillite ; entre les deux, la flotte ne change pas. La flotte de camions de départ est dimensionnée sur la quantité de marchandises à transporter et les distances. Ils laissent des occasions aux joueurs : un négociant ne voit que ce que vous voyez."
         }
       ]
     },

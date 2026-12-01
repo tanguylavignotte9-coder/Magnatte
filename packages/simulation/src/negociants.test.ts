@@ -7,6 +7,7 @@ import {
   decisionNegociant,
   enRouteVers,
   fondationsNegociants,
+  mettreAJourInactivite,
   repartirFlotte,
 } from './negociants.js';
 import { paramsParDefaut, type Params } from './params.js';
@@ -52,7 +53,7 @@ describe('négociants-transporteurs à la création du monde', () => {
     expect(e.vehicules.every((v) => v.acquisition === 'achat')).toBe(true);
     const tailles = n.map((x) => vehiculesDe(e, x).length);
     expect(Math.min(...tailles)).toBeGreaterThanOrEqual(1);
-    expect(Math.max(...tailles)).toBeGreaterThan(30);
+    expect(Math.max(...tailles)).toBeGreaterThan(15);
     for (const x of n) {
       expect(x.personne).not.toBeNull();
       expect(x.nom.length).toBeGreaterThan(3);
@@ -335,8 +336,9 @@ describe('faillite et fondation des négociants', () => {
     x.tresorerie = 5_000_000;
   };
 
-  it('un négociant dont les véhicules rapportent beaucoup en achète, dans la limite de sa croissance quotidienne', () => {
+  it('un négociant rentable en achète quand les camions sont tous utilisés, dans la limite de sa croissance quotidienne', () => {
     const e = creerMonde(1, p, 0);
+    e.inactiviteFlotte = 0.1;
     const x = negociants(e).find((y) => vehiculesDe(e, y).length >= 10) as Societe;
     const avant = vehiculesDe(e, x).length;
     const q: Params = { ...p, negociants: { ...p.negociants, croissanceJour: 0.2 } };
@@ -355,15 +357,42 @@ describe('faillite et fondation des négociants', () => {
     const avant = vehiculesDe(e, x).length;
     x.rendement = 0.5 * p.vehicule.route.prixAchat;
     x.patrimoineVeille = 0;
+    e.inactiviteFlotte = 0.05;
     bilanNegociant(e, p, x);
     expect(vehiculesDe(e, x)).toHaveLength(avant);
-    x.rendement = -1000;
+    e.inactiviteFlotte = 0.95;
     bilanNegociant(e, p, x);
     expect(vehiculesDe(e, x)).toHaveLength(avant);
   });
 
-  it('un négociant dont le rendement passe sous le seuil de sortie revend ses véhicules inutilisés puis ferme proprement', () => {
+  it('bande morte : entre les deux seuils d’inactivité, la flotte ne change pas ; un négociant à rendement négatif n’achète pas', () => {
     const e = creerMonde(1, p, 0);
+    const x = negociants(e).find((y) => vehiculesDe(e, y).length >= 10) as Societe;
+    const avant = vehiculesDe(e, x).length;
+    const q: Params = { ...p, negociants: { ...p.negociants, croissanceJour: 0.5 } };
+    murir(e, x, 0.5 * q.vehicule.route.prixAchat);
+    e.inactiviteFlotte = (q.negociants.inactiviteEntree + q.negociants.inactiviteSortie) / 2;
+    bilanNegociant(e, q, x);
+    expect(vehiculesDe(e, x)).toHaveLength(avant);
+    e.inactiviteFlotte = 0.05;
+    x.rendement = -10;
+    bilanNegociant(e, q, x);
+    expect(vehiculesDe(e, x)).toHaveLength(avant);
+  });
+
+  it('le signal d’inactivité suit la part des camions sans affaire, lissée sur plusieurs jours', () => {
+    const e = creerMonde(1, p, 0);
+    e.inactiviteFlotte = 0;
+    mettreAJourInactivite(e, p);
+    // Tous les camions sont libres au départ : un jour de lissage fait monter le signal de 1 / lissage.
+    expect(e.inactiviteFlotte).toBeCloseTo(1 / p.negociants.lissage, 6);
+    for (let i = 0; i < 200; i++) mettreAJourInactivite(e, p);
+    expect(e.inactiviteFlotte).toBeGreaterThan(0.99);
+  });
+
+  it('un négociant revend ses véhicules inutilisés quand la flotte est trop grande, puis ferme proprement', () => {
+    const e = creerMonde(1, p, 0);
+    e.inactiviteFlotte = 0.9;
     const x = negociants(e).reduce((petit, y) =>
       vehiculesDe(e, y).length < vehiculesDe(e, petit).length ? y : petit,
     );
@@ -384,6 +413,7 @@ describe('faillite et fondation des négociants', () => {
   it('un véhicule en route n’est pas revendu : le négociant attend son arrivée', () => {
     const e = creerMonde(1, p, 0);
     const { societe } = scenario(e);
+    e.inactiviteFlotte = 0.9;
     decisionNegociant(e, p, societe);
     expect(vehiculesDe(e, societe)[0].expedition).not.toBeNull();
     murir(e, societe, -500);
@@ -392,13 +422,18 @@ describe('faillite et fondation des négociants', () => {
     expect(societe.etat).toBe('active');
   });
 
-  it('de nouveaux négociants se fondent quand le rendement médian du secteur dépasse le seuil d’entrée', () => {
+  it('de nouveaux négociants se fondent quand les camions sont tous utilisés et que le rendement médian est positif', () => {
     const e = creerMonde(1, p, 0);
     const q: Params = {
       ...p,
       negociants: { ...p.negociants, creationProbabilite: 1, creationMaxJour: 2 },
     };
-    for (const x of negociants(e)) murir(e, x, 0.0005 * q.vehicule.route.prixAchat);
+    for (const x of negociants(e)) murir(e, x, 0.5 * q.vehicule.route.prixAchat);
+    e.inactiviteFlotte = 0.8;
+    fondationsNegociants(e, q);
+    expect(e.compteurs.creationsNegociants).toBe(0);
+    e.inactiviteFlotte = 0.1;
+    for (const x of negociants(e)) x.rendement = -1;
     fondationsNegociants(e, q);
     expect(e.compteurs.creationsNegociants).toBe(0);
     for (const x of negociants(e)) x.rendement = 0.5 * q.vehicule.route.prixAchat;

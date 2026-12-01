@@ -395,6 +395,16 @@ export interface MetriquesGraine {
     min30: number;
     max30: number;
   };
+  /** Marchés qui ont le plus importé du reste du monde sur la période (suivi des importations). */
+  importateurs: {
+    lieu: string;
+    type: string;
+    masse: number;
+    bien: string;
+    volume: number;
+    prixRelatif: number;
+    producteursSurMasse: number;
+  }[];
   production: {
     capaciteRelativeMoyenne: number;
     auPlafond: number;
@@ -833,6 +843,26 @@ export function calculerMetriques(
         return { variation30: v.variation, min30: v.min, max30: v.max };
       })(),
     },
+    importateurs: etat.marches
+      .map((m, i) => ({ m, i }))
+      .filter(({ m }) => m.cumImport > 0)
+      .sort((a, b) => b.m.cumImport - a.m.cumImport)
+      .slice(0, 6)
+      .map(({ m, i }) => {
+        const lieu = etat.carte.lieux[Math.floor(i / p.biens.length)];
+        const bien = i % p.biens.length;
+        return {
+          lieu: lieu.nom,
+          type: lieu.type,
+          masse: lieu.masse,
+          bien: p.biens[bien].id,
+          volume: m.cumImport,
+          prixRelatif: m.prix / p.biens[bien].prixBase,
+          producteursSurMasse: etat.producteurs.filter(
+            (f) => f.bien === bien && etat.carte.lieux[f.lieu].masse === lieu.masse,
+          ).length,
+        };
+      }),
     impactCamion: c.impactCamionDepart,
     population: statsPopulation(c, etat, p),
     production: {

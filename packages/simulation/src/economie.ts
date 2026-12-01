@@ -4,6 +4,7 @@ import { carburantAttendu } from './flotte.js';
 import { habitants, estVille } from './init.js';
 import { prixCible, stockCible } from './marche.js';
 import type { Params } from './params.js';
+import { coutUnitaireBase } from './entreprises.js';
 import { TICKS_PAR_JOUR, type Etat } from './types.js';
 
 /** Consommation des ménages : chaque ville consomme son panier, la demande baisse quand le prix monte. */
@@ -39,8 +40,23 @@ function production(s: Etat, p: Params, dt: number): void {
     const couverture = sortie.stock / stockCible(sortie, p);
     const utilisation = Math.min(1, Math.max(0, (p.stockMax - couverture) / (p.stockMax - 1)));
     const lieu = s.carte.lieux[f.lieu];
+    // Cadence à la marge : le site produit à plein si son prix de vente dépasse son coût de la marge de pleine
+    // production, pas du tout s'il ne dépasse plus son coût de la marge d'arrêt, linéairement entre les deux.
+    let coutUnitaire = bien.prixBase * bien.partSalaire;
+    for (const i of bien.intrants) coutUnitaire += i.qte * s.marches[f.lieu * g + i.bien].prix;
+    const marge = sortie.prix > 0 ? (sortie.prix - coutUnitaire) / sortie.prix : -1;
+    const cadence = Math.min(
+      1,
+      Math.max(0, (marge - p.margeArret) / Math.max(1e-9, p.margePleine - p.margeArret)),
+    );
+    // Charges fixes : la capacité coûte, qu'elle tourne ou non.
+    f.coutJour += f.capacite * bien.rendement * dt * p.chargesFixes * coutUnitaireBase(p, f.bien);
     const voulu =
-      f.capacite * bien.rendement * dt * utilisation * facteurChoc(s, lieu.masse, f.bien);
+      f.capacite *
+      bien.rendement *
+      dt *
+      Math.min(utilisation, cadence) *
+      facteurChoc(s, lieu.masse, f.bien);
     if (voulu <= 0) continue;
     let ratio = 1;
     for (const i of bien.intrants) {

@@ -76,3 +76,11 @@ Les symptômes (a), (b), (c) sont reproduits sur 3 graines sur 3 ; (d) sur 2 gra
 | M6  | **Mesure de l'arbitrage** : exprimée en valeur par cargaison si le 95e centile reste au-dessus de 100 % une fois M1 à M4 en place (décision à écrire avec la preuve)                                                                                                                   | P8                                        |
 
 Rien n'est reconstruit pour P3 (faux) ni P4 (faux).
+
+## Étape 2 : ce que les runs courts ont montré (3 graines, arrêt anticipé)
+
+- **Première reconstruction (cadence à la marge, un site sans vente compte pour −100 %)** : arrêt en 143 à 179 secondes sur les 3 graines. Mécanisme : le prix local d'un site dépend de sa capacité (cible du stock = `economie.poids_offre` × capacité), donc réduire un site à l'arrêt abaisse sa cible, gonfle sa couverture, baisse son prix et l'enfonce ; les matières premières tombent à 0 % d'utilisation, le pétrole est produit à 2,7 %, le carburant monte à 2,2 ×. Corrigé : un site à l'arrêt ne change pas de capacité.
+- **Réserve du propriétaire** : prélèvement de 25 % du surplus d'une réserve calculée sur les coûts réalisés, nulle pour un site à l'arrêt : 11 faillites au jour 57 (âge 56 jours). Corrigé : réserve sur la pleine capacité.
+- **Loi de stock** : à l'équilibre un site s'installe à la couverture `stock_max − (stock_max − 1) × utilisation` ; à `stock_max` = 1,5, un site à 83 % d'utilisation vend à 0,79 × le prix de base. Gardé à 3 (garde-fou).
+- **Chaîne de valeur** : `production.salaire_niveau1` 80 → 60 et `transport.marge_min` 20 → 10 (voir décision 031). Les flux physiques par bien (`npm run labo:flux`) montrent la chaîne : blé à 0 % de production pendant que la farine tire sur ses stocks, tant que le prix au site reste sous le coût.
+- **Reste non élucidé** : un bien dont la masse terrestre n'a qu'un producteur reste importé (blé de la graine 3 à 15 % ; carburant localement cher sur la graine 1) : le laboratoire accepte l'affaire (gain net positif, camions libres de la bonne masse) mais le flux ne démarre pas. Aucune des variables essayées (offres examinées, `part_comblee`, `reserve_origine`, `part_cargaison`, `marge_min`) n'y change quoi que ce soit.

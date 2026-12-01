@@ -16,7 +16,7 @@ import {
   type Population,
 } from './types.js';
 
-export const VERSION_SCHEMA = 10;
+export const VERSION_SCHEMA = 11;
 
 export const estVille = (l: Lieu): boolean =>
   l.type === 'megalopole' || l.type === 'grande_ville' || l.type === 'ville';
@@ -129,6 +129,7 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     prochainIdPersonne: 1,
     prochainIdProducteur: 1,
     tensions: zeros(),
+    inactiviteFlotte: 1 - p.utilisationAttendue,
     expeditions: [],
     prochainIdExpedition: 1,
     prochaineArrivee: AUCUNE_ARRIVEE,

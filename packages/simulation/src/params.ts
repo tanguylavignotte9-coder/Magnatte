@@ -61,6 +61,10 @@ export interface Params {
   capaciteMax: number;
   capaciteMin: number;
   stockMax: number;
+  /** Cadence à la marge : marge d'arrêt et marge de pleine production (parts du prix de vente), charges fixes par jour (part du coût de pleine capacité). */
+  margeArret: number;
+  margePleine: number;
+  chargesFixes: number;
   lissageMarge: number;
   /** Période de décision d'un site de production simulé (ticks). */
   periodeDecisionProducteur: number;
@@ -134,9 +138,9 @@ export interface Params {
     creationTaille: number;
     /** Part du retour chargé dans la valeur d'un trajet. */
     poidsRetour: number;
-    /** Rendement lissé (par véhicule et par jour, en part du prix d'achat) qui déclenche l'achat d'un véhicule, et la revente. */
-    rendementEntree: number;
-    rendementSortie: number;
+    /** Inactivité lissée de la flotte (part des camions sans affaire) sous laquelle on achète, au-dessus de laquelle on revend (bande morte entre les deux). */
+    inactiviteEntree: number;
+    inactiviteSortie: number;
     /** Part maximale de la flotte achetée ou revendue par jour. */
     croissanceJour: number;
     /** Âge (ticks) avant les achats et reventes de véhicules ; durée (jours) de lissage du rendement. */
@@ -230,6 +234,9 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
     capaciteMax: n('production.capacite_max'),
     capaciteMin: n('production.capacite_min'),
     stockMax: n('production.stock_max'),
+    margeArret: pct('production.marge_arret'),
+    margePleine: pct('production.marge_pleine'),
+    chargesFixes: pct('production.charges_fixes'),
     lissageMarge: pct('production.lissage_marge'),
     periodeDecisionProducteur: Math.max(1, Math.round(n('production.periode_decision'))),
     vitesse: parMode('transport.vitesse'),
@@ -330,8 +337,8 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       creationMaxJour: Math.max(0, Math.round(n('transport.negociants_creation_max_jour'))),
       creationTaille: Math.max(1, Math.round(n('transport.negociants_creation_taille'))),
       poidsRetour: pct('transport.negociants_poids_retour'),
-      rendementEntree: pct('transport.negociants_rendement_entree'),
-      rendementSortie: pct('transport.negociants_rendement_sortie'),
+      inactiviteEntree: pct('transport.negociants_inactivite_entree'),
+      inactiviteSortie: pct('transport.negociants_inactivite_sortie'),
       croissanceJour: pct('transport.negociants_croissance_jour'),
       maturite: n('transport.negociants_maturite_jours') * 1440,
       lissage: Math.max(1, n('transport.negociants_lissage_jours')),

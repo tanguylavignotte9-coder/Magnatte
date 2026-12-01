@@ -370,6 +370,16 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
         .join(', ')}`,
     );
     l.push(
+      `- Marchés importateurs (lieu, type, masse terrestre, bien, volume, prix relatif, producteurs du bien sur la même masse) : ${
+        m.importateurs
+          .map(
+            (x) =>
+              `${x.lieu} (${x.type}, masse ${x.masse}) ${x.bien} ${Math.round(x.volume)} u à ${x.prixRelatif.toFixed(2)} ×, ${x.producteursSurMasse} producteur(s) sur la masse`,
+          )
+          .join(' ; ') || 'aucun'
+      }`,
+    );
+    l.push(
       `- Biens les plus importés : ${
         m.resteDuMonde.parBien
           .slice(0, 5)

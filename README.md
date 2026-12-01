@@ -49,6 +49,7 @@ Banc d’essai de simulation (le monde avance à la minute : 60 à 120 jours sur
 npm run bench -- --graines 1,2,3 --jours 90 --budget 15
 npm run bench -- --var economie.prix_import=2.5   # une variable modifiée pour cette exécution seulement
 npm run labo -- --nom essai --jours 30 --graine 1 --var transport.reserve_origine=1   # micro-scénario de diagnostic (hors CI, moins de 60 s)
+npm run bench -- --graines 1 --jours 90 --arret-si famine,faillites-producteurs=0.15,import-bien=0.1 --etat-tous 5   # arrêt anticipé : le run s'arrête dès qu'un critère éliminatoire est franchi ; état intermédiaire dans rapports/etat-intermediaire.json
 npm run bench -- --var population.croissance_active=1 --acceleration-croissance 4 --jours 90   # croissance des villes accélérée ×4 (approximation de la seule dynamique de croissance)
 ```
 
