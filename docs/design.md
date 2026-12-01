@@ -405,7 +405,7 @@ Le point clé est le test de simulation : avec une économie émergente, une mod
 
 ## Roadmap des prompts
 
-La roadmap tient en 6 prompts pour la V1, puis 5 prompts pour la V2 à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
+La roadmap tient en 6 prompts pour la V1, puis 6 prompts pour la V2 à envoyer à Claude Code, dans l'ordre des dépendances : on construit d'abord ce qui se teste sans interface, puis ce qui se voit. Aucune date : un prompt est terminé quand sa vérification passe.
 
 Chaque prompt est gros, donc il suit la même boucle : contexte (`CLAUDE.md` et la section concernée de ce doc), code et tests par étapes, push direct sur `main`, CI verte, relecture. Aucune étape d'approbation : Claude Code décide, note ses choix et te les rend dans son compte rendu. Entre deux prompts, tu joues et tu notes ce qui cloche : ces notes démarrent le prompt suivant.
 
@@ -471,11 +471,16 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
 - **Reste** : importations d'un bien sur une masse terrestre à producteur unique (blé de la graine 3 à 15 %), carburant localement cher sur la graine 1, rentabilité des négociants de la graine 3 ; barrières 3 à 6 non commencées (voir `docs/equilibrage-notes.md`). La croissance des villes reste désactivée par défaut.
 
 
-### Prompt 11 – V2 : terminer la fiabilisation (flux bloqué, flotte, croissance) avec barrières et budget réduit
+### Prompt 11 – V2 : terminer la fiabilisation (flux bloqué, flotte, croissance) avec barrières et budget réduit (livré avec réserves : barrière 2 non franchie, voir le prompt 12)
 
 - **Contenu** : trouver pourquoi le flux d'un bien à producteur unique ne démarre pas malgré une affaire acceptée au laboratoire (blé de la graine 3, carburant de la graine 1), le corriger ou reconstruire le mécanisme ; franchir la barrière 2, puis les barrières 3 (flotte, arbitrage), 4 (croissance des villes), 5 (validation finale et chocs) et 6 (finition, renommage fluxPnj / hist_flux). Budget de simulation réduit à 30 minutes au total grâce à un point de départ chaud, des durées intermédiaires courtes et l'arrêt anticipé.
 - **Vérification** : pas d'importation durable sur les masses terrestres à producteur unique, flotte stable, croissance des villes sans explosion du nombre d'entreprises, retour à la normale après chocs, CI verte.
 - **Livré (partiellement, 30 minutes de simulation autorisées, environ 11 consommées)** : correctif d'affichage de l'onglet Analyse et du tableau de bord (règles CSS `.vue:has(.chiffres)` qui s'appliquaient aussi à l'observatoire) ; **cause du flux bloqué trouvée et corrigée** (budget d'évaluations d'un camion épuisé par des offres que le classement approché surestime, mémoire des refus du tick : décision 033, section « Flux bloqué » de `docs/analyse-producteurs-flotte.md`) ; points de départ chauds du banc (`npm run chaud`, `--depuis`), laboratoire `npm run labo:bloque` ; renommage du vocabulaire « PNJ » (code et protocole) ; test serveur instable rendu déterministe. **Barrière 2 non franchie** (carburant localement cher sur la masse sans raffinerie, biens absents d'une masse terrestre servis par des cargos non rentables sur les petits marchés portuaires) : les barrières 3 à 5 ne sont pas commencées, la croissance des villes reste désactivée. État précis et pistes : `docs/equilibrage-notes.md`.
+
+### Prompt 12 – V2 : menu « Debug », fin de la fiabilisation (barrières 2 à 6)
+
+- **Contenu** : menu « Debug » (bandeau gauche, réservé à l'admin) qui trace en direct tous les événements serveur et les décisions des acteurs simulés ; régénération des points chauds avec le code corrigé ; barrière 2 (carburant et sable sur les masses terrestres sans source, déficit des ports, capacité des raffineries), puis barrières 3 (flotte, arbitrage), 4 (croissance des villes), 5 (validation finale et chocs) et 6 (finition). Budget de simulation de 30 minutes, carnet d'essais pour ne pas tourner en rond, reconstruction autorisée.
+- **Vérification** : le menu Debug montre les événements et décisions en direct, filtrables ; carburant et biens essentiels sans importation durable sur chaque masse terrestre ; flotte stable ; croissance sans explosion du nombre d'entreprises ; retour à la normale après chocs ; CI verte.
 
 **Après la V1**, par ordre d'intérêt probable :
 
@@ -487,7 +492,7 @@ Dernier prompt de la V1, qui regroupe les retours après le prompt 5 et les deux
 
 ## V2 – chantiers (validés)
 
-La V1 est terminée. La V2 rend le monde plus vivant et plus réaliste. Ces chantiers sont validés et répartis en cinq prompts (7 à 11).
+La V1 est terminée. La V2 rend le monde plus vivant et plus réaliste. Ces chantiers sont validés et répartis en six prompts (7 à 12).
 
 1. **Rythme d'une minute.** Tout le monde décide à la minute (prix, transporteurs et producteurs simulés), mais sans synchronisation : chaque acteur a sa propre phase dans la période (déduite de son identifiant), donc à chaque minute quelque chose bouge quelque part. Les périodes globales (calcul de l'économie toutes les 30 minutes, affectation des transporteurs toutes les 120 minutes) disparaissent au profit de décisions par acteur. Un profil de demande horaire (jour/nuit) peut s'y ajouter plus tard.
 2. **Échelle des stocks et prix sans lissage.** Les stocks sont trop petits : un camion déplace le prix d'une ville entière. On augmente uniquement les stocks (environ ×10 au départ, par la couverture cible en jours), sans toucher aux flux (populations, paniers, production), aux flottes ni aux capacités des véhicules. Le facteur est choisi d'après un critère : un camion plein déplace le prix d'un marché moyen de 1 à 3 %. Conséquence assumée : les marchés encaissent mieux les à-coups mais rattrapent plus lentement les déséquilibres de flux ; le monde est compensé par une sensibilité du prix au stock plus forte, réglable dans l'admin. Le prix cesse d'être lissé dans le temps : il devient une fonction directe du stock local (prix de base × (stock / stock cible)^(−sensibilité), bornes conservées), le stock jouant lui-même le rôle de tampon. Le lissage actuel (`economie.vitesse_prix`, 3 par jour, soit environ 8 heures de retard) disparaît ; le banc d'essai surveille les oscillations et, si besoin, un lissage très court (quelques minutes) pourra revenir comme variable. Le lissage de la demande (moyenne sur environ 2 jours) est remplacé par une référence structurelle (habitants, capacités installées).
