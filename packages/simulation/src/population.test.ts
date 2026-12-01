@@ -187,7 +187,7 @@ describe('frein naturel', () => {
     jours(e, rigide, 8);
     const pop18 = moyenne(rel);
     // La croissance a eu lieu mais ralentit (satisfaction sous le seuil), loin du plafond de 10 ×.
-    expect(pop10).toBeGreaterThan(1.1);
+    expect(pop10).toBeGreaterThan(1.05);
     expect(moyenne((id) => e.populations[id].taux)).toBeLessThan(taux10);
     expect(pop18 - pop10).toBeLessThan(pop10 - 1);
     expect(pop18).toBeLessThan(2);

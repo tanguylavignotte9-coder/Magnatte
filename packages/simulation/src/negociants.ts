@@ -801,7 +801,9 @@ function fermer(s: Etat, p: Params, societe: Societe): void {
  */
 function ajusterFlotte(s: Etat, p: Params, societe: Societe): void {
   const c = p.negociants;
-  if (s.tick - societe.creeTick < c.maturite) return;
+  // L'entrée (achat) répond à un manque de camions : le signal d'un début de partie est fiable dans ce sens (les
+  // stocks initiaux font plutôt croire à un excès de camions). La sortie (revente) attend la maturité (décision 037).
+  const mur = s.tick - societe.creeTick >= c.maturite;
   const { nb, mode } = profilFlotte(s, p, societe);
   // Arrondi aléatoire : un petit négociant ne double pas sa flotte chaque jour.
   const voulu = c.croissanceJour * nb;
@@ -814,7 +816,7 @@ function ajusterFlotte(s: Etat, p: Params, societe: Societe): void {
       if (!acheterVehicule(s, p, societe, lieu, mode)) break;
       s.compteurs.vehiculesAchetesNegociants++;
     }
-  } else if (s.inactiviteFlotte > c.inactiviteSortie) {
+  } else if (mur && s.inactiviteFlotte > c.inactiviteSortie) {
     const inutilises = s.vehicules.filter(
       (v) =>
         v.societe === societe.id &&

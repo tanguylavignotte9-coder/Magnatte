@@ -21,7 +21,7 @@ export const VARIABLES_ECONOMIE: readonly VariableDefinition[] = [
     '',
     0.1,
     10,
-    3,
+    4.5,
     'Pente de la courbe de prix tant que le stock reste dans la zone douce autour de la cible : prix = prix de base × (stock / stock cible)^(−sensibilité). Plus elle est grande, plus le prix réagit à un à-coup de stock.',
   ),
   v(

@@ -18,6 +18,8 @@ export interface Criteres {
   impactCamionMax: number;
   /** Flotte des négociants : variation relative maximale sur le dernier tiers de la période (la flotte se stabilise). */
   variationFlotteMax: number;
+  /** Vagues d'entrées-sorties : changements de sens hebdomadaires de la flotte (seconde moitié). */
+  inversionsFlotteMax: number;
   /** Faillites de négociants rapportées aux négociants ayant existé. */
   faillitesNegociantsMax: number;
   /** Ordres bloqués rapportés aux voyages décidés. */
@@ -50,14 +52,15 @@ export const CRITERES: Criteres = {
   famineDurableMax: 0,
   horsBornesMax: 0,
   introuvableDurableMax: 0,
-  arbitrageP95Max: 1,
+  arbitrageP95Max: 0.6,
   opportunitesMin: 0.05,
   resteDuMondeMax: 0.03,
   volatiliteMin: 0.01,
   volatiliteMax: 0.06,
   impactCamionMin: 0.01,
   impactCamionMax: 0.03,
-  variationFlotteMax: 0.15,
+  variationFlotteMax: 0.1,
+  inversionsFlotteMax: 2,
   faillitesNegociantsMax: 0.3,
   refusNegociantsMax: 0.1,
   saturationOrdinaireMax: 0.05,
@@ -182,7 +185,17 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
       {
         libelle: 'Flotte des négociants stabilisée',
         ok: m.negociants.variationFlotte <= c.variationFlotteMax,
-        valeur: `${m.negociants.flotteTrajectoire.join(' → ') || '-'} (variation ${pct(m.negociants.variationFlotte)} sur le dernier tiers ; départ : camions ${m.negociants.flotteInitiale.route}, cargos ${m.negociants.flotteInitiale.mer}, avions ${m.negociants.flotteInitiale.air})`,
+        valeur: `${m.negociants.flotteTrajectoire.join(' → ') || '-'} (variation ${pct(m.negociants.variationFlotte)} sur les 30 derniers jours ; départ : camions ${m.negociants.flotteInitiale.route}, cargos ${m.negociants.flotteInitiale.mer}, avions ${m.negociants.flotteInitiale.air})`,
+      },
+      {
+        libelle: 'Négociants : pas de vagues d’entrées et de sorties',
+        ok: m.negociants.inversionsFlotte <= c.inversionsFlotteMax,
+        valeur: `${m.negociants.inversionsFlotte} changement(s) de sens hebdomadaire de la flotte sur la seconde moitié`,
+      },
+      {
+        libelle: 'Rendement médian par véhicule positif',
+        ok: m.negociants.rendementVehiculeMedian > 0,
+        valeur: `${m.negociants.rendementVehiculeMedian.toFixed(1)} € par véhicule et par jour (négociants mûrs)`,
       },
       {
         libelle: 'Faillites de négociants bornées',

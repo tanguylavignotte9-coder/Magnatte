@@ -300,7 +300,12 @@ export interface MetriquesGraine {
     flotteInitiale: Record<Mode, number>;
     /** Flotte totale des négociants, une dizaine de points, et variation relative sur le dernier tiers de la période. */
     flotteTrajectoire: number[];
+    /** Variation relative de la flotte sur les 30 derniers jours (écart entre le plus haut et le plus bas, rapporté à la moyenne). */
     variationFlotte: number;
+    /** Changements de sens des variations hebdomadaires de la flotte sur la seconde moitié de la période (vagues d'entrées et de sorties). */
+    inversionsFlotte: number;
+    /** Rendement journalier médian d'un véhicule (variation du patrimoine par véhicule, lissée), négociants mûrs. */
+    rendementVehiculeMedian: number;
     voyages: number;
     ordresBloques: number;
     /** Règle de flotte : véhicules achetés et revendus, fermetures propres. */
@@ -494,7 +499,13 @@ function statsEntreprises(
         (_, i, a) =>
           i % Math.max(1, Math.floor(a.length / 10)) === Math.max(1, Math.floor(a.length / 10)) - 1,
       ),
-      variationFlotte: variationFlotte(c.diag.flotte),
+      variationFlotte: variationFenetre(c.diag.flotte).variation,
+      inversionsFlotte: inversionsFlotte(c.diag.flotte),
+      rendementVehiculeMedian: mediane(
+        negociants
+          .filter((x) => etat.tick - x.creeTick >= p.negociants.maturite)
+          .map((x) => x.rendement),
+      ),
       voyages: k.voyagesNegociants,
       vehiculesAchetes: k.vehiculesAchetesNegociants,
       vehiculesRevendus: k.vehiculesRevendusNegociants,
@@ -537,12 +548,20 @@ function statsEntreprises(
   };
 }
 
-/** Variation relative de la flotte entre le début du dernier tiers de la période et la fin. */
-function variationFlotte(flotte: number[]): number {
-  if (flotte.length < 3) return 0;
-  const fin = flotte[flotte.length - 1];
-  const debut = flotte[Math.floor((flotte.length * 2) / 3)];
-  return fin > 0 ? Math.abs(fin - debut) / fin : 0;
+/** Changements de sens (hausse puis baisse, ou l'inverse) des variations hebdomadaires de la flotte, seconde moitié de la période. */
+function inversionsFlotte(flotte: number[]): number {
+  const semaines = flotte.filter((_, i) => i % 7 === 6);
+  const moitie = semaines.slice(Math.floor(semaines.length / 2));
+  let inversions = 0;
+  let precedent = 0;
+  for (let i = 1; i < moitie.length; i++) {
+    const delta = moitie[i] - moitie[i - 1];
+    const sens = Math.abs(delta) < 0.005 * moitie[i - 1] ? 0 : Math.sign(delta);
+    if (sens === 0) continue;
+    if (precedent !== 0 && sens !== precedent) inversions++;
+    precedent = sens;
+  }
+  return inversions;
 }
 
 /** Cycle de vie des négociants : séries hebdomadaires, âge et taille médians à la faillite, corrélation fondations-faillites. */

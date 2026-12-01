@@ -375,18 +375,19 @@ describe('faillite et fondation des négociants', () => {
     expect(verifierInvariants(e, q)).toEqual([]);
   });
 
-  it('un négociant trop jeune n’achète ni ne revend', () => {
+  it('un négociant trop jeune ne revend pas (mais peut acheter quand il manque de camions : décision 037)', () => {
     const e = creerMonde(1, p, 0);
     const x = negociants(e)[0];
     const avant = vehiculesDe(e, x).length;
     x.rendement = 0.5 * p.vehicule.route.prixAchat;
     x.patrimoineVeille = 0;
-    e.inactiviteFlotte = 0.05;
-    bilanNegociant(e, p, x);
-    expect(vehiculesDe(e, x)).toHaveLength(avant);
+    const q: Params = { ...p, negociants: { ...p.negociants, croissanceJour: 0.5 } };
     e.inactiviteFlotte = 0.95;
-    bilanNegociant(e, p, x);
+    bilanNegociant(e, q, x);
     expect(vehiculesDe(e, x)).toHaveLength(avant);
+    e.inactiviteFlotte = 0.05;
+    bilanNegociant(e, q, x);
+    expect(vehiculesDe(e, x).length).toBeGreaterThan(avant);
   });
 
   it('bande morte : entre les deux seuils d’inactivité, la flotte ne change pas ; un négociant à rendement négatif n’achète pas', () => {
