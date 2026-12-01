@@ -166,6 +166,8 @@ describe('frein naturel', () => {
     const rigide: Params = {
       ...vite,
       capaciteMax: 1,
+      // Sans fondation par la demande : on isole le frein des capacités existantes.
+      entreprises: { ...vite.entreprises, demandeMaxJour: 0 },
       croissance: {
         ...vite.croissance,
         tauxMax: 0.05,

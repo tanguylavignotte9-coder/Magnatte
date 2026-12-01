@@ -114,6 +114,15 @@ export interface Params {
     creationProbabilite: number;
     creationMaxJour: number;
     creationTaille: number;
+    demandeMaxJour: number;
+    demandeProbabilite: number;
+    demandeDuree: number;
+    demandePrixMultiple: number;
+    demandePartImport: number;
+    demandePartDeficit: number;
+    demandePlafondCouple: number;
+    demandePlafondVille: number;
+    demandeMargeProducteurs: number;
     tailleMoyenne: number;
     tailleGrande: number;
     tailleTresGrande: number;
@@ -302,6 +311,15 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       creationProbabilite: pct('entreprises.creation_probabilite'),
       creationMaxJour: Math.max(0, Math.round(n('entreprises.creation_max_jour'))),
       creationTaille: n('entreprises.creation_taille'),
+      demandeMaxJour: Math.max(0, Math.round(n('entreprises.demande_creation_max_jour'))),
+      demandeProbabilite: pct('entreprises.demande_probabilite'),
+      demandeDuree: Math.max(1, Math.round(n('entreprises.demande_duree_jours'))),
+      demandePrixMultiple: n('entreprises.demande_prix_multiple'),
+      demandePartImport: pct('entreprises.demande_part_import'),
+      demandePartDeficit: pct('entreprises.demande_part_deficit'),
+      demandePlafondCouple: Math.max(1, Math.round(n('entreprises.demande_plafond_couple'))),
+      demandePlafondVille: n('entreprises.demande_plafond_ville'),
+      demandeMargeProducteurs: pct('entreprises.demande_marge_producteurs'),
       tailleMoyenne: n('entreprises.taille_moyenne'),
       tailleGrande: n('entreprises.taille_grande'),
       tailleTresGrande: n('entreprises.taille_tres_grande'),

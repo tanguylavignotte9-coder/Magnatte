@@ -69,6 +69,11 @@ export interface Marche {
   satHier: number;
   couvHier: number;
   prixHier: number;
+  /** Jours de suite où la demande locale n'est pas couverte (prix haut, importations élevées ou déficit structurel). */
+  joursDeficit: number;
+  /** Cumuls d'importations et d'usage (ménages + intrants) à la fin de la veille, pour la part d'importation du jour. */
+  impRef: number;
+  usageRef: number;
 }
 
 /** Population d'une ville : état qui évolue lentement avec la satisfaction des besoins (zéros hors des villes). */

@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VARIABLE_DEFINITIONS, createRegistry, setValue } from '@magnatte/shared';
-import { compilerParams, lancerBanc, rapportMarkdown } from '@magnatte/simulation';
+import { SEUILS_MESURE, compilerParams, lancerBanc, rapportMarkdown } from '@magnatte/simulation';
 
 function option(nom: string, defaut: string): string {
   const i = process.argv.indexOf(`--${nom}`);
@@ -32,7 +32,27 @@ process.argv.forEach((a, i) => {
   registre = setValue(registre, id ?? '', Number(valeur));
   console.log(`  variable ${id} = ${valeur}`);
 });
+// Accélération de la croissance des villes : multiplie les taux de croissance et de déclin (approximation de la seule dynamique de croissance).
+const acceleration = Number(option('acceleration-croissance', '1'));
+if (!(acceleration >= 1)) {
+  console.error('--acceleration-croissance doit valoir au moins 1.');
+  process.exit(1);
+}
+if (acceleration > 1) {
+  for (const id of ['population.taux_croissance_max', 'population.taux_declin_max']) {
+    const definition = VARIABLE_DEFINITIONS.find((d) => d.id === id);
+    registre = setValue(
+      registre,
+      id,
+      Math.min(definition?.max ?? Infinity, Number(registre.values[id]) * acceleration),
+    );
+    console.log(
+      `  variable ${id} = ${String(registre.values[id])} (accélération ×${acceleration})`,
+    );
+  }
+}
 const resultat = lancerBanc(compilerParams(registre.values), {
+  seuils: { ...SEUILS_MESURE, accelerationCroissance: acceleration },
   graines,
   jours,
   budgetMs: budgetMinutes * 60_000,

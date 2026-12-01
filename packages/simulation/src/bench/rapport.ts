@@ -27,6 +27,11 @@ export interface Criteres {
   saturationMax: number;
   /** 95e centile de l'oscillation horaire des prix (voir `MetriquesGraine.oscillation`). */
   oscillationP95Max: number;
+  /** Croissance annuelle équivalente des villes : plus forte hausse et plus forte baisse admises (croissance lente). */
+  croissanceAnnuelleMax: number;
+  declinAnnuelMax: number;
+  /** Entreprises simulées de production à la fin, rapportées au départ : pas d'explosion. */
+  entreprisesCroissanceMax: number;
 }
 
 export const CRITERES: Criteres = {
@@ -49,6 +54,9 @@ export const CRITERES: Criteres = {
   refusNegociantsMax: 0.1,
   saturationMax: 0.05,
   oscillationP95Max: 0.02,
+  croissanceAnnuelleMax: 0.6,
+  declinAnnuelMax: 0.25,
+  entreprisesCroissanceMax: 1.6,
 };
 
 export interface Verdict {
@@ -147,6 +155,27 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
           },
         ]
       : []),
+    ...(m.population.actif
+      ? [
+          {
+            libelle: 'Aucune ville hors de son plafond et de son plancher',
+            ok: m.population.horsBornes === 0,
+            valeur: `${m.population.horsBornes} ville(s) hors bornes ; ${m.population.auPlafond} au plafond, ${m.population.auPlancher} au plancher sur ${m.population.villes}`,
+          },
+          {
+            libelle: 'Croissance annuelle équivalente des villes lente',
+            ok:
+              m.population.croissanceMax.valeur <= c.croissanceAnnuelleMax &&
+              m.population.croissanceMin.valeur >= -c.declinAnnuelMax,
+            valeur: `moyenne ${pct(m.population.croissanceMoyenne)}, plus forte ${pct(m.population.croissanceMax.valeur)} (${m.population.croissanceMax.id}), plus faible ${pct(m.population.croissanceMin.valeur)} (${m.population.croissanceMin.id})`,
+          },
+          {
+            libelle: 'Pas d’explosion du nombre d’entreprises',
+            ok: m.population.rapportEntreprises <= c.entreprisesCroissanceMax,
+            valeur: `${m.population.rapportEntreprises.toFixed(2)} × le nombre de départ ; ${m.population.fondationsDemande} fondation(s) par la demande`,
+          },
+        ]
+      : []),
     {
       libelle: 'Peu de prix collés aux bornes',
       ok: m.prix.saturationHaute + m.prix.saturationBasse <= c.saturationMax,
@@ -206,6 +235,9 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
         `- Causes de faillite des négociants (flux cumulés) : ventes ${d.ventes} dont ${d.ventesAPerte} à perte (${pct(d.ventes > 0 ? d.ventesAPerte / d.ventes : 0)}), pertes sur ventes ${euro(d.pertesVentes)} contre gains ${euro(d.gainsVentes)} ; carburant ${euro(d.carburant)}, entretien ${euro(d.entretien)} ; cargaisons perdues en faillite ${euro(d.cargaisonsPerdues)} ; véhicules à vide sans affaire ${pct(d.decisions > 0 ? d.sansAffaire / d.decisions : 0)} des décisions (immobilisation) ; réévaluations à l’arrivée ${d.reevaluations}`,
       );
     }
+    l.push(
+      `- Population des villes (${m.population.actif ? 'croissance active' : 'monde figé'}) : croissance annuelle équivalente moyenne ${pct(m.population.croissanceMoyenne)} ; trajectoire moyenne (× initiale) ${m.population.trajectoire.map((x) => x.toFixed(3)).join(' → ') || '-'} ; ${m.population.fondationsDemande} entreprise(s) fondée(s) par la demande`,
+    );
     l.push(
       `- Oscillation horaire des prix : moyenne ${pct(m.oscillation.moyenne)}, 95e centile ${pct(m.oscillation.p95)} ; impact d'un camion plein : ${pct(m.impactCamion)}`,
     );

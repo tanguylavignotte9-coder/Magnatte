@@ -1,3 +1,4 @@
+import { estVille } from '../init.js';
 import { impactCamionMedian, stockCible } from '../marche.js';
 import type { Params } from '../params.js';
 import { coutsTrajets, indexTrajet } from '../routes.js';
@@ -18,6 +19,12 @@ export interface SeuilsMesure {
    * (`economie.stock_cible_min`), c'est-à-dire quand il n'a presque pas d'activité propre.
    */
   epaisseurMarche: number;
+  /**
+   * Facteur d'accélération des taux de croissance et de déclin des villes pendant la mesure (1 = aucun) : sert à
+   * ramener la croissance observée à une croissance annuelle équivalente. Approximation de la seule dynamique de
+   * croissance, pas des autres systèmes.
+   */
+  accelerationCroissance: number;
 }
 
 export const SEUILS_MESURE: SeuilsMesure = {
@@ -26,6 +33,7 @@ export const SEUILS_MESURE: SeuilsMesure = {
   couvertureIntrouvable: 0.01,
   joursIntrouvable: 3,
   epaisseurMarche: 1,
+  accelerationCroissance: 1,
 };
 
 export interface Collecteur {
@@ -56,6 +64,8 @@ export interface Collecteur {
   arbitrageParBienJour: number[];
   /** Même mesure sur les paires dont au moins un marché est mince. */
   arbitrageMincesParBienJour: number[];
+  /** Population moyenne des villes rapportée à l'initiale, une valeur par jour. */
+  trajectoirePopulation: number[];
   /** Marchés épais (au sens de `SeuilsMesure.epaisseurMarche`), indexés comme `etat.marches`. */
   epais: Uint8Array;
   utilisationFlotte: Record<string, number>;
@@ -131,6 +141,7 @@ export function creerCollecteur(
     sommeLogPrixRelatif: 0,
     arbitrageParBienJour: [],
     arbitrageMincesParBienJour: [],
+    trajectoirePopulation: [],
     epais: Uint8Array.from(etat.marches, (m) =>
       Math.max(m.demande, p.poidsOffre * m.offre) > seuils.epaisseurMarche * p.stockCibleMin
         ? 1
@@ -229,6 +240,15 @@ export function collecterJour(c: Collecteur, etat: Etat, p: Params): void {
       (p.flotte[mode] > 0 ? etat.flotteEnRoute[mode] / p.flotte[mode] : 0);
   }
   c.expeditionsEnVol += etat.expeditions.length;
+  const villes = etat.carte.lieux.filter(estVille);
+  c.trajectoirePopulation.push(
+    villes.length > 0
+      ? villes.reduce(
+          (t, l) => t + etat.populations[l.id].habitants / etat.populations[l.id].initiale,
+          0,
+        ) / villes.length
+      : 1,
+  );
 }
 
 export interface MetriquesGraine {
@@ -318,6 +338,24 @@ export interface MetriquesGraine {
     };
   };
   impactCamion: number;
+  /** Population des villes : croissance annuelle équivalente (voir `SeuilsMesure.accelerationCroissance`), bornes atteintes. */
+  population: {
+    actif: boolean;
+    villes: number;
+    /** Croissance annuelle équivalente : moyenne, plus forte hausse et plus forte baisse. */
+    croissanceMoyenne: number;
+    croissanceMax: { id: string; valeur: number };
+    croissanceMin: { id: string; valeur: number };
+    auPlafond: number;
+    auPlancher: number;
+    horsBornes: number;
+    /** Population moyenne rapportée à l'initiale, une dizaine de points. */
+    trajectoire: number[];
+    /** Entreprises fondées parce que la demande n'était pas couverte. */
+    fondationsDemande: number;
+    /** Entreprises simulées de production à la fin, rapportées au départ. */
+    rapportEntreprises: number;
+  };
   production: {
     capaciteRelativeMoyenne: number;
     auPlafond: number;
@@ -400,6 +438,58 @@ function statsEntreprises(
         reevaluations: k.negoReevaluations,
       },
     },
+  };
+}
+
+function statsPopulation(c: Collecteur, etat: Etat, p: Params): MetriquesGraine['population'] {
+  const villes = etat.carte.lieux.filter(estVille);
+  const jours = Math.max(1, c.jours);
+  const exposant = 365 / (jours * Math.max(1, c.seuils.accelerationCroissance));
+  const croissances = villes.map((l) => {
+    const pop = etat.populations[l.id];
+    return {
+      id: l.nom,
+      valeur: Math.pow(pop.habitants / pop.initiale, exposant) - 1,
+      lieu: l,
+      pop,
+    };
+  });
+  const parValeur = [...croissances].sort((a, b) => a.valeur - b.valeur);
+  const eps = 1e-9;
+  const bornes = (x: (typeof croissances)[number]): { plafond: number; plancher: number } => {
+    const type = x.lieu.type as 'ville' | 'grande_ville' | 'megalopole';
+    return {
+      plafond: x.pop.initiale * p.croissance.plafond[type],
+      plancher: x.pop.initiale * p.croissance.plancher[type],
+    };
+  };
+  const pas = Math.max(1, Math.floor(c.trajectoirePopulation.length / 10));
+  const sansId = (x: { id: string; valeur: number } | undefined): { id: string; valeur: number } =>
+    x === undefined ? { id: '-', valeur: 0 } : { id: x.id, valeur: x.valeur };
+  return {
+    actif: p.croissance.active,
+    villes: villes.length,
+    croissanceMoyenne:
+      croissances.length > 0
+        ? croissances.reduce((t, x) => t + x.valeur, 0) / croissances.length
+        : 0,
+    croissanceMax: sansId(parValeur[parValeur.length - 1]),
+    croissanceMin: sansId(parValeur[0]),
+    auPlafond: croissances.filter((x) => x.pop.habitants >= bornes(x).plafond * 0.99).length,
+    auPlancher: croissances.filter((x) => x.pop.habitants <= bornes(x).plancher * 1.01).length,
+    horsBornes: croissances.filter(
+      (x) =>
+        x.pop.habitants > bornes(x).plafond * (1 + eps) ||
+        x.pop.habitants < bornes(x).plancher * (1 - eps),
+    ).length,
+    trajectoire: c.trajectoirePopulation.filter((_, i) => i % pas === pas - 1),
+    fondationsDemande: etat.compteurs.creationsDemande,
+    rapportEntreprises:
+      c.entreprisesDepart > 0
+        ? etat.societes.filter(
+            (x) => x.genre === 'simule' && x.etat === 'active' && x.secteur !== 'transport',
+          ).length / c.entreprisesDepart
+        : 1,
   };
 }
 
@@ -503,6 +593,7 @@ export function calculerMetriques(
     },
     ...statsEntreprises(c, etat, p),
     impactCamion: c.impactCamionDepart,
+    population: statsPopulation(c, etat, p),
     production: {
       capaciteRelativeMoyenne: prodRel.length > 0 ? somme(prodRel) / prodRel.length : 1,
       auPlafond: prodRel.filter((x) => x >= p.capaciteMax * 0.99).length,

@@ -217,6 +217,12 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
     return {
       ...brut,
       version: 9,
+      marches: ((brut['marches'] ?? []) as Record<string, number>[]).map((m) => ({
+        joursDeficit: 0,
+        impRef: m['cumImport'] ?? 0,
+        usageRef: (m['cumConso'] ?? 0) + (m['cumIntrants'] ?? 0),
+        ...m,
+      })),
       populations: lieux.map((l) => {
         const initiale = populationInitiale(l, params);
         return { habitants: initiale, initiale, satisfaction: 1, taux: 0 };

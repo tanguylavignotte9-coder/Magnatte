@@ -41,6 +41,9 @@ export function nouveauMarche(
     satHier: 1,
     couvHier: 1,
     prixHier: prixBase,
+    joursDeficit: 0,
+    impRef: 0,
+    usageRef: 0,
   };
 }
 
