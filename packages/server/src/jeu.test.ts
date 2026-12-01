@@ -268,7 +268,10 @@ describe('autorisation, administration et débit', () => {
       expect(r.ok).toBe(false);
     }
     expect(bob.etat.societes[0]?.vehicules).toEqual([]);
-    expect(s.server.moteur.etat.vehicules).toHaveLength(1);
+    const dejoueur = s.server.moteur.etat.vehicules.filter(
+      (v) => s.server.moteur.etat.societes.find((x) => x.id === v.societe)?.genre === 'joueur',
+    );
+    expect(dejoueur).toHaveLength(1);
   });
 
   it('seul l’admin se donne de l’argent, et l’action est journalisée', async () => {
@@ -381,6 +384,8 @@ describe('sauvegarde', () => {
       offerte: true,
       prochaineFacture: 0,
       deficitDepuis: null,
+      patrimoineVeille: 0,
+      rendement: 0,
       historique: [],
     });
     await t.server.close();

@@ -9,13 +9,13 @@ import {
 import { creerMonde, estVille } from './init.js';
 import { fixerPrix } from './marche.js';
 import { verifierInvariants } from './invariants.js';
-import { paramsParDefaut } from './params.js';
+import { paramsSansTransport } from './params.js';
 import { indexTrajet, trajetsDe } from './routes.js';
 import { societesDe, creerSociete, valeurNette } from './societes.js';
 import { step } from './step.js';
 import { TICKS_PAR_JOUR, type Etat } from './types.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 const ORIGINE = Date.UTC(2026, 0, 1);
 const BIEN = INDEX_BIENS['vetements'];
 const COMPTE = 1;

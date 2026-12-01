@@ -39,6 +39,7 @@ import {
   type Vehicule,
 } from '@magnatte/simulation';
 import type { Base } from './db.js';
+import { expeditionsSimulees } from './transporteurs.js';
 import { journaliser } from './journal.js';
 import type { Historique } from './historique.js';
 import type { Limiteur } from './limiteur.js';
@@ -273,8 +274,7 @@ export class Jeu {
   fluxPnj(): FluxPnj {
     const liaisons = this.etat.carte.liaisons;
     const compte = new Map<number, [number, number]>();
-    for (const e of this.etat.expeditions) {
-      if (e.vehicule !== null) continue;
+    for (const e of expeditionsSimulees(this.etat)) {
       const seg = this.troncon(e);
       if (seg === null) continue;
       const id = e.liaisons[seg.i] as number;

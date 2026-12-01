@@ -1,5 +1,6 @@
 import { facteurChoc, tirerChocs } from './chocs.js';
 import { nextGauss } from './rng.js';
+import { carburantAttendu } from './flotte.js';
 import { habitants, estVille } from './init.js';
 import { prixCible, stockCible } from './marche.js';
 import type { Params } from './params.js';
@@ -86,6 +87,16 @@ export function recalculerReferences(s: Etat, p: Params): void {
     for (const i of p.biens[bien].intrants)
       s.marches[lieu * g + i.bien].demande += volumeJour * i.qte;
   };
+  // Carburant brûlé par les véhicules : réparti entre les villes au prorata de leurs habitants.
+  const flotte = { route: 0, mer: 0, air: 0 };
+  for (const v of s.vehicules) flotte[v.mode]++;
+  const vehicules = carburantAttendu(p, flotte);
+  if (vehicules > 0) {
+    const villes = s.carte.lieux.filter(estVille);
+    const total = villes.reduce((t, l) => t + habitants(s, l.id), 0);
+    for (const l of villes)
+      s.marches[l.id * g + p.carburant].demande += (vehicules * habitants(s, l.id)) / total;
+  }
   for (const f of s.producteurs)
     ajouterSite(f.lieu, f.bien, f.capacite * p.biens[f.bien].rendement);
   for (const b of s.batiments)

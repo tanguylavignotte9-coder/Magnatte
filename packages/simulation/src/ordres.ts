@@ -10,17 +10,28 @@ import {
   vendreDepuis,
 } from './stocks.js';
 import { annulerExpedition, creerExpedition } from './transport.js';
-import { TICKS_PAR_JOUR, type Etat, type Ordre, type Societe, type Vehicule } from './types.js';
+import {
+  TICKS_PAR_JOUR,
+  type Etat,
+  type Mode,
+  type Ordre,
+  type Societe,
+  type Vehicule,
+} from './types.js';
 
 const LIBELLES_MODES = { route: 'routière', mer: 'maritime', air: 'aérienne' } as const;
 
-/** Trajet direct d'un véhicule : route pour un camion, liaison maritime ou aérienne directe pour un cargo ou un avion. */
-export function trajetDirect(s: Etat, v: Vehicule, de: number, vers: number): Trajet | null {
+/** Trajet direct d'un mode : route pour un camion, liaison maritime ou aérienne directe pour un cargo ou un avion. */
+export function trajetMode(s: Etat, mode: Mode, de: number, vers: number): Trajet | null {
   const n = s.carte.lieux.length;
-  const trajet = trajetsDe(s.carte).trajets[indexTrajet(n, de, vers, v.mode)];
+  const trajet = trajetsDe(s.carte).trajets[indexTrajet(n, de, vers, mode)];
   if (trajet === null || trajet === undefined) return null;
-  return trajet.troncons.every((t) => t.mode === v.mode) ? trajet : null;
+  return trajet.troncons.every((t) => t.mode === mode) ? trajet : null;
 }
+
+/** Trajet direct d'un véhicule (voir `trajetMode`). */
+export const trajetDirect = (s: Etat, v: Vehicule, de: number, vers: number): Trajet | null =>
+  trajetMode(s, v.mode, de, vers);
 
 export const kmTrajet = (t: Trajet): number => t.troncons.reduce((x, y) => x + y.km, 0);
 

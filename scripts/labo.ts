@@ -1,5 +1,5 @@
 // Laboratoire de diagnostic (hors CI) : un micro-scénario court et isolé, une hypothèse à la fois.
-// Usage : npm run labo -- --nom H1-base --jours 30 --graine 1 --var transport.negociants_actifs=1 [--var id=valeur ...]
+// Usage : npm run labo -- --nom H1-base --jours 30 --graine 1 [--var id=valeur ...]
 // Le scénario s'arrête de lui-même au bout de `--budget` secondes (60 par défaut) et affiche un résumé compact.
 import { VARIABLE_DEFINITIONS, createRegistry, setValue } from '@magnatte/shared';
 import { compilerParams, lancerBanc } from '@magnatte/simulation';
@@ -51,7 +51,7 @@ for (const m of resultat.graines) {
     `  import monde ${pct(m.resteDuMonde.partImports)} ; saturation ${m.prix.classes.map((k) => `${k.classe} ${pct(k.haute + k.basse)}`).join(' ')} ; arbitrage exploitable médiane ${pct(m.arbitrage.mediane)} p95 ${pct(m.arbitrage.p95)} ; volatilité ${pct(m.volatilite.moyenne)}`,
   );
   console.log(
-    `  négociants : ${n.depart}→${n.fin}, faillites ${n.faillites}, fondations ${n.creations}, flotte camions ${n.flotte.route}, rentabilité médiane ${pct(n.rentabiliteMediane)}, voyages ${n.voyages}, décisions à vide ${n.diagnostic.decisions} dont sans affaire ${pct(n.diagnostic.decisions > 0 ? n.diagnostic.sansAffaire / n.diagnostic.decisions : 0)}`,
+    `  négociants : ${n.depart}→${n.fin}, faillites ${n.faillites}, fondations ${n.creations}, véhicules +${n.vehiculesAchetes}/-${n.vehiculesRevendus}, sorties ${n.sorties}, flotte camions ${n.flotte.route}, rentabilité médiane ${pct(n.rentabiliteMediane)}, voyages ${n.voyages}, décisions à vide ${n.diagnostic.decisions} dont sans affaire ${pct(n.diagnostic.decisions > 0 ? n.diagnostic.sansAffaire / n.diagnostic.decisions : 0)}`,
   );
   console.log(
     `  km à vide ${pct(n.kmVide + n.kmCharge > 0 ? n.kmVide / (n.kmVide + n.kmCharge) : 0)} ; camions chargé/vide/arrêt ${pct(m.transport.vehicules['route']?.charge ?? 0)}/${pct(m.transport.vehicules['route']?.vide ?? 0)}/${pct(m.transport.vehicules['route']?.arret ?? 0)} ; marge brute attendue ${(n.margeAttendue / 1000).toFixed(0)} k€ réalisée ${(n.margeRealisee / 1000).toFixed(0)} k€ ; carburant payé ${(n.diagnostic.carburant / 1000).toFixed(0)} k€ entretien ${(n.diagnostic.entretien / 1000).toFixed(0)} k€`,
@@ -61,7 +61,13 @@ for (const m of resultat.graines) {
     `  cycle : fondations/sem ${n.cycle.naissancesSemaine.join(' ')} ; faillites/sem ${n.cycle.faillitesSemaine.join(' ')} ; âge médian ${n.cycle.ageMedianFaillite.toFixed(1)} j ; taille médiane ${n.cycle.tailleMedianeFaillite} ; causes ${JSON.stringify(n.cycle.causes)}`,
   );
   console.log(
-    `  producteurs : ${m.entreprises.depart}→${m.entreprises.fin}, faillites ${m.entreprises.faillites} (${pct(m.entreprises.partFaillites)}), fondations ${m.entreprises.creations} (demande ${m.population.fondationsDemande}), max/couple ${m.production.fondationsParCoupleMax}, causes ${JSON.stringify(m.production.causesFaillite)}`,
+    `  producteurs : ${m.entreprises.depart}→${m.entreprises.fin}, faillites ${m.entreprises.faillites} (${pct(m.entreprises.partFaillites)}), fondations ${m.entreprises.creations}, max/couple ${m.production.fondationsParCoupleMax}, causes ${JSON.stringify(m.production.causesFaillite)}`,
+  );
+  console.log(
+    `  production : capacité moyenne ${m.production.capaciteRelativeMoyenne.toFixed(2)}× l'initiale sur ${m.production.producteurs} sites ; satisfaction ${pct(m.famine.satisfactionMoyenne)} ; prix relatif moyen ${m.prix.relatifGeometrique.toFixed(2)}×`,
+  );
+  console.log(
+    `  biens collés aux bornes (marchés ordinaires, jours-marchés plafond/plancher) : ${m.prix.biensCollants.map((b) => `${b.id} ${b.haute}/${b.basse}`).join(', ')}`,
   );
   console.log(
     `  plus importés : ${m.resteDuMonde.parBien

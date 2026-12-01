@@ -135,6 +135,8 @@ export interface Diagnostic {
   classes: Uint8Array;
   /** Jours-marchés au plafond et au plancher, par classe, et jours-marchés par classe. */
   saturation: { haute: number[]; basse: number[]; total: number[] };
+  /** Jours-marchés ordinaires au plafond et au plancher, par bien (où les prix collent-ils ?). */
+  saturationParBien: { haute: number[]; basse: number[] };
   /** Par bien et par jour : marge pondérée exploitable et meilleure marge exploitable (jours où une paire existe). */
   ecartPondere: number[];
   ecartMeilleur: number[];
@@ -160,6 +162,8 @@ export interface Diagnostic {
   /** Fondations de sites de production par couple (lieu, bien), depuis le départ. */
   fondationsParCouple: Map<string, number>;
   prochainIdProducteur: number;
+  /** Flotte totale des négociants, une valeur par jour. */
+  flotte: number[];
 }
 
 export function creerDiagnostic(etat: Etat, p: Params, epaisseur: number): Diagnostic {
@@ -187,6 +191,10 @@ export function creerDiagnostic(etat: Etat, p: Params, epaisseur: number): Diagn
       basse: CLASSES.map(() => 0),
       total: CLASSES.map(() => 0),
     },
+    saturationParBien: {
+      haute: new Array<number>(p.biens.length).fill(0),
+      basse: new Array<number>(p.biens.length).fill(0),
+    },
     ecartPondere: [],
     ecartMeilleur: [],
     joursSansPaire: 0,
@@ -200,6 +208,7 @@ export function creerDiagnostic(etat: Etat, p: Params, epaisseur: number): Diagn
     prixCarburant: [],
     fondationsParCouple: new Map(),
     prochainIdProducteur: etat.prochainIdProducteur,
+    flotte: [],
   };
 }
 
@@ -262,6 +271,11 @@ function suivreCycle(d: Diagnostic, etat: Etat, jour: number): void {
       });
     }
   }
+  d.flotte.push(
+    etat.societes
+      .filter((x) => x.genre === 'simule' && x.secteur === 'transport' && x.etat === 'active')
+      .reduce((t, x) => t + (vehicules.get(x.id) ?? 0), 0),
+  );
   c.naissances.push(nes);
   c.faillites.push(morts);
 }
@@ -273,8 +287,14 @@ export function collecterDiagnosticJour(d: Diagnostic, etat: Etat, p: Params, jo
     const classe = d.classes[i];
     const relatif = m.prix / p.biens[i % g].prixBase;
     d.saturation.total[classe]++;
-    if (relatif >= p.courbe.prixMax * 0.98) d.saturation.haute[classe]++;
-    if (relatif <= p.courbe.prixMin * 1.02) d.saturation.basse[classe]++;
+    if (relatif >= p.courbe.prixMax * 0.98) {
+      d.saturation.haute[classe]++;
+      if (CLASSES[classe] === 'ordinaire') d.saturationParBien.haute[i % g]++;
+    }
+    if (relatif <= p.courbe.prixMin * 1.02) {
+      d.saturation.basse[classe]++;
+      if (CLASSES[classe] === 'ordinaire') d.saturationParBien.basse[i % g]++;
+    }
   });
   for (let b = 0; b < g; b++) {
     d.joursBiens++;

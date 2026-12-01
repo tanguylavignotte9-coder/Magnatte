@@ -16,8 +16,8 @@ export interface Criteres {
   /** Fourchette de l'impact d'un camion plein sur le prix du marché médian. */
   impactCamionMin: number;
   impactCamionMax: number;
-  /** Flotte totale des négociants : part minimale de la flotte nominale. */
-  flotteMin: number;
+  /** Flotte des négociants : variation relative maximale sur le dernier tiers de la période (la flotte se stabilise). */
+  variationFlotteMax: number;
   /** Faillites de négociants rapportées aux négociants ayant existé. */
   faillitesNegociantsMax: number;
   /** Ordres bloqués rapportés aux voyages décidés. */
@@ -29,8 +29,8 @@ export interface Criteres {
   carburantPlafondMax: number;
   /** Faillites de producteurs rapportées aux producteurs ayant existé. */
   faillitesProducteursMax: number;
-  /** Décisions de véhicules à vide sans affaire, rapportées aux décisions à vide. */
-  sansAffaireMax: number;
+  /** Part du temps où les camions des négociants sont à l'arrêt (sans affaire). */
+  arretMax: number;
   /** Kilomètres à vide (repositionnements) rapportés aux kilomètres décidés. */
   kmVideMax: number;
   /** Cycle faillites-fondations : fondations de négociants par semaine sur la seconde moitié, rapportées à la flotte de départ. */
@@ -55,14 +55,14 @@ export const CRITERES: Criteres = {
   volatiliteMax: 0.06,
   impactCamionMin: 0.01,
   impactCamionMax: 0.03,
-  flotteMin: 0.8,
+  variationFlotteMax: 0.15,
   faillitesNegociantsMax: 0.3,
   refusNegociantsMax: 0.1,
   saturationOrdinaireMax: 0.05,
   saturationLargeMax: 0.3,
   carburantPlafondMax: 0.05,
   faillitesProducteursMax: 0.15,
-  sansAffaireMax: 0.6,
+  arretMax: 0.75,
   kmVideMax: 0.5,
   fondationsSemaineMax: 0.03,
   oscillationP95Max: 0.02,
@@ -97,7 +97,7 @@ const classesTexte = (m: MetriquesGraine, classe: string): string => {
 const fondationsFinales = (m: MetriquesGraine): number => {
   const s = m.negociants.cycle.naissancesSemaine;
   const moitie = s.slice(Math.floor(s.length / 2));
-  const depart = Math.max(1, totalFlotte(m.negociants.flotteNominale));
+  const depart = Math.max(1, totalFlotte(m.negociants.flotteInitiale));
   return moitie.length > 0 ? moitie.reduce((a, b) => a + b, 0) / moitie.length / depart : 0;
 };
 
@@ -158,51 +158,45 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
       ok: m.entreprises.partFaillites < c.faillitesProducteursMax,
       valeur: `${m.entreprises.faillites} faillite(s), ${m.entreprises.creations} fondation(s), ${pct(m.entreprises.partFaillites)} des entreprises`,
     },
-    ...(m.negociants.actifs
-      ? [
-          {
-            libelle: 'Flotte des négociants au moins à 80 % de la cible',
-            ok:
-              totalFlotte(m.negociants.flotte) >=
-              c.flotteMin * totalFlotte(m.negociants.flotteNominale),
-            valeur: `camions ${m.negociants.flotte.route}/${m.negociants.flotteNominale.route}, cargos ${m.negociants.flotte.mer}/${m.negociants.flotteNominale.mer}, avions ${m.negociants.flotte.air}/${m.negociants.flotteNominale.air}`,
-          },
-          {
-            libelle: 'Faillites de négociants bornées',
-            ok: m.negociants.partFaillites < c.faillitesNegociantsMax,
-            valeur: `${m.negociants.faillites} faillite(s), ${m.negociants.creations} fondation(s), ${pct(m.negociants.partFaillites)} des négociants`,
-          },
-          {
-            libelle: 'Négociants : pas de cycle faillites-fondations',
-            ok: fondationsFinales(m) <= c.fondationsSemaineMax,
-            valeur: `${fondationsFinales(m).toFixed(3)} fondation(s) par semaine et par véhicule de départ sur la seconde moitié ; corrélation fondations-faillites ${m.negociants.cycle.corrFondationsFaillites.toFixed(2)}`,
-          },
-          {
-            libelle: 'Négociants : peu de décisions à vide sans affaire',
-            ok:
-              m.negociants.diagnostic.sansAffaire <=
-              c.sansAffaireMax * m.negociants.diagnostic.decisions,
-            valeur: `${pct(m.negociants.diagnostic.decisions > 0 ? m.negociants.diagnostic.sansAffaire / m.negociants.diagnostic.decisions : 0)} des décisions à vide`,
-          },
-          {
-            libelle: 'Négociants : peu de kilomètres à vide',
-            ok: m.negociants.kmVide <= c.kmVideMax * (m.negociants.kmVide + m.negociants.kmCharge),
-            valeur: `${pct(m.negociants.kmVide + m.negociants.kmCharge > 0 ? m.negociants.kmVide / (m.negociants.kmVide + m.negociants.kmCharge) : 0)} des kilomètres décidés`,
-          },
-          {
-            libelle: 'Rentabilité médiane des négociants positive',
-            ok: m.negociants.rentabiliteMediane > 0,
-            valeur: pct(m.negociants.rentabiliteMediane),
-          },
-          {
-            libelle: 'Refus d’expédition simulés bas',
-            ok:
-              m.negociants.voyages > 0 &&
-              m.negociants.ordresBloques <= c.refusNegociantsMax * m.negociants.voyages,
-            valeur: `${m.negociants.ordresBloques} ordre(s) bloqué(s) pour ${m.negociants.voyages} voyage(s)`,
-          },
-        ]
-      : []),
+    ...[
+      {
+        libelle: 'Flotte des négociants stabilisée',
+        ok: m.negociants.variationFlotte <= c.variationFlotteMax,
+        valeur: `${m.negociants.flotteTrajectoire.join(' → ') || '-'} (variation ${pct(m.negociants.variationFlotte)} sur le dernier tiers ; départ : camions ${m.negociants.flotteInitiale.route}, cargos ${m.negociants.flotteInitiale.mer}, avions ${m.negociants.flotteInitiale.air})`,
+      },
+      {
+        libelle: 'Faillites de négociants bornées',
+        ok: m.negociants.partFaillites < c.faillitesNegociantsMax,
+        valeur: `${m.negociants.faillites} faillite(s), ${m.negociants.creations} fondation(s), ${pct(m.negociants.partFaillites)} des négociants`,
+      },
+      {
+        libelle: 'Négociants : pas de cycle faillites-fondations',
+        ok: fondationsFinales(m) <= c.fondationsSemaineMax,
+        valeur: `${fondationsFinales(m).toFixed(3)} fondation(s) par semaine et par véhicule de départ sur la seconde moitié ; corrélation fondations-faillites ${m.negociants.cycle.corrFondationsFaillites.toFixed(2)}`,
+      },
+      {
+        libelle: 'Négociants : camions utilisés une bonne part du temps',
+        ok: (m.transport.vehicules['route']?.arret ?? 0) <= c.arretMax,
+        valeur: `camions à l’arrêt ${pct(m.transport.vehicules['route']?.arret ?? 0)} du temps ; ${pct(m.negociants.diagnostic.decisions > 0 ? m.negociants.diagnostic.sansAffaire / m.negociants.diagnostic.decisions : 0)} des décisions à vide sans affaire (indicatif : un camion libre décide toutes les 30 minutes)`,
+      },
+      {
+        libelle: 'Négociants : peu de kilomètres à vide',
+        ok: m.negociants.kmVide <= c.kmVideMax * (m.negociants.kmVide + m.negociants.kmCharge),
+        valeur: `${pct(m.negociants.kmVide + m.negociants.kmCharge > 0 ? m.negociants.kmVide / (m.negociants.kmVide + m.negociants.kmCharge) : 0)} des kilomètres décidés`,
+      },
+      {
+        libelle: 'Rentabilité médiane des négociants positive',
+        ok: m.negociants.rentabiliteMediane > 0,
+        valeur: pct(m.negociants.rentabiliteMediane),
+      },
+      {
+        libelle: 'Refus d’expédition simulés bas',
+        ok:
+          m.negociants.voyages > 0 &&
+          m.negociants.ordresBloques <= c.refusNegociantsMax * m.negociants.voyages,
+        valeur: `${m.negociants.ordresBloques} ordre(s) bloqué(s) pour ${m.negociants.voyages} voyage(s)`,
+      },
+    ],
     ...(m.population.actif
       ? [
           {
@@ -220,7 +214,7 @@ export function evaluer(m: MetriquesGraine, c: Criteres = CRITERES): Verdict[] {
           {
             libelle: 'Pas d’explosion du nombre d’entreprises',
             ok: m.population.rapportEntreprises <= c.entreprisesCroissanceMax,
-            valeur: `${m.population.rapportEntreprises.toFixed(2)} × le nombre de départ ; ${m.population.fondationsDemande} fondation(s) par la demande`,
+            valeur: `${m.population.rapportEntreprises.toFixed(2)} × le nombre de départ ; ${m.population.fondations} fondation(s) de producteurs`,
           },
         ]
       : []),
@@ -275,7 +269,7 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
       `- Reste du monde : importations ${pct(m.resteDuMonde.partImports)} de la consommation, exportations ${pct(m.resteDuMonde.partExports)} de la production`,
     );
     l.push(
-      `- Transport : ${m.transport.expeditions} expéditions, ${m.transport.enVolMoyen.toFixed(0)} en route en moyenne ; ancien répartiteur : camions ${pct(m.transport.utilisationFlotte['route'] ?? 0)}, cargos ${pct(m.transport.utilisationFlotte['mer'] ?? 0)}, avions ${pct(m.transport.utilisationFlotte['air'] ?? 0)} ; refus faute de véhicule : ${m.transport.refusFlotte}, faute de capacité de liaison : ${m.transport.refusLiaison}`,
+      `- Transport : ${m.transport.expeditions} expéditions, ${m.transport.enVolMoyen.toFixed(0)} en route en moyenne ; refus faute de capacité de liaison : ${m.transport.refusLiaison}`,
     );
     l.push(
       `- Véhicules réels (chargé en route / vide en route / à l'arrêt) : ${MODES.map((k) => `${k} ${pct(m.transport.vehicules[k]?.charge ?? 0)} / ${pct(m.transport.vehicules[k]?.vide ?? 0)} / ${pct(m.transport.vehicules[k]?.arret ?? 0)}`).join(' ; ')}`,
@@ -290,16 +284,16 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
       `- Entreprises simulées de production : ${m.entreprises.depart} au départ, ${m.entreprises.fin} à la fin, ${m.entreprises.faillites} faillite(s), ${m.entreprises.creations} fondation(s)`,
     );
     l.push(
-      `- Négociants (${m.negociants.actifs ? 'actifs' : 'ancien répartiteur central actif'}) : ${m.negociants.depart} au départ, ${m.negociants.fin} à la fin, ${m.negociants.faillites} faillite(s), ${m.negociants.creations} fondation(s) ; flotte ${m.negociants.flotte.route} camions, ${m.negociants.flotte.mer} cargos, ${m.negociants.flotte.air} avions ; rentabilité médiane ${pct(m.negociants.rentabiliteMediane)} du capital ; ${m.negociants.voyages} voyages décidés`,
+      `- Négociants : ${m.negociants.depart} au départ, ${m.negociants.fin} à la fin, ${m.negociants.faillites} faillite(s), ${m.negociants.creations} fondation(s) ; flotte ${m.negociants.flotte.route} camions, ${m.negociants.flotte.mer} cargos, ${m.negociants.flotte.air} avions ; rentabilité médiane ${pct(m.negociants.rentabiliteMediane)} du capital ; ${m.negociants.voyages} voyages décidés`,
     );
-    if (m.negociants.actifs) {
+    {
       const d = m.negociants.diagnostic;
       const euro = (x: number): string => `${Math.round(x / 1000).toLocaleString('fr-FR')} k€`;
       l.push(
         `- Causes de faillite des négociants (flux cumulés) : ventes ${d.ventes} dont ${d.ventesAPerte} à perte (${pct(d.ventes > 0 ? d.ventesAPerte / d.ventes : 0)}), pertes sur ventes ${euro(d.pertesVentes)} contre gains ${euro(d.gainsVentes)} ; carburant ${euro(d.carburant)}, entretien ${euro(d.entretien)} ; cargaisons perdues en faillite ${euro(d.cargaisonsPerdues)} ; véhicules à vide sans affaire ${pct(d.decisions > 0 ? d.sansAffaire / d.decisions : 0)} des décisions (immobilisation) ; réévaluations à l’arrivée ${d.reevaluations}`,
       );
     }
-    if (m.negociants.actifs) {
+    {
       const n = m.negociants;
       const total = Object.values(n.entonnoir).reduce((a, b) => a + b, 0);
       l.push(
@@ -328,7 +322,7 @@ export function rapportMarkdown(r: ResultatBanc, joursDemandes: number, dateText
         )} ; plus grand nombre de fondations sur un même couple lieu-bien : ${m.production.fondationsParCoupleMax}`,
     );
     l.push(
-      `- Population des villes (${m.population.actif ? 'croissance active' : 'monde figé'}) : croissance annuelle équivalente moyenne ${pct(m.population.croissanceMoyenne)} ; trajectoire moyenne (× initiale) ${m.population.trajectoire.map((x) => x.toFixed(3)).join(' → ') || '-'} ; ${m.population.fondationsDemande} entreprise(s) fondée(s) par la demande`,
+      `- Population des villes (${m.population.actif ? 'croissance active' : 'monde figé'}) : croissance annuelle équivalente moyenne ${pct(m.population.croissanceMoyenne)} ; trajectoire moyenne (× initiale) ${m.population.trajectoire.map((x) => x.toFixed(3)).join(' → ') || '-'} ; ${m.population.fondations} entreprise(s) fondée(s)`,
     );
     l.push(
       `- Oscillation horaire des prix : moyenne ${pct(m.oscillation.moyenne)}, 95e centile ${pct(m.oscillation.p95)} ; impact d'un camion plein : ${pct(m.impactCamion)}`,

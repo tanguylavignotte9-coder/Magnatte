@@ -1,5 +1,7 @@
 # 017 – Négociants-transporteurs
 
+> **Remplacée en partie par le prompt 9** (décisions 026 à 030) : voir `docs/analyse-ia-economique.md`.
+
 **Problème.** L'ancien répartiteur central créait des expéditions sans véhicule : il ne subissait ni carburant, ni files de chargement, ni trésorerie, et ne laissait pas de trace visible.
 
 **Choix.** Des entreprises simulées de secteur « transport » possèdent de vrais véhicules (achetés par la commande `acheter_vehicule`, donc au même prix et avec le même entretien) et agissent par les **mêmes commandes** que les joueurs (`definir_ordres`, `lancer_ordres`, `deplacer`), via `appliquerCommande` avec le compte 0. Les ordres (acheter, aller, vendre) passent par le moteur commun : carburant acheté au marché de départ, files de chargement des ports et aéroports, capacités des liaisons.

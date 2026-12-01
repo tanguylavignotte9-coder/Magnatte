@@ -230,13 +230,38 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
       compteurs: { creationsDemande: 0, ...((brut['compteurs'] ?? {}) as Record<string, number>) },
     };
   },
-  /** 9 → 10 : compteurs de diagnostic V2 (carburant des véhicules, entonnoir des décisions, causes de faillite). */
+  /** 9 → 10 : compteurs de diagnostic V2 (carburant des véhicules, entonnoir des décisions, causes de faillite) et rendement des négociants. */
   9: (brut) => ({
     ...brut,
     version: 10,
+    flotteEnRoute: undefined,
+    marches: ((brut['marches'] ?? []) as Record<string, unknown>[]).map((m) =>
+      Object.fromEntries(
+        Object.entries(m).filter(([cle]) => !['joursDeficit', 'impRef', 'usageRef'].includes(cle)),
+      ),
+    ),
+    producteurs: ((brut['producteurs'] ?? []) as Record<string, unknown>[]).map((f) => ({
+      capaciteCible: f['capacite'],
+      ...f,
+    })),
+    tensions: new Array<number>(
+      Math.round(
+        ((brut['marches'] as unknown[] | undefined)?.length ?? 0) /
+          Math.max(1, (brut['carte'] as { lieux?: unknown[] } | undefined)?.lieux?.length ?? 1),
+      ),
+    ).fill(0),
+    societes: ((brut['societes'] ?? []) as Record<string, unknown>[]).map((x) => ({
+      patrimoineVeille: 0,
+      rendement: 0,
+      ...x,
+    })),
     compteurs: {
       ...COMPTEURS_DIAGNOSTIC_NEGOCIANTS,
-      ...((brut['compteurs'] ?? {}) as Record<string, number>),
+      ...Object.fromEntries(
+        Object.entries((brut['compteurs'] ?? {}) as Record<string, number>).filter(
+          ([cle]) => cle !== 'creationsDemande',
+        ),
+      ),
     },
   }),
 };

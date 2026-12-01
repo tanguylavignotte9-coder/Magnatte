@@ -1,0 +1,14 @@
+# 027 – Flotte dimensionnée sur la demande, entrée et sortie des négociants, carburant des véhicules
+
+**Contexte.** Le laboratoire (45 jours, graine 1) montre que la marge brute totale à prendre est presque indépendante de la taille de la flotte (26,4 / 24,4 / 26,5 M€ pour 150 / 300 / 600 camions) : la rentabilité médiane par camion tombe de +340 % à +115 % puis à −6,5 %. Une flotte cible fixe de 600 camions dépasse donc ce que la demande rentabilise, d'où le cycle faillites / fondations. Le carburant brûlé par les véhicules (1 756 unités par jour avec 600 camions, 20 cargos et 12 avions) valait 110 % de la consommation des ménages, alors que la production n'était dimensionnée que sur les ménages (× 1,3) : 13,5 % du carburant importé du reste du monde, prix médian 2,7 × le prix de base.
+
+**Règles.**
+
+- _Flotte initiale_ : camions = (2 × chargements-kilomètres du monde) / (km parcourus par jour à `transport.utilisation_attendue`) ; les chargements-kilomètres suivent les besoins structurels de chaque marché (ménages et intrants) servis par le site producteur le plus proche de la même masse terrestre. Cargos et avions : `transport.flotte_mer`, `transport.flotte_air` (initiaux). `transport.flotte_route` n'existe plus.
+- _Carburant_ : la consommation attendue de la flotte initiale (consommation par km × vitesse × 24 h × utilisation attendue) s'ajoute à la demande structurelle du carburant, donc à la capacité des raffineries et des puits ; la demande de référence de chaque ville inclut la part de la consommation des véhicules actuels, au prorata des habitants.
+- _Rendement_ : chaque jour, le négociant calcule la variation de son patrimoine d'exploitation (trésorerie, prélèvements, véhicules au prix d'achat, cargaisons au coût) par véhicule, lissée sur `transport.negociants_lissage_jours`.
+- _Entrée_ : mûr (`transport.negociants_maturite_jours`) et au-dessus de `transport.negociants_rendement_entree` (en % du prix d'achat par jour), il achète des véhicules (au plus `transport.negociants_croissance_jour` de sa flotte, arrondi aléatoire, trésorerie permettant). De nouveaux négociants se fondent (probabilité, plafond par jour) quand le rendement médian du secteur dépasse ce seuil.
+- _Sortie_ : sous `transport.negociants_rendement_sortie`, il revend des véhicules inutilisés ; sans véhicule il ferme proprement (compteur `sortiesNegociants`, pas une faillite). La faillite par trésorerie négative prolongée reste.
+- Supprimés : `transport.negociants_creation_seuil`, `transport.negociants_flotte_plafond`, `transport.negociants_flotte_seuil`.
+
+**Amortissement.** Un premier essai (croissance 10 % par jour, lissage et maturité de 7 jours, seuil d'entrée à 0,5 %) faisait passer la flotte de 563 à 1 966 camions en 43 jours (surréaction au profit transitoire du début de partie, avec retard du signal) : même cycle, en pire. La croissance quotidienne est ramenée à 2 %, le lissage et la maturité à 14 jours.

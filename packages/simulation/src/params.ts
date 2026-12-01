@@ -2,6 +2,7 @@ import {
   BIENS,
   INDEX_BIENS,
   VARIABLE_DEFINITIONS,
+  couverturePourPrix,
   createRegistry,
   type VariableValues,
 } from '@magnatte/shared';
@@ -66,12 +67,11 @@ export interface Params {
   vitesse: Record<Mode, number>;
   capacite: Record<Mode, number>;
   coutKm: Record<Mode, number>;
-  flotte: Record<Mode, number>;
+  flotte: { mer: number; air: number };
   capaciteLiaison: Record<Mode, number>;
   fraisFixes: number;
   delaiTransbordement: number;
   valeurTemps: number;
-  periodeDispatch: number;
   margeMin: number;
   partComblee: number;
   reserveOrigine: number;
@@ -82,6 +82,8 @@ export interface Params {
   consoCarburant: Record<Mode, number>;
   /** Indice du bien carburant. */
   carburant: number;
+  /** Part du temps qu'un véhicule passe en route (dimensionnement de la flotte initiale et du carburant attendu). */
+  utilisationAttendue: number;
   /** Volume chargeable par jour dans un port (mer) ou un aéroport (air) ; sans objet pour la route. */
   chargementJour: Record<Mode, number>;
   /** Chocs d'offre régionaux : chance par jour, amplitude (fraction), durée (ticks). */
@@ -109,37 +111,37 @@ export interface Params {
     grandesPart: number;
     sitesMax: number;
     proprietaireExistant: number;
-    creationMargeMin: number;
     creationPlafond: number;
-    creationProbabilite: number;
     creationMaxJour: number;
     creationTaille: number;
-    demandeMaxJour: number;
-    demandeProbabilite: number;
-    demandeDuree: number;
-    demandePrixMultiple: number;
-    demandePartImport: number;
-    demandePartDeficit: number;
-    demandePlafondCouple: number;
-    demandePlafondVille: number;
-    demandeMargeProducteurs: number;
+    /** Tension du monde (demande / capacité décidée) qui déclenche une fondation, jours consécutifs requis, jours de montée en charge. */
+    entreeTension: number;
+    entreePrix: number;
+    entreeDuree: number;
+    monteeJours: number;
     tailleMoyenne: number;
     tailleGrande: number;
     tailleTresGrande: number;
   };
   /** Négociants-transporteurs (entreprises de transport simulées). */
   negociants: {
-    actifs: boolean;
     nombre: number;
     asymetrie: number;
     fondsVehicule: number;
     periodeDecision: number;
     creationProbabilite: number;
-    creationSeuil: number;
     creationMaxJour: number;
     creationTaille: number;
-    flottePlafond: number;
-    flotteSeuil: number;
+    /** Part du retour chargé dans la valeur d'un trajet. */
+    poidsRetour: number;
+    /** Rendement lissé (par véhicule et par jour, en part du prix d'achat) qui déclenche l'achat d'un véhicule, et la revente. */
+    rendementEntree: number;
+    rendementSortie: number;
+    /** Part maximale de la flotte achetée ou revendue par jour. */
+    croissanceJour: number;
+    /** Âge (ticks) avant les achats et reventes de véhicules ; durée (jours) de lissage du rendement. */
+    maturite: number;
+    lissage: number;
     partCargaison: number;
     amortissementJour: number;
     rayonReevaluation: number;
@@ -179,18 +181,20 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
   });
   const niveauSalaire = (niveau: 1 | 2 | 3): number => pct(`production.salaire_niveau${niveau}`);
 
+  const courbe: CourbePrix = {
+    sensibilite: n('economie.sensibilite_prix'),
+    sensibiliteLoin: n('economie.sensibilite_loin'),
+    zone: n('economie.zone_douce'),
+    prixMin: n('economie.prix_min'),
+    prixMax: n('economie.prix_max'),
+  };
+
   return {
     joursCouverture: n('economie.jours_couverture'),
-    courbe: {
-      sensibilite: n('economie.sensibilite_prix'),
-      sensibiliteLoin: n('economie.sensibilite_loin'),
-      zone: n('economie.zone_douce'),
-      prixMin: n('economie.prix_min'),
-      prixMax: n('economie.prix_max'),
-    },
-    seuilImport: n('economie.seuil_import'),
+    courbe,
+    seuilImport: couverturePourPrix(n('economie.prix_import'), courbe),
     debitImport: n('economie.debit_import'),
-    seuilExport: n('economie.seuil_export'),
+    seuilExport: couverturePourPrix(n('economie.prix_export'), courbe),
     debitExport: n('economie.debit_export'),
     volatiliteDemande: pct('economie.volatilite_demande'),
     stockCibleMin: n('economie.stock_cible_min'),
@@ -231,12 +235,11 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
     vitesse: parMode('transport.vitesse'),
     capacite: parMode('transport.capacite'),
     coutKm: parMode('transport.cout_km'),
-    flotte: parMode('transport.flotte'),
+    flotte: { mer: n('transport.flotte_mer'), air: n('transport.flotte_air') },
     capaciteLiaison: parMode('transport.capacite_liaison'),
     fraisFixes: n('transport.frais_fixes'),
     delaiTransbordement: n('transport.delai_transbordement'),
     valeurTemps: pct('transport.valeur_temps'),
-    periodeDispatch: Math.max(1, Math.round(n('transport.periode_dispatch'))),
     margeMin: pct('transport.marge_min'),
     partComblee: pct('transport.part_comblee'),
     reserveOrigine: n('transport.reserve_origine'),
@@ -248,6 +251,7 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
     },
     consoCarburant: parMode('transport.conso_carburant'),
     carburant: INDEX_BIENS['carburant'],
+    utilisationAttendue: pct('transport.utilisation_attendue'),
     chargementJour: {
       route: Infinity,
       mer: n('transport.chargement_jour_mer'),
@@ -306,36 +310,31 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
       grandesPart: pct('entreprises.grandes_part'),
       sitesMax: Math.max(2, Math.round(n('entreprises.sites_max'))),
       proprietaireExistant: pct('entreprises.proprietaire_existant'),
-      creationMargeMin: pct('entreprises.creation_marge_min'),
       creationPlafond: Math.max(1, Math.round(n('entreprises.creation_plafond'))),
-      creationProbabilite: pct('entreprises.creation_probabilite'),
       creationMaxJour: Math.max(0, Math.round(n('entreprises.creation_max_jour'))),
       creationTaille: n('entreprises.creation_taille'),
-      demandeMaxJour: Math.max(0, Math.round(n('entreprises.demande_creation_max_jour'))),
-      demandeProbabilite: pct('entreprises.demande_probabilite'),
-      demandeDuree: Math.max(1, Math.round(n('entreprises.demande_duree_jours'))),
-      demandePrixMultiple: n('entreprises.demande_prix_multiple'),
-      demandePartImport: pct('entreprises.demande_part_import'),
-      demandePartDeficit: pct('entreprises.demande_part_deficit'),
-      demandePlafondCouple: Math.max(1, Math.round(n('entreprises.demande_plafond_couple'))),
-      demandePlafondVille: n('entreprises.demande_plafond_ville'),
-      demandeMargeProducteurs: pct('entreprises.demande_marge_producteurs'),
+      entreeTension: pct('entreprises.entree_tension'),
+      entreePrix: n('entreprises.entree_prix'),
+      entreeDuree: Math.max(1, Math.round(n('entreprises.entree_duree_jours'))),
+      monteeJours: Math.max(1, n('entreprises.montee_jours')),
       tailleMoyenne: n('entreprises.taille_moyenne'),
       tailleGrande: n('entreprises.taille_grande'),
       tailleTresGrande: n('entreprises.taille_tres_grande'),
     },
     negociants: {
-      actifs: n('transport.negociants_actifs') >= 1,
-      nombre: Math.max(1, Math.round(n('transport.negociants_nombre'))),
+      nombre: Math.max(0, Math.round(n('transport.negociants_nombre'))),
       asymetrie: n('transport.negociants_asymetrie'),
       fondsVehicule: n('transport.negociants_fonds_vehicule'),
       periodeDecision: Math.max(1, Math.round(n('transport.periode_decision'))),
       creationProbabilite: pct('transport.negociants_creation_probabilite'),
-      creationSeuil: pct('transport.negociants_creation_seuil'),
       creationMaxJour: Math.max(0, Math.round(n('transport.negociants_creation_max_jour'))),
       creationTaille: Math.max(1, Math.round(n('transport.negociants_creation_taille'))),
-      flottePlafond: n('transport.negociants_flotte_plafond'),
-      flotteSeuil: n('transport.negociants_flotte_seuil'),
+      poidsRetour: pct('transport.negociants_poids_retour'),
+      rendementEntree: pct('transport.negociants_rendement_entree'),
+      rendementSortie: pct('transport.negociants_rendement_sortie'),
+      croissanceJour: pct('transport.negociants_croissance_jour'),
+      maturite: n('transport.negociants_maturite_jours') * 1440,
+      lissage: Math.max(1, n('transport.negociants_lissage_jours')),
       partCargaison: pct('transport.negociants_part_cargaison'),
       amortissementJour: pct('transport.negociants_amortissement_jour'),
       rayonReevaluation: n('transport.negociants_rayon_reevaluation'),
@@ -371,4 +370,13 @@ export function compilerParams(valeurs: Readonly<VariableValues>): Params {
 /** Paramètres par défaut (valeurs par défaut du registre). */
 export function paramsParDefaut(): Params {
   return compilerParams(createRegistry(VARIABLE_DEFINITIONS).values);
+}
+
+/**
+ * Paramètres par défaut sans négociants (`transport.negociants_nombre` à 0) : un monde sans transport simulé, qui avance en
+ * une fraction de seconde par jour de jeu. Pour les tests qui ne portent pas sur le transport.
+ */
+export function paramsSansTransport(): Params {
+  const p = paramsParDefaut();
+  return { ...p, negociants: { ...p.negociants, nombre: 0 } };
 }

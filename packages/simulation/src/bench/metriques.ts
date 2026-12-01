@@ -51,6 +51,8 @@ export interface Collecteur {
   /** Entreprises simulées de production et négociants au départ. */
   entreprisesDepart: number;
   negociantsDepart: number;
+  /** Flotte des négociants à la création du monde, par mode. */
+  flotteInitiale: Record<Mode, number>;
   seuils: SeuilsMesure;
   jours: number;
   serieFamine: Int32Array;
@@ -74,7 +76,6 @@ export interface Collecteur {
   diag: Diagnostic;
   /** Population moyenne des villes rapportée à l'initiale, une valeur par jour. */
   trajectoirePopulation: number[];
-  utilisationFlotte: Record<string, number>;
   expeditionsEnVol: number;
   /** Oscillation des prix, échantillonnée à l'heure : dernier prix, dernier sens, inversions, mouvements, amplitude cumulée. */
   prixHoraire: Float64Array;
@@ -127,6 +128,11 @@ export function creerCollecteur(
     impactCamionDepart: impactCamionMedian(etat, p),
     entreprisesDepart: simulees(false),
     negociantsDepart: simulees(true),
+    flotteInitiale: ((): Record<Mode, number> => {
+      const f: Record<Mode, number> = { route: 0, mer: 0, air: 0 };
+      for (const v of etat.vehicules) f[v.mode]++;
+      return f;
+    })(),
     seuils,
     jours: 0,
     serieFamine: new Int32Array(n),
@@ -148,7 +154,6 @@ export function creerCollecteur(
     sommeLogPrixRelatif: 0,
     diag: creerDiagnostic(etat, p, seuils.epaisseurMarche),
     trajectoirePopulation: [],
-    utilisationFlotte: { route: 0, mer: 0, air: 0 },
     expeditionsEnVol: 0,
     prixHoraire: Float64Array.from(etat.marches, (m) => m.prix),
     sensHoraire: new Int8Array(n),
@@ -195,11 +200,6 @@ export function collecterJour(c: Collecteur, etat: Etat, p: Params): void {
     c.prixPrecedent[i] = m.prix;
   });
   collecterDiagnosticJour(c.diag, etat, p, c.jours);
-  for (const mode of MODES) {
-    c.utilisationFlotte[mode] =
-      c.utilisationFlotte[mode] +
-      (p.flotte[mode] > 0 ? etat.flotteEnRoute[mode] / p.flotte[mode] : 0);
-  }
   c.expeditionsEnVol += etat.expeditions.length;
   const villes = etat.carte.lieux.filter(estVille);
   c.trajectoirePopulation.push(
@@ -232,6 +232,8 @@ export interface MetriquesGraine {
     relatifGeometrique: number;
     /** Saturation par classe de marché (voir `ClasseMarche`) : parts des jours-marchés au plafond et au plancher. */
     classes: { classe: string; marches: number; haute: number; basse: number }[];
+    /** Biens dont les marchés ordinaires collent le plus aux bornes (jours-marchés au plafond ou au plancher). */
+    biensCollants: { id: string; haute: number; basse: number }[];
   };
   /**
    * Écart d'arbitrage exploitable : marge nette du coût de transport entre deux marchés reliés, pondérée par le
@@ -262,10 +264,7 @@ export interface MetriquesGraine {
   };
   transport: {
     expeditions: number;
-    refusFlotte: number;
     refusLiaison: number;
-    /** Utilisation de l'ancien répartiteur (parts de flotte en route) ; vide avec les négociants. */
-    utilisationFlotte: Record<string, number>;
     enVolMoyen: number;
     /** Véhicules réels, échantillon horaire : part chargés en route, à vide en route, à l'arrêt, par mode. */
     vehicules: Record<string, { charge: number; vide: number; arret: number }>;
@@ -292,15 +291,21 @@ export interface MetriquesGraine {
     partFaillites: number;
   };
   negociants: {
-    actifs: boolean;
     depart: number;
     fin: number;
     faillites: number;
     creations: number;
     flotte: Record<Mode, number>;
-    flotteNominale: Record<Mode, number>;
+    flotteInitiale: Record<Mode, number>;
+    /** Flotte totale des négociants, une dizaine de points, et variation relative sur le dernier tiers de la période. */
+    flotteTrajectoire: number[];
+    variationFlotte: number;
     voyages: number;
     ordresBloques: number;
+    /** Règle de flotte : véhicules achetés et revendus, fermetures propres. */
+    vehiculesAchetes: number;
+    vehiculesRevendus: number;
+    sorties: number;
     /** Rentabilité médiane : (trésorerie + prélèvements + valeur de revente des véhicules − capital) / capital. */
     rentabiliteMediane: number;
     /** Faillites rapportées aux négociants ayant existé (départ + fondations). */
@@ -352,7 +357,7 @@ export interface MetriquesGraine {
     /** Population moyenne rapportée à l'initiale, une dizaine de points. */
     trajectoire: number[];
     /** Entreprises fondées parce que la demande n'était pas couverte. */
-    fondationsDemande: number;
+    fondations: number;
     /** Entreprises simulées de production à la fin, rapportées au départ. */
     rapportEntreprises: number;
   };
@@ -415,14 +420,21 @@ function statsEntreprises(
       partFaillites: existees > 0 ? k.faillitesEntreprises / existees : 0,
     },
     negociants: {
-      actifs: p.negociants.actifs,
       depart: c.negociantsDepart,
       fin: negociants.length,
       faillites: k.faillitesNegociants,
       creations: k.creationsNegociants,
       flotte,
-      flotteNominale: { route: p.flotte.route, mer: p.flotte.mer, air: p.flotte.air },
+      flotteInitiale: c.flotteInitiale,
+      flotteTrajectoire: c.diag.flotte.filter(
+        (_, i, a) =>
+          i % Math.max(1, Math.floor(a.length / 10)) === Math.max(1, Math.floor(a.length / 10)) - 1,
+      ),
+      variationFlotte: variationFlotte(c.diag.flotte),
       voyages: k.voyagesNegociants,
+      vehiculesAchetes: k.vehiculesAchetesNegociants,
+      vehiculesRevendus: k.vehiculesRevendusNegociants,
+      sorties: k.sortiesNegociants,
       ordresBloques: k.ordresBloquesNegociants,
       rentabiliteMediane: mediane(rentabilites),
       partFaillites:
@@ -458,6 +470,14 @@ function statsEntreprises(
       },
     },
   };
+}
+
+/** Variation relative de la flotte entre le début du dernier tiers de la période et la fin. */
+function variationFlotte(flotte: number[]): number {
+  if (flotte.length < 3) return 0;
+  const fin = flotte[flotte.length - 1];
+  const debut = flotte[Math.floor((flotte.length * 2) / 3)];
+  return fin > 0 ? Math.abs(fin - debut) / fin : 0;
 }
 
 /** Cycle de vie des négociants : séries hebdomadaires, âge et taille médians à la faillite, corrélation fondations-faillites. */
@@ -559,7 +579,7 @@ function statsPopulation(c: Collecteur, etat: Etat, p: Params): MetriquesGraine[
         x.pop.habitants < bornes(x).plancher * (1 - eps),
     ).length,
     trajectoire: c.trajectoirePopulation.filter((_, i) => i % pas === pas - 1),
-    fondationsDemande: etat.compteurs.creationsDemande,
+    fondations: etat.compteurs.creationsEntreprises,
     rapportEntreprises:
       c.entreprisesDepart > 0
         ? etat.societes.filter(
@@ -624,6 +644,14 @@ export function calculerMetriques(
       saturationBasse: c.echantillonsPrix > 0 ? c.saturationBasse / c.echantillonsPrix : 0,
       relatifGeometrique:
         c.echantillonsPrix > 0 ? Math.exp(c.sommeLogPrixRelatif / c.echantillonsPrix) : 1,
+      biensCollants: p.biens
+        .map((b, i) => ({
+          id: b.id,
+          haute: dg.saturationParBien.haute[i],
+          basse: dg.saturationParBien.basse[i],
+        }))
+        .sort((a, b) => b.haute + b.basse - (a.haute + a.basse))
+        .slice(0, 6),
       classes: CLASSES.map((classe, k) => ({
         classe,
         marches: [...dg.classes].filter((x) => x === k).length,
@@ -665,9 +693,7 @@ export function calculerMetriques(
     },
     transport: {
       expeditions: etat.compteurs.expeditionsCreees,
-      refusFlotte: etat.compteurs.refusFlotte,
       refusLiaison: etat.compteurs.refusLiaison,
-      utilisationFlotte: Object.fromEntries(MODES.map((m) => [m, c.utilisationFlotte[m] / jours])),
       enVolMoyen: c.expeditionsEnVol / jours,
       vehicules: Object.fromEntries(
         MODES.map((m) => {

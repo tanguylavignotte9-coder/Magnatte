@@ -6,15 +6,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { CONFIRMATION_NOUVELLE_PARTIE, WS_PATH, parseServerMessage } from '@magnatte/shared';
+import { WS_PATH, parseServerMessage } from '@magnatte/shared';
 import { startGameServer } from '../packages/server/src/app.js';
 import { silencieux } from '../packages/server/src/journalisation.js';
 
 const CLIENTS = 20;
-const NEGOCIANTS = process.argv.includes('--negociants');
-// Avec les négociants, il faut plus de ticks (les premiers trajets partent après quelques dizaines de minutes de jeu).
-const TICKS = NEGOCIANTS ? 600 : 30;
-const ATTENTE_MS = NEGOCIANTS ? 25 : 200;
+// Les négociants sont toujours actifs : il faut assez de ticks pour que les premiers trajets partent (quelques dizaines de minutes de jeu).
+const TICKS = 600;
+const ATTENTE_MS = 25;
 
 const dir = await mkdtemp(join(tmpdir(), 'magnatte-charge-'));
 const t0 = Date.now();
@@ -49,19 +48,6 @@ const admin = await post('/api/initialisation', {
   nom: 'admin',
   motDePasse: 'motdepasse-admin',
 });
-// Option : `npm run charge -- --negociants` mesure aussi le trafic avec les négociants-transporteurs actifs.
-if (NEGOCIANTS) {
-  await post(
-    '/api/admin/variables/modifier',
-    { id: 'transport.negociants_actifs', valeur: 1 },
-    admin.cookie,
-  );
-  await post(
-    '/api/admin/nouvelle-partie',
-    { confirmation: CONFIRMATION_NOUVELLE_PARTIE },
-    admin.cookie,
-  );
-}
 const stats = new Map<string, { n: number; octets: number; max: number }>();
 const sockets: WebSocket[] = [];
 let accuses = 0;

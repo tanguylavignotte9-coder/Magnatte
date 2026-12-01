@@ -106,25 +106,29 @@ export function creerEntrepriseSimulee(
     prochaineFacture: s.tick + TICKS_PAR_JOUR,
     deficitDepuis: null,
     historique: [],
+    patrimoineVeille: 0,
+    rendement: 0,
   };
   s.societes.push(societe);
   return societe;
 }
 
-/** Ajoute un site de production à une entreprise. */
+/** Ajoute un site de production à une entreprise : pleine capacité, ou en montée en charge (`depart` < `capacite`). */
 export function ajouterSite(
   s: Etat,
   societe: Societe,
   lieu: number,
   bien: number,
   capacite: number,
+  depart = capacite,
 ): Producteur {
   const site: Producteur = {
     id: s.prochainIdProducteur++,
     societe: societe.id,
     lieu,
     bien,
-    capacite,
+    capacite: depart,
+    capaciteCible: capacite,
     capaciteInitiale: capacite,
     marge: 0.1,
     revenuJour: 0,
@@ -232,6 +236,16 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
     const bien = p.biens[f.bien];
     societe.tresorerie += f.revenuJour - f.coutJour;
     coutPeriode += f.coutJour;
+    // Montée en charge d'un site fondé : pas de décision d'investissement tant qu'il n'a pas atteint sa cible.
+    if (f.capacite < f.capaciteCible) {
+      f.capacite = Math.min(
+        f.capaciteCible,
+        f.capacite + (f.capaciteCible * jours) / p.entreprises.monteeJours,
+      );
+      f.revenuJour = 0;
+      f.coutJour = 0;
+      continue;
+    }
     const prixExtension = p.batiment.cout[bien.niveau] / p.batiment.volumeJour[bien.niveau];
     if (f.revenuJour > 0) {
       const marge = (f.revenuJour - f.coutJour) / f.revenuJour;
@@ -245,6 +259,7 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
         const ajout = Math.min(voulu, moyens / prixExtension);
         if (ajout > 0) {
           f.capacite += ajout;
+          f.capaciteCible += ajout;
           societe.tresorerie -= ajout * prixExtension;
         }
       } else if (f.marge < p.seuilDesinvestissement) {
@@ -257,6 +272,7 @@ export function decisionEntreprise(s: Etat, p: Params, societe: Societe): void {
             ),
         );
         f.capacite -= retrait;
+        f.capaciteCible -= retrait;
         societe.tresorerie += retrait * prixExtension * p.batiment.revente;
       }
     }
@@ -287,37 +303,60 @@ export function decisionsEntreprises(s: Etat, p: Params): void {
 }
 
 /**
- * Fondations du jour : pour chaque emplacement éligible où la marge locale dépasse le seuil et où le nombre
- * d'entreprises est sous le plafond, une nouvelle entreprise peut se fonder (probabilité, plafond global par
- * jour), avec un nouveau propriétaire (ou un existant) et un capital de départ. Jamais hors des emplacements
- * éligibles : l'extension à de nouvelles villes n'existe pas encore.
+ * Fondations du jour : une seule règle d'entrée pour les producteurs. Pour chaque bien, la tension du monde est la
+ * demande structurelle (ménages, intrants, carburant des véhicules) rapportée à la capacité décidée (sites en place, en
+ * montée en charge compris, bâtiments des joueurs). Quand elle dépasse `entreprises.entree_tension` et que le prix moyen du bien dépasse
+ * `entreprises.entree_prix` fois son prix de base pendant `entreprises.entree_duree_jours` jours de suite, une entreprise se fonde à l'emplacement éligible le plus rentable (marge locale
+ * des prix du moment, plafond par emplacement), dimensionnée sur le déficit restant (jusqu'à `creation_taille` sites moyens)
+ * et montée en charge progressivement ; la capacité décidée compte aussitôt, donc le même déficit n'est pas signalé deux fois.
  */
 export function fondationsDuJour(s: Etat, p: Params): void {
   const e = p.entreprises;
-  if (e.creationMaxJour <= 0 || e.creationProbabilite <= 0) return;
+  const g = p.biens.length;
+  const demande = new Float64Array(g);
+  const capacite = new Float64Array(g);
+  const prixPondere = new Float64Array(g);
+  s.marches.forEach((m, i) => {
+    demande[i % g] += m.demande;
+    prixPondere[i % g] += (m.demande * m.prix) / p.biens[i % g].prixBase;
+  });
+  for (const f of s.producteurs) capacite[f.bien] += f.capaciteCible * p.biens[f.bien].rendement;
+  for (const b of s.batiments) capacite[b.bien] += p.batiment.volumeJour[p.biens[b.bien].niveau];
   const eligibles = emplacementsEligibles(s.carte);
-  const nbParBien = new Array<number>(p.biens.length).fill(0);
-  for (const x of eligibles) nbParBien[x.bien] = nbParBien[x.bien] + 1;
   let besoin: number[] | null = null;
   let crees = 0;
-  for (const emp of eligibles) {
-    if (crees >= e.creationMaxJour) break;
-    const actifs = s.producteurs.filter((f) => f.lieu === emp.lieu && f.bien === emp.bien).length;
-    if (actifs >= e.creationPlafond) continue;
-    if (margeLocale(s, p, emp.lieu, emp.bien) <= e.creationMargeMin) continue;
-    if (next(s) >= e.creationProbabilite) continue;
-    besoin ??= productionStructurelle(s.carte, p);
-    const partMoyenne = (besoin[emp.bien] * p.margeCapacite) / nbParBien[emp.bien];
-    const capacite = Math.max(partMoyenne * e.creationTaille, 1e-6) / p.biens[emp.bien].rendement;
-    const personne = choisirPersonne(s, p, s);
+  for (let bien = 0; bien < g; bien++) {
+    const tendu =
+      capacite[bien] > 0 &&
+      demande[bien] > e.entreeTension * capacite[bien] &&
+      prixPondere[bien] > e.entreePrix * demande[bien];
+    s.tensions[bien] = tendu ? s.tensions[bien] + 1 : 0;
+    if (!tendu || s.tensions[bien] < e.entreeDuree || crees >= e.creationMaxJour) continue;
+    const candidats = eligibles.filter(
+      (x) =>
+        x.bien === bien &&
+        s.producteurs.filter((f) => f.lieu === x.lieu && f.bien === bien).length <
+          e.creationPlafond,
+    );
+    if (candidats.length === 0) continue;
+    const emp = candidats.reduce((meilleur, x) =>
+      margeLocale(s, p, x.lieu, bien) > margeLocale(s, p, meilleur.lieu, bien) ? x : meilleur,
+    );
+    besoin ??= productionStructurelle(s.carte, p, s.populations);
+    const nbEligibles = eligibles.filter((x) => x.bien === bien).length;
+    const siteMoyen = (besoin[bien] * p.margeCapacite) / nbEligibles;
+    const deficit = demande[bien] * p.margeCapacite - capacite[bien];
+    const cible = Math.max(Math.min(deficit, siteMoyen * e.creationTaille), 1e-6);
+    const rendement = p.biens[bien].rendement;
     const societe = creerEntrepriseSimulee(
       s,
-      secteurDeBien(BIENS[emp.bien]),
+      secteurDeBien(BIENS[bien]),
       emp.lieu,
-      personne,
-      e.capitalJours * coutJourSite(p, emp.bien, capacite),
+      choisirPersonne(s, p, s),
+      e.capitalJours * coutJourSite(p, bien, cible / rendement),
     );
-    ajouterSite(s, societe, emp.lieu, emp.bien, capacite);
+    ajouterSite(s, societe, emp.lieu, bien, cible / rendement, cible / rendement / e.monteeJours);
+    s.tensions[bien] = 0;
     s.compteurs.creationsEntreprises++;
     crees++;
   }

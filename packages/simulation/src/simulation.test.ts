@@ -1,6 +1,6 @@
 import { VARIABLE_DEFINITIONS, createRegistry, setValue } from '@magnatte/shared';
 import { describe, expect, it } from 'vitest';
-import { compilerParams, paramsParDefaut } from './params.js';
+import { compilerParams, paramsParDefaut, paramsSansTransport } from './params.js';
 import { VERSION_SCHEMA, creerMonde } from './init.js';
 import {
   MIGRATIONS,
@@ -16,7 +16,7 @@ import { creerExpedition } from './transport.js';
 import type { Lieu } from './types.js';
 import { prixCible, stockCible } from './marche.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 const ORIGINE = Date.UTC(2026, 0, 1);
 const JOURS = 30;
 
@@ -29,8 +29,6 @@ describe('invariants sur 30 jours (une graine)', () => {
       if (jour % 5 === 0) expect(verifierInvariants(etat, p)).toEqual([]);
     }
     expect(JSON.parse(serialiser(etat))).toEqual(etat);
-    expect(etat.compteurs.expeditionsCreees).toBeGreaterThan(0);
-    expect(etat.expeditions.length).toBeGreaterThan(0);
   });
 
   it('est déterministe : même graine, même évolution', () => {
@@ -57,7 +55,8 @@ describe('snapshot, reprise et migration', () => {
   });
 
   it('saute les ticks manqués : l’horloge est recalée, les expéditions gardent leur progression', () => {
-    const etat = avancer(creerMonde(2, p, ORIGINE), p, 6 * 1440);
+    const transport = paramsParDefaut();
+    const etat = avancer(creerMonde(2, transport, ORIGINE), transport, 1440);
     expect(etat.expeditions.length).toBeGreaterThan(0);
     const restants = etat.expeditions.map((e) => e.arrivee - etat.tick);
     const tick = etat.tick;
@@ -81,7 +80,7 @@ describe('snapshot, reprise et migration', () => {
     expect(() => migrer({ version: 1 }, {}, 3)).toThrow(/aucune migration/);
     expect(() => migrer({ version: 9 }, migrations, 3)).toThrow(/plus récente/);
     expect(() => migrer({}, migrations, 3)).toThrow(/version/);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
   });
 
   it('migre un snapshot du schéma 1 vers l’état des joueurs', () => {

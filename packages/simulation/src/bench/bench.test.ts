@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { paramsParDefaut } from '../params.js';
+import { paramsSansTransport } from '../params.js';
 import { lancerBanc } from './lancer.js';
 import { evaluer, rapportMarkdown } from './rapport.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 
 describe('banc d’essai', () => {
   it('simule, produit des métriques et un rapport Markdown en français', () => {

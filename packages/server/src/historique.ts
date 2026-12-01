@@ -1,4 +1,5 @@
 import type { Etat, Params } from '@magnatte/simulation';
+import { expeditionsSimulees } from './transporteurs.js';
 import { TICKS_PAR_JOUR, estVille } from '@magnatte/simulation';
 import { transaction, type Base } from './db.js';
 import { journaliser } from './journal.js';
@@ -98,9 +99,7 @@ export class Historique {
 
   /** Flux des transporteurs simulés : chaque nouvelle expédition est agrégée par jour, couple de villes et liaison. */
   private noterExpeditions(etat: Etat): void {
-    const nouvelles = etat.expeditions.filter(
-      (e) => e.id > this.dernierIdExpedition && e.vehicule === null,
-    );
+    const nouvelles = expeditionsSimulees(etat).filter((e) => e.id > this.dernierIdExpedition);
     this.dernierIdExpedition = Math.max(this.dernierIdExpedition, etat.prochainIdExpedition - 1);
     if (nouvelles.length === 0) return;
     transaction(this.db, () => {

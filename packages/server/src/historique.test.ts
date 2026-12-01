@@ -5,6 +5,7 @@ import {
   cloner,
   creerMonde,
   paramsParDefaut,
+  paramsSansTransport,
   step,
   type Etat,
 } from '@magnatte/simulation';
@@ -23,7 +24,7 @@ import {
   ville,
 } from './statistiques.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 let db: Base;
 let reglages: { periode: number; seuil: number; retention: number };
 let h: Historique;
@@ -135,8 +136,8 @@ describe('historique : reprise et nouvelle partie', () => {
 
 describe('historique : flux et statistiques', () => {
   it('agrège les flux des transporteurs simulés, sans jamais y mêler les véhicules des joueurs', () => {
-    const etat = creerMonde(1, p, 0);
-    avancer(etat, 6 * TICKS_PAR_JOUR);
+    const etat = creerMonde(1, paramsParDefaut(), 0);
+    avancer(etat, 2 * TICKS_PAR_JOUR);
     const total = db.prepare('SELECT sum(quantite) AS q, sum(nb) AS n FROM hist_flux').get() as {
       q: number;
       n: number;

@@ -1,6 +1,7 @@
 import { BIENS, type TypeVille } from '@magnatte/shared';
 import { recalculerReferences } from './economie.js';
 import { fonderEntreprisesInitiales } from './entreprises.js';
+import { carburantAttendu, flotteInitiale } from './flotte.js';
 import { fonderNegociantsInitiaux } from './negociants.js';
 import { nouveauMarche, stockCible } from './marche.js';
 import type { Params } from './params.js';
@@ -30,14 +31,19 @@ export function habitants(s: Etat, lieu: number): number {
   return s.populations[lieu].habitants;
 }
 
-/** Production quotidienne nécessaire pour chaque bien (demande des ménages + intrants des recettes). */
+/**
+ * Production quotidienne nécessaire pour chaque bien : demande des ménages, carburant brûlé par les véhicules
+ * (`carburantVehicules`, par jour) et intrants des recettes remontés jusqu'aux matières premières.
+ */
 export function productionStructurelle(
   carte: Carte,
   p: Params,
   populations?: readonly Population[],
+  carburantVehicules = 0,
 ): number[] {
   const g = p.biens.length;
   const besoin = new Array<number>(g).fill(0);
+  besoin[p.carburant] = carburantVehicules;
   for (const l of carte.lieux) {
     for (let b = 0; b < g; b++)
       besoin[b] =
@@ -89,6 +95,16 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     choisis.forEach((l, i) => ajouter(l.id, bien, poids[i] / somme));
   });
 
+  // La flotte initiale est dimensionnée sur la demande de transport ; le carburant qu'elle brûle s'ajoute à la
+  // demande structurelle (carburant, puis pétrole), donc à la capacité des sites concernés.
+  const flotte = flotteInitiale(carte, p, sites, (lieu) =>
+    populationInitiale(carte.lieux[lieu], p),
+  );
+  const avec = productionStructurelle(carte, p, undefined, carburantAttendu(p, flotte));
+  for (const site of sites) {
+    if (besoin[site.bien] > 0) site.capacite *= avec[site.bien] / besoin[site.bien];
+  }
+
   // Marchés : stock initial = stock cible (référence structurelle), prix de base.
   const marches = [];
   for (let i = 0; i < carte.lieux.length; i++) {
@@ -112,6 +128,7 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     personnes: [],
     prochainIdPersonne: 1,
     prochainIdProducteur: 1,
+    tensions: zeros(),
     expeditions: [],
     prochainIdExpedition: 1,
     prochaineArrivee: AUCUNE_ARRIVEE,
@@ -128,7 +145,6 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     prochainIdEvenement: 1,
     prochainIdSociete: 1,
     prochainIdVehicule: 1,
-    flotteEnRoute: { route: 0, mer: 0, air: 0 },
     chargeLiaisons: new Array<number>(carte.liaisons.length).fill(0),
     bilan: {
       initial: zeros(),
@@ -141,19 +157,17 @@ export function creerMonde(graine: number, p: Params, origineMs: number): Etat {
     compteurs: {
       faillitesEntreprises: 0,
       creationsEntreprises: 0,
-      creationsDemande: 0,
       creationsNegociants: 0,
       faillitesNegociants: 0,
       voyagesNegociants: 0,
       ordresBloquesNegociants: 0,
       ...COMPTEURS_DIAGNOSTIC_NEGOCIANTS,
       expeditionsCreees: 0,
-      refusFlotte: 0,
       refusLiaison: 0,
     },
   };
   fonderEntreprisesInitiales(etat, p, rng, sites);
-  if (p.negociants.actifs) fonderNegociantsInitiaux(etat, p, rng);
+  fonderNegociantsInitiaux(etat, p, rng, flotte);
   recalculerReferences(etat, p);
   for (let i = 0; i < etat.marches.length; i++) {
     const m = etat.marches[i];

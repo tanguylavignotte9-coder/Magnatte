@@ -3,13 +3,13 @@ import { INDEX_BIENS } from '@magnatte/shared';
 import { appliquerCommande, type Action, type ResultatCommande } from './commandes.js';
 import { creerMonde, estVille, VERSION_SCHEMA } from './init.js';
 import { verifierInvariants } from './invariants.js';
-import { paramsParDefaut } from './params.js';
+import { paramsSansTransport } from './params.js';
 import { indexTrajet, trajetsDe } from './routes.js';
 import { creerSociete, valeurNette } from './societes.js';
 import { avancer } from './step.js';
 import { TICKS_PAR_JOUR, type Etat, type Societe } from './types.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 const g = p.biens.length;
 const COMPTE = 1;
 const BLE = INDEX_BIENS['ble'];

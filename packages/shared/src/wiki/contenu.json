@@ -80,7 +80,7 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Le reste du monde sert de garde-fou : sous le seuil de {{economie.seuil_import}}, il importe de la marchandise ; au-delà de {{economie.seuil_export}}, il rachète l’excédent. Entre les deux, le marché fluctue librement."
+          "texte": "Le reste du monde sert de garde-fou : au-dessus de {{economie.prix_import}} fois le prix de base, il importe de la marchandise ; sous {{economie.prix_export}} fois le prix de base, il rachète l’excédent. Entre les deux, le marché fluctue librement."
         },
         {
           "type": "paragraphe",
@@ -370,7 +370,7 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Une entreprise dont la trésorerie reste négative plus de {{entreprises.faillite_jours}} fait faillite : elle disparaît et son emplacement se libère. Un joueur peut y construire normalement ; sinon, chaque jour, un emplacement éligible dont la marge dépasse {{entreprises.creation_marge_min}} peut attirer une nouvelle entreprise (probabilité {{entreprises.creation_probabilite}} par jour, au plus {{entreprises.creation_plafond}} entreprises par emplacement et {{entreprises.creation_max_jour}} fondations par jour), avec un nouveau propriétaire et un capital de départ de {{entreprises.capital_jours}} de coûts. Quand la demande d’une ville n’est pas couverte, une entreprise peut aussi se fonder dans toute ville où ce bâtiment est autorisé : voir [[croissance-villes|la croissance des villes]]."
+          "texte": "Une entreprise dont la trésorerie reste négative plus de {{entreprises.faillite_jours}} fait faillite : elle disparaît et son emplacement se libère. Un joueur peut y construire normalement. De nouvelles entreprises se fondent selon une seule règle : quand la demande du monde pour un bien approche la capacité déjà décidée (plus de {{entreprises.entree_tension}}) et que son prix moyen dépasse {{entreprises.entree_prix}} le prix de base pendant {{entreprises.entree_duree_jours}}, une entreprise se fonde à l’emplacement éligible le plus rentable (au plus {{entreprises.creation_plafond}} entreprises par emplacement et {{entreprises.creation_max_jour}} fondation par jour), avec un nouveau propriétaire et un capital de départ de {{entreprises.capital_jours}} de coûts. Elle monte en charge pendant {{entreprises.montee_jours}} ; sa capacité cible compte dès la fondation, pour ne pas fonder deux fois pour le même manque. Voir [[croissance-villes|la croissance des villes]]."
         },
         {
           "type": "paragraphe",
@@ -398,11 +398,11 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Quand la demande locale reste non couverte pendant {{entreprises.demande_duree_jours}} (prix au-dessus de {{entreprises.demande_prix_multiple}} le prix de base, plus de {{entreprises.demande_part_import}} de la consommation importée du reste du monde, ou déficit structurel : la demande de référence dépasse l’offre installée), une entreprise simulée peut se fonder dans toute ville où le bâtiment est autorisé, avec une probabilité de {{entreprises.demande_probabilite}} par jour et au plus {{entreprises.demande_creation_max_jour}} fondations par jour pour le monde. Sa capacité de départ est de {{entreprises.demande_part_deficit}} du déficit local. Les sites de ressources, eux, ne se multiplient pas : leur capacité peut monter jusqu’à son plafond, ce qui borne naturellement la croissance."
+          "texte": "Quand la population d’une ville croît, la demande du monde monte. Si la capacité décidée ne suit pas, la tension et les prix montent : une entreprise simulée se fonde alors (voir la règle d’entrée des entreprises), dimensionnée sur le déficit restant et pas sur une fraction arbitraire. Les sites de ressources, eux, ne se multiplient pas dans la même ville : leur capacité peut monter jusqu’à son plafond, ce qui borne naturellement la croissance."
         },
         {
           "type": "paragraphe",
-          "texte": "Chaque ville compte au plus {{entreprises.demande_plafond_couple}} producteurs d’un même bien, et un nombre de sites proportionnel à sa population ({{entreprises.demande_plafond_ville}} par million d’habitants) ; aucun bien n’attire de nouvelle entreprise si les producteurs en place gagnent moins de {{entreprises.demande_marge_producteurs}} en moyenne."
+          "texte": "Chaque emplacement éligible accueille au plus {{entreprises.creation_plafond}} entreprises d’un même bien, et chaque fondation est au plus de {{entreprises.creation_taille}} fois la capacité d’un site moyen : un grand déficit se couvre en plusieurs jours, sans jamais être compté deux fois."
         },
         {
           "type": "paragraphe",
@@ -422,7 +422,7 @@
         },
         {
           "type": "paragraphe",
-          "texte": "À sa phase, un négociant regarde les prix et les stocks publics et choisit pour chaque véhicule libre l’affaire la plus rentable : le prix de destination, moins le prix d’origine, moins le coût du trajet, doit dépasser {{transport.marge_min}}. Il privilégie les marchés en déficit, en comptant les marchandises déjà en route pour ne pas se ruer à plusieurs sur le même manque, n’achète que le stock au-delà de {{transport.reserve_origine}} du stock cible, et seulement dans la limite de sa trésorerie."
+          "texte": "À sa phase, un négociant regarde les prix et les stocks publics et choisit pour chaque véhicule libre l’affaire la plus rentable : le prix de destination, moins le prix d’origine, moins le coût du trajet (carburant, entretien, usure, déplacement à vide jusqu’à l’origine), doit dépasser {{transport.marge_min}}. Il choisit la quantité qui rapporte le plus après l’effet de ses achats et de ses ventes sur les prix, valorise le retour chargé ({{transport.negociants_poids_retour}} de la meilleure affaire au départ de sa destination), compte les marchandises déjà en route et déjà réservées pour ne pas se ruer à plusieurs sur le même manque, n’achète que le stock au-delà de {{transport.reserve_origine}} du stock cible (un marché peut donc servir de relais), et seulement dans la limite de sa trésorerie."
         },
         {
           "type": "paragraphe",
@@ -430,7 +430,7 @@
         },
         {
           "type": "paragraphe",
-          "texte": "Un négociant à la trésorerie négative depuis plus de {{transport.negociants_faillite_jours}} fait faillite : ses véhicules quittent la flotte et sa cargaison est perdue. De nouveaux négociants se fondent quand des marchés restent en déficit et que la flotte est sous son plafond. Ils laissent des occasions aux joueurs : un négociant ne voit que ce que vous voyez."
+          "texte": "Un négociant à la trésorerie négative depuis plus de {{transport.negociants_faillite_jours}} fait faillite : ses véhicules quittent la flotte et sa cargaison est perdue. Il n’y a pas de flotte imposée : un négociant dont les véhicules rapportent plus que {{transport.negociants_rendement_entree}} du prix d’achat par jour en achète d’autres, un négociant qui rapporte moins que {{transport.negociants_rendement_sortie}} en revend et finit par fermer sans faillite, et de nouveaux négociants se fondent quand le rendement médian du secteur est élevé. La flotte de camions de départ est dimensionnée sur la quantité de marchandises à transporter et les distances. Ils laissent des occasions aux joueurs : un négociant ne voit que ce que vous voyez."
         }
       ]
     },

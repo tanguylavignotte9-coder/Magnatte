@@ -69,11 +69,6 @@ export interface Marche {
   satHier: number;
   couvHier: number;
   prixHier: number;
-  /** Jours de suite où la demande locale n'est pas couverte (prix haut, importations élevées ou déficit structurel). */
-  joursDeficit: number;
-  /** Cumuls d'importations et d'usage (ménages + intrants) à la fin de la veille, pour la part d'importation du jour. */
-  impRef: number;
-  usageRef: number;
 }
 
 /** Population d'une ville : état qui évolue lentement avec la satisfaction des besoins (zéros hors des villes). */
@@ -106,7 +101,9 @@ export interface Producteur {
   societe: number;
   lieu: number;
   bien: number;
+  /** Capacité actuelle (en montée en charge pour une entreprise fondée) et capacité cible décidée, qui compte dans la tension. */
   capacite: number;
+  capaciteCible: number;
   capaciteInitiale: number;
   /** Marge moyenne lissée. */
   marge: number;
@@ -150,11 +147,13 @@ export interface Compteurs {
   /** Entreprises simulées : faillites et fondations depuis la création du monde. */
   faillitesEntreprises: number;
   creationsEntreprises: number;
-  /** Entreprises fondées parce que la demande locale n'était pas couverte (hors emplacements de la génération). */
-  creationsDemande: number;
   /** Négociants : fondations, faillites, voyages décidés, listes d'ordres bloquées. */
   creationsNegociants: number;
   faillitesNegociants: number;
+  /** Négociants : fermetures propres (sans véhicule, rendement trop bas) et véhicules achetés ou revendus par la règle de flotte. */
+  sortiesNegociants: number;
+  vehiculesAchetesNegociants: number;
+  vehiculesRevendusNegociants: number;
   voyagesNegociants: number;
   ordresBloquesNegociants: number;
   /** Diagnostic des négociants : ventes (nombre, nombre à perte, pertes et gains cumulés), dépenses de carburant et d'entretien, cargaisons perdues en faillite, décisions de véhicules libres (dont sans affaire), réévaluations à l'arrivée. */
@@ -186,7 +185,6 @@ export interface Compteurs {
   faillProdProduitBas: number;
   faillProdAutre: number;
   expeditionsCreees: number;
-  refusFlotte: number;
   refusLiaison: number;
 }
 
@@ -203,6 +201,9 @@ export const COMPTEURS_DIAGNOSTIC_NEGOCIANTS = {
   negoSansAffaire: 0,
   negoReevaluations: 0,
   carburantVehicules: 0,
+  sortiesNegociants: 0,
+  vehiculesAchetesNegociants: 0,
+  vehiculesRevendusNegociants: 0,
   negoKmVide: 0,
   negoKmCharge: 0,
   negoMargeAttendue: 0,
@@ -264,6 +265,9 @@ export interface Societe {
   deficitDepuis: number | null;
   /** Dernières transactions, la plus récente en dernier. */
   historique: Transaction[];
+  /** Négociants : patrimoine d'exploitation de la veille et rendement lissé par véhicule et par jour (voir `bilanNegociant`). */
+  patrimoineVeille: number;
+  rendement: number;
 }
 
 /** Cargaison d'un véhicule : un seul bien à la fois. `cout` = total payé à l'achat. */
@@ -403,6 +407,8 @@ export interface Etat {
   personnes: Personne[];
   prochainIdPersonne: number;
   prochainIdProducteur: number;
+  /** Jours consécutifs de tension du monde sur chaque bien (demande structurelle près de la capacité décidée), un par bien. */
+  tensions: number[];
   expeditions: Expedition[];
   prochainIdExpedition: number;
   prochaineArrivee: number;
@@ -419,8 +425,6 @@ export interface Etat {
   prochainIdEntrepot: number;
   prochainIdBatiment: number;
   prochainIdEvenement: number;
-  /** Véhicules des transporteurs simulés actuellement en route. */
-  flotteEnRoute: Record<Mode, number>;
   /** Charge en transit sur chaque liaison. */
   chargeLiaisons: number[];
   bilan: Bilan;

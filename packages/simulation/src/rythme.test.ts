@@ -4,12 +4,12 @@ import { recalculerReferences } from './economie.js';
 import { creerMonde } from './init.js';
 import { verifierInvariants } from './invariants.js';
 import { fixerPrix, impactCamionMedian, stockCible, prixCible } from './marche.js';
-import { paramsParDefaut } from './params.js';
+import { paramsSansTransport } from './params.js';
 import { decalage, estSaPhase } from './phases.js';
 import { step } from './step.js';
 import { TICKS_PAR_JOUR, type Etat } from './types.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 
 describe('phases de décision étalées', () => {
   it('le décalage est déterministe, borné par la période et ne consomme aucun aléa', () => {

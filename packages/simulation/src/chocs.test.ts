@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { facteurChoc, tirerChocs } from './chocs.js';
 import { creerMonde } from './init.js';
-import { paramsParDefaut } from './params.js';
+import { paramsSansTransport } from './params.js';
 import { avancer } from './step.js';
 import { TICKS_PAR_JOUR } from './types.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 
 describe('chocs d’offre régionaux', () => {
   it('sont seedés : même graine, mêmes chocs ; annoncés à tous les joueurs', () => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { INDEX_BIENS } from '@magnatte/shared';
-import { creerMonde, fixerPrix, notifier, paramsParDefaut } from '@magnatte/simulation';
+import { creerMonde, fixerPrix, notifier, paramsSansTransport } from '@magnatte/simulation';
 import { ouvrirBase } from './db.js';
 import { Notifications } from './notifications.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 const BLE = INDEX_BIENS['ble'] as number;
 
 function creer(alertesMax = 2) {

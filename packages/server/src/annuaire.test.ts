@@ -64,7 +64,7 @@ describe('annuaire des entreprises', () => {
     expect(r.total).toBeGreaterThan(20);
     expect(r.entreprises.length).toBeLessThanOrEqual(50);
     for (const interdit of INTERDITS) expect(texte, interdit).not.toContain(`"${interdit}"`);
-    const simulee = r.entreprises.find((e) => e.genre === 'simule');
+    const simulee = r.entreprises.find((e) => e.genre === 'simule' && e.nbSites > 0);
     expect(simulee?.proprietaire).toMatch(/\S+ \S+/);
     expect(simulee?.secteurLibelle).toBeTruthy();
     expect(['petite', 'moyenne', 'grande', 'tres_grande']).toContain(simulee?.taille);

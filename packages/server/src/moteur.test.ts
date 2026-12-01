@@ -195,7 +195,11 @@ describe('journal des actions et reprise après crash', () => {
     t += 3_600_000; // une heure d'arrêt : ce temps n'est pas rattrapé
     const repris = creer(fichier);
     expect(JSON.stringify({ ...repris.etat, origineMs: 0 })).toBe(attendu);
-    expect(repris.etat.vehicules).toHaveLength(1);
+    expect(
+      repris.etat.vehicules.filter(
+        (v) => repris.etat.societes.find((x) => x.id === v.societe)?.genre === 'joueur',
+      ),
+    ).toHaveLength(1);
     expect(repris.invariants()).toEqual([]);
     // Le journal est nettoyé au snapshot suivant.
     repris.ecrireSnapshotMonde();

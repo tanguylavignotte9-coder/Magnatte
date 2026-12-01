@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "name": "Négociants actifs",
-  "values": {
-    "transport.negociants_actifs": 1,
-    "transport.marge_min": 10,
-    "transport.negociants_fonds_vehicule": 15000
-  }
-}

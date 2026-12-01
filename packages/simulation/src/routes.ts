@@ -201,4 +201,22 @@ export function coutsTrajets(carte: Carte, p: Params): CoutsTrajets {
   return neuf;
 }
 
+/**
+ * Distance (km) de chaque trajet direct d'un seul mode (un camion par la route, un cargo par la mer, un avion par l'air),
+ * mémorisée par carte ; NaN si le trajet est impossible ou multimodal. Même indice que `TableTrajets`.
+ */
+const cacheKm = new WeakMap<Carte, Float64Array>();
+export function kmDirects(carte: Carte): Float64Array {
+  const cache = cacheKm.get(carte);
+  if (cache !== undefined) return cache;
+  const mode = (i: number): Mode => MODES[i % 3];
+  const km = Float64Array.from(trajetsDe(carte).trajets, (t, i) =>
+    t === null || !t.troncons.every((x) => x.mode === mode(i))
+      ? Number.NaN
+      : t.troncons.reduce((s, x) => s + x.km, 0),
+  );
+  cacheKm.set(carte, km);
+  return km;
+}
+
 export { MODES };

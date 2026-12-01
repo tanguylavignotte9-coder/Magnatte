@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { BIENS, nomEntreprise, personneFictive } from '@magnatte/shared';
 import {
+  ajouterSite,
   decisionEntreprise,
   emplacementsEligibles,
-  faillite,
   fondationsDuJour,
 } from './entreprises.js';
+import { recalculerReferences } from './economie.js';
 import { creerMonde } from './init.js';
+import { fixerPrix } from './marche.js';
 import { verifierInvariants } from './invariants.js';
-import { paramsParDefaut, type Params } from './params.js';
+import { paramsSansTransport, type Params } from './params.js';
 import { avancer } from './step.js';
-import { TICKS_PAR_JOUR } from './types.js';
+import { TICKS_PAR_JOUR, type Etat } from './types.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 const avec = (modif: Partial<Params['entreprises']>): Params => ({
   ...p,
   entreprises: { ...p.entreprises, ...modif },
@@ -154,46 +156,87 @@ describe('trésorerie, investissement, faillite et remplacement', () => {
     expect(verifierInvariants(e, p)).toEqual([]);
   });
 
-  it('un emplacement libéré est repris par une nouvelle entreprise, dans le respect des plafonds', () => {
-    const q = avec({
-      creationProbabilite: 1,
-      creationMargeMin: -10,
-      creationMaxJour: 1,
-      creationPlafond: 1,
-    });
+  /** Crée une tension : la capacité décidée d'un bien tombe sous la demande, et son prix monte partout. */
+  const tendre = (e: Etat, q: Params, bien: number, prix = 2): void => {
+    for (const f of e.producteurs) if (f.bien === bien) f.capaciteCible = f.capacite *= 0.4;
+    for (const l of e.carte.lieux) fixerPrix(e, q, l.id, bien, prix);
+    recalculerReferences(e, q);
+  };
+  const bienProduit = (e: Etat): number => (e.producteurs[0] as { bien: number }).bien;
+
+  it('une fondation dimensionnée sur le déficit restant, en montée en charge, après la durée de tension', () => {
+    const q = avec({ entreeDuree: 2, creationMaxJour: 1, creationPlafond: 5 });
     const e = creerMonde(1, q, 0);
-    const x = e.societes.find((s) => s.genre === 'simule') as (typeof e.societes)[number];
-    const site = e.producteurs.find((f) => f.societe === x.id) as (typeof e.producteurs)[number];
-    const lieu = site.lieu;
-    const bien = site.bien;
-    faillite(e, x, q);
-    expect(e.producteurs.some((f) => f.lieu === lieu && f.bien === bien)).toBe(false);
+    const bien = bienProduit(e);
+    tendre(e, q, bien);
     const avant = e.societes.length;
     fondationsDuJour(e, q);
-    // Plafond global : une seule fondation par jour.
+    expect(e.societes.length).toBe(avant);
+    expect(e.tensions[bien]).toBe(1);
+    fondationsDuJour(e, q);
     expect(e.societes.length).toBe(avant + 1);
     expect(e.compteurs.creationsEntreprises).toBe(1);
-    // Aucun emplacement ne dépasse son plafond, tous restent éligibles.
-    const eligibles = new Set(emplacementsEligibles(e.carte).map((y) => `${y.lieu}/${y.bien}`));
-    const compte = new Map<string, number>();
-    for (const f of e.producteurs) {
-      expect(eligibles.has(`${f.lieu}/${f.bien}`)).toBe(true);
-      compte.set(`${f.lieu}/${f.bien}`, (compte.get(`${f.lieu}/${f.bien}`) ?? 0) + 1);
-    }
-    expect(Math.max(...compte.values())).toBeLessThanOrEqual(q.entreprises.creationPlafond);
-    const neuve = e.societes[e.societes.length - 1];
-    expect(neuve.tresorerie).toBeGreaterThan(0);
-    expect(neuve.personne).not.toBeNull();
+    expect(e.tensions[bien]).toBe(0);
+    const neuf = e.producteurs[e.producteurs.length - 1];
+    expect(neuf.bien).toBe(bien);
+    expect(neuf.capacite).toBeLessThan(neuf.capaciteCible);
+    expect(neuf.capacite).toBeCloseTo(neuf.capaciteCible / q.entreprises.monteeJours, 9);
+    expect(neuf.capaciteInitiale).toBe(neuf.capaciteCible);
+    expect(e.societes[e.societes.length - 1].tresorerie).toBeGreaterThan(0);
     expect(verifierInvariants(e, q)).toEqual([]);
   });
 
-  it('aucune fondation si la marge est insuffisante ou si la probabilité est nulle', () => {
-    const e = creerMonde(1, avec({ creationProbabilite: 0 }), 0);
+  it('la capacité décidée compte aussitôt : le même déficit n’est pas signalé à nouveau, jusqu’à ce que la tension revienne', () => {
+    const q = avec({ entreeDuree: 1, creationMaxJour: 3, creationPlafond: 9, creationTaille: 50 });
+    const e = creerMonde(1, q, 0);
+    const bien = bienProduit(e);
+    tendre(e, q, bien);
+    fondationsDuJour(e, q);
+    expect(e.compteurs.creationsEntreprises).toBe(1);
+    // Une fondation de grande taille couvre le déficit : plus de tension, donc pas de seconde fondation.
+    fondationsDuJour(e, q);
+    fondationsDuJour(e, q);
+    expect(e.compteurs.creationsEntreprises).toBe(1);
+  });
+
+  it('la montée en charge progresse chaque jour jusqu’à la capacité cible, sans investissement d’ici là', () => {
+    const q = avec({ entreeDuree: 1, creationMaxJour: 1, creationPlafond: 5, monteeJours: 4 });
+    const e = creerMonde(1, q, 0);
+    const bien = bienProduit(e);
+    tendre(e, q, bien);
+    fondationsDuJour(e, q);
+    const neuf = e.producteurs[e.producteurs.length - 1];
+    const societe = e.societes[e.societes.length - 1];
+    const cible = neuf.capaciteCible;
+    for (let jour = 1; jour <= 4; jour++) {
+      e.tick += TICKS_PAR_JOUR;
+      decisionEntreprise(e, q, societe);
+      expect(neuf.capaciteCible).toBe(cible);
+    }
+    expect(neuf.capacite).toBeCloseTo(cible, 9);
+  });
+
+  it('aucune fondation sans tension, ou sans prix élevé, ou à l’emplacement plafonné', () => {
+    const q = avec({ entreeDuree: 1, creationMaxJour: 5, creationPlafond: 1 });
+    const e = creerMonde(1, q, 0);
     const n = e.societes.length;
-    fondationsDuJour(e, avec({ creationProbabilite: 0 }));
+    fondationsDuJour(e, q);
     expect(e.societes.length).toBe(n);
-    fondationsDuJour(e, avec({ creationProbabilite: 1, creationMargeMin: 0.99 }));
+    const bien = bienProduit(e);
+    tendre(e, q, bien, 1);
+    fondationsDuJour(e, q);
     expect(e.societes.length).toBe(n);
+    tendre(e, q, bien, 3);
+    for (const x of emplacementsEligibles(e.carte).filter((y) => y.bien === bien)) {
+      if (!e.producteurs.some((f) => f.lieu === x.lieu && f.bien === bien)) {
+        const societe = e.societes.find((s) => s.genre === 'simule') as Etat['societes'][number];
+        ajouterSite(e, societe, x.lieu, bien, 1);
+      }
+    }
+    const avant = e.societes.length;
+    fondationsDuJour(e, q);
+    // Chaque emplacement éligible est déjà au plafond de 1 : rien à fonder.
+    expect(e.societes.length).toBe(avant);
   });
 
   it('quelques jours accélérés : le monde reste cohérent, les entreprises produisent et gardent un nom', () => {

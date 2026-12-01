@@ -24,12 +24,7 @@ export {
 export { salaireJour } from './actifs.js';
 export { trajetDirect, kmTrajet, positionFile } from './ordres.js';
 export { notifier } from './evenements.js';
-export {
-  creerExpedition,
-  annulerExpedition,
-  PROPRIETAIRE_PNJ,
-  type DemandeExpedition,
-} from './transport.js';
+export { creerExpedition, annulerExpedition, type DemandeExpedition } from './transport.js';
 export * from './snapshot.js';
 export { verifierInvariants } from './invariants.js';
 export * from './bench/metriques.js';

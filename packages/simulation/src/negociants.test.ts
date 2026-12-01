@@ -10,11 +10,11 @@ import {
   repartirFlotte,
 } from './negociants.js';
 import { paramsParDefaut, type Params } from './params.js';
+import { flotteInitiale } from './flotte.js';
 import { avancer, step } from './step.js';
 import { TICKS_PAR_JOUR, type Etat, type Societe } from './types.js';
 
-const base = paramsParDefaut();
-const p: Params = { ...base, negociants: { ...base.negociants, actifs: true } };
+const p: Params = paramsParDefaut();
 
 const negociants = (e: Etat): Societe[] =>
   e.societes.filter((x) => x.secteur === 'transport' && x.etat === 'active');
@@ -40,16 +40,18 @@ describe('répartition de la flotte entre négociants', () => {
 describe('négociants-transporteurs à la création du monde', () => {
   const e = creerMonde(1, p, 0);
 
-  it('possèdent de vrais véhicules du même modèle que les joueurs, flotte nominale conservée', () => {
+  it('possèdent de vrais véhicules du même modèle que les joueurs ; les camions sont dimensionnés sur la demande de transport', () => {
     const n = negociants(e);
     expect(n).toHaveLength(p.negociants.nombre);
-    for (const mode of ['route', 'mer', 'air'] as const) {
-      const total = e.vehicules.filter((v) => v.mode === mode).length;
-      expect(total).toBe(Math.round(p.flotte[mode]));
-    }
+    const parMode = (mode: 'route' | 'mer' | 'air'): number =>
+      e.vehicules.filter((v) => v.mode === mode).length;
+    expect(parMode('mer')).toBe(Math.round(p.flotte.mer));
+    expect(parMode('air')).toBe(Math.round(p.flotte.air));
+    expect(parMode('route')).toBeGreaterThan(50);
+    expect(parMode('route')).not.toBe(600);
     expect(e.vehicules.every((v) => v.acquisition === 'achat')).toBe(true);
     const tailles = n.map((x) => vehiculesDe(e, x).length);
-    expect(Math.min(...tailles)).toBe(1);
+    expect(Math.min(...tailles)).toBeGreaterThanOrEqual(1);
     expect(Math.max(...tailles)).toBeGreaterThan(30);
     for (const x of n) {
       expect(x.personne).not.toBeNull();
@@ -59,10 +61,23 @@ describe('négociants-transporteurs à la création du monde', () => {
     expect(verifierInvariants(e, p)).toEqual([]);
   });
 
-  it('l’ancien répartiteur central est désactivable : sans négociants, aucun véhicule simulé', () => {
-    const ancien = creerMonde(1, { ...p, negociants: { ...p.negociants, actifs: false } }, 0);
-    expect(ancien.vehicules).toHaveLength(0);
-    expect(negociants(ancien)).toHaveLength(0);
+  it('la flotte de camions suit le travail de transport : plus d’utilisation attendue, moins de camions ; le carburant des véhicules est compté dans la production', () => {
+    const sites = e.producteurs.map((f) => ({
+      lieu: f.lieu,
+      bien: f.bien,
+      capacite: f.capaciteInitiale,
+    }));
+    const habitants = (lieu: number): number => e.populations[lieu].initiale;
+    const normale = flotteInitiale(e.carte, p, sites, habitants);
+    const rapide = flotteInitiale(e.carte, { ...p, utilisationAttendue: 1 }, sites, habitants);
+    expect(rapide.route).toBeLessThan(normale.route);
+    expect(normale.route).toBeGreaterThan(50);
+    const sans = creerMonde(1, { ...p, consoCarburant: { route: 0, mer: 0, air: 0 } }, 0);
+    const capaciteCarburant = (m: Etat): number =>
+      m.producteurs
+        .filter((f) => f.bien === p.carburant)
+        .reduce((t, f) => t + f.capaciteInitiale, 0);
+    expect(capaciteCarburant(e)).toBeGreaterThan(capaciteCarburant(sans) * 1.2);
   });
 });
 
@@ -86,6 +101,8 @@ function scenario(e: Etat): {
       l.type !== 'mine' &&
       ['ville', 'grande_ville', 'megalopole'].includes(l.type),
   )?.id as number;
+  // Un seul véhicule pour ce négociant : la décision à tester est la sienne.
+  e.vehicules = e.vehicules.filter((v) => v.societe !== societe.id || v.id === camion.id);
   const bien = p.biens.findIndex((b) => b.id === 'pain');
   fixerPrix(e, p, origine, bien, 0.6);
   fixerPrix(e, p, dest, bien, 2);
@@ -183,17 +200,17 @@ describe('anticipation, marge, engagement et réévaluation', () => {
     const m = e.marches[dest * g + bien];
     const deficit = (stockCible(m, p) - m.stock) * p.partComblee;
     decisionNegociant(e, p, societe);
-    const apres1 = enRouteVers(e, p)[dest * g + bien];
+    const apres1 = enRouteVers(e, p).enRoute[dest * g + bien];
     expect(apres1).toBeGreaterThan(0);
     decisionNegociant(e, p, autre);
-    const apres2 = enRouteVers(e, p)[dest * g + bien];
+    const apres2 = enRouteVers(e, p).enRoute[dest * g + bien];
     expect(apres2).toBeLessThanOrEqual(deficit + 0.05);
     expect(apres2).toBeGreaterThanOrEqual(apres1);
   });
 
   it('les achats programmés (ordres acheter puis aller) comptent comme marchandises en route', () => {
     const e = creerMonde(1, p, 0);
-    const { dest, bien } = scenario(e);
+    const { dest, origine, bien } = scenario(e);
     const g = p.biens.length;
     const v = e.vehicules[0];
     v.cargaison = null;
@@ -204,7 +221,16 @@ describe('anticipation, marge, engagement et réévaluation', () => {
       { type: 'acheter', bien, quantite: 7 },
       { type: 'aller', destination: dest },
     ];
-    expect(enRouteVers(e, p)[dest * g + bien]).toBeCloseTo(7, 9);
+    expect(enRouteVers(e, p).enRoute[dest * g + bien]).toBeCloseTo(7, 9);
+    // Un véhicule qui doit d'abord rejoindre l'origine réserve aussi la marchandise à charger.
+    v.ordres = [
+      { type: 'aller', destination: origine },
+      { type: 'acheter', bien, quantite: 5 },
+      { type: 'aller', destination: dest },
+    ];
+    const { enRoute, preleve } = enRouteVers(e, p);
+    expect(preleve[origine * g + bien]).toBeCloseTo(5, 9);
+    expect(enRoute[dest * g + bien]).toBeCloseTo(5, 9);
   });
 
   it('n’achète que si la marge attendue dépasse la marge minimale', () => {
@@ -286,12 +312,14 @@ describe('faillite et fondation des négociants', () => {
     const x = negociants(e)[0];
     const flotte = vehiculesDe(e, x).length;
     const total = e.vehicules.length;
+    // Flotte figée (croissance quotidienne nulle) : ni achat ni revente de véhicule, seule la trésorerie compte.
+    const q: Params = { ...p, negociants: { ...p.negociants, croissanceJour: 0 } };
     x.tresorerie = -1000;
-    bilanNegociant(e, p, x);
+    bilanNegociant(e, q, x);
     expect(x.etat).toBe('active');
     e.tick += p.negociants.faillite + 1;
     x.tresorerie = -1000;
-    bilanNegociant(e, p, x);
+    bilanNegociant(e, q, x);
     expect(x.etat).toBe('faillite');
     expect(e.vehicules).toHaveLength(total - flotte);
     expect(e.compteurs.faillitesNegociants).toBe(1);
@@ -299,52 +327,86 @@ describe('faillite et fondation des négociants', () => {
     expect(verifierInvariants(e, p)).toEqual([]);
   });
 
-  it('de nouveaux négociants se fondent si les déficits dépassent le seuil et la flotte est sous son plafond', () => {
+  /** Rend un négociant mûr, avec un rendement donné et une grosse trésorerie. */
+  const murir = (e: Etat, x: Societe, rendement: number): void => {
+    x.creeTick = -2 * p.negociants.maturite;
+    x.rendement = rendement;
+    x.patrimoineVeille = 0;
+    x.tresorerie = 5_000_000;
+  };
+
+  it('un négociant dont les véhicules rapportent beaucoup en achète, dans la limite de sa croissance quotidienne', () => {
+    const e = creerMonde(1, p, 0);
+    const x = negociants(e).find((y) => vehiculesDe(e, y).length >= 10) as Societe;
+    const avant = vehiculesDe(e, x).length;
+    const q: Params = { ...p, negociants: { ...p.negociants, croissanceJour: 0.2 } };
+    murir(e, x, 0.5 * q.vehicule.route.prixAchat);
+    bilanNegociant(e, q, x);
+    const apres = vehiculesDe(e, x).length;
+    expect(apres).toBeGreaterThan(avant);
+    expect(apres - avant).toBeLessThanOrEqual(Math.ceil(0.2 * avant));
+    expect(e.compteurs.vehiculesAchetesNegociants).toBe(apres - avant);
+    expect(verifierInvariants(e, q)).toEqual([]);
+  });
+
+  it('un négociant trop jeune n’achète ni ne revend', () => {
+    const e = creerMonde(1, p, 0);
+    const x = negociants(e)[0];
+    const avant = vehiculesDe(e, x).length;
+    x.rendement = 0.5 * p.vehicule.route.prixAchat;
+    x.patrimoineVeille = 0;
+    bilanNegociant(e, p, x);
+    expect(vehiculesDe(e, x)).toHaveLength(avant);
+    x.rendement = -1000;
+    bilanNegociant(e, p, x);
+    expect(vehiculesDe(e, x)).toHaveLength(avant);
+  });
+
+  it('un négociant dont le rendement passe sous le seuil de sortie revend ses véhicules inutilisés puis ferme proprement', () => {
+    const e = creerMonde(1, p, 0);
+    const x = negociants(e).reduce((petit, y) =>
+      vehiculesDe(e, y).length < vehiculesDe(e, petit).length ? y : petit,
+    );
+    const n = vehiculesDe(e, x).length;
+    const total = e.vehicules.length;
+    murir(e, x, -500);
+    const q: Params = { ...p, negociants: { ...p.negociants, croissanceJour: 1 } };
+    bilanNegociant(e, q, x);
+    expect(x.etat).toBe('faillite');
+    expect(e.vehicules).toHaveLength(total - n);
+    expect(e.compteurs.sortiesNegociants).toBe(1);
+    expect(e.compteurs.faillitesNegociants).toBe(0);
+    expect(e.compteurs.faillitesEntreprises).toBe(0);
+    expect(e.compteurs.vehiculesRevendusNegociants).toBe(n);
+    expect(verifierInvariants(e, p)).toEqual([]);
+  });
+
+  it('un véhicule en route n’est pas revendu : le négociant attend son arrivée', () => {
+    const e = creerMonde(1, p, 0);
+    const { societe } = scenario(e);
+    decisionNegociant(e, p, societe);
+    expect(vehiculesDe(e, societe)[0].expedition).not.toBeNull();
+    murir(e, societe, -500);
+    bilanNegociant(e, { ...p, negociants: { ...p.negociants, croissanceJour: 1 } }, societe);
+    expect(vehiculesDe(e, societe)).toHaveLength(1);
+    expect(societe.etat).toBe('active');
+  });
+
+  it('de nouveaux négociants se fondent quand le rendement médian du secteur dépasse le seuil d’entrée', () => {
     const e = creerMonde(1, p, 0);
     const q: Params = {
       ...p,
-      negociants: { ...p.negociants, creationProbabilite: 1, creationSeuil: 0, creationMaxJour: 2 },
+      negociants: { ...p.negociants, creationProbabilite: 1, creationMaxJour: 2 },
     };
-    // Flotte au plafond : rien.
-    fondationsNegociants(e, { ...q, negociants: { ...q.negociants, flottePlafond: 1 } });
+    for (const x of negociants(e)) murir(e, x, 0.0005 * q.vehicule.route.prixAchat);
+    fondationsNegociants(e, q);
     expect(e.compteurs.creationsNegociants).toBe(0);
-    // On retire un négociant : la flotte repasse sous le plafond et un déficit existe.
-    const plafond = { ...q, negociants: { ...q.negociants, flottePlafond: 10 } };
-    const g = p.biens.length;
-    e.marches[0 * g + 0].stock = 0;
-    const ville = e.carte.lieux.findIndex((l) => l.type === 'ville');
-    for (let b = 0; b < g; b++) if (p.biens[b].panier > 0) e.marches[ville * g + b].stock = 0;
+    for (const x of negociants(e)) x.rendement = 0.5 * q.vehicule.route.prixAchat;
     const avant = e.vehicules.length;
-    fondationsNegociants(e, plafond);
+    fondationsNegociants(e, q);
     expect(e.compteurs.creationsNegociants).toBeGreaterThan(0);
     expect(e.compteurs.creationsNegociants).toBeLessThanOrEqual(2);
     expect(e.vehicules.length).toBeGreaterThan(avant);
-  });
-
-  it('remplace les faillites : sous le seuil de flotte, une fondation a lieu même sans déficit visible', () => {
-    const e = creerMonde(1, p, 0);
-    const q: Params = {
-      ...p,
-      negociants: {
-        ...p.negociants,
-        creationProbabilite: 1,
-        creationSeuil: 1,
-        creationMaxJour: 1,
-        flotteSeuil: 0.9,
-      },
-    };
-    fondationsNegociants(e, q);
-    expect(e.compteurs.creationsNegociants).toBe(0);
-    for (const x of negociants(e).slice(0, 15)) {
-      x.tresorerie = -1;
-      x.deficitDepuis = 0;
-      e.tick = q.negociants.faillite + 1;
-      bilanNegociant(e, q, x);
-    }
-    const flotteNominale = p.flotte.route + p.flotte.mer + p.flotte.air;
-    expect(e.vehicules.length).toBeLessThan(flotteNominale * 0.9);
-    fondationsNegociants(e, q);
-    expect(e.compteurs.creationsNegociants).toBe(1);
   });
 });
 
@@ -359,10 +421,7 @@ describe('simulation courte avec négociants', () => {
       expect(e.compteurs.voyagesNegociants).toBeGreaterThan(50);
       expect(e.vehicules.some((v) => v.cargaison !== null)).toBe(true);
       expect(verifierInvariants(e, p)).toEqual([]);
-      const flotte = e.vehicules.length;
-      expect(flotte).toBeGreaterThanOrEqual(
-        Math.round(p.flotte.route + p.flotte.mer + p.flotte.air) - 5,
-      );
+      expect(e.vehicules.length).toBeGreaterThan(100);
       const importe = e.bilan.importe.reduce((a, b) => a + b, 0);
       const consomme = e.bilan.consommeMenages.reduce((a, b) => a + b, 0);
       expect(importe).toBeLessThan(consomme * 0.2);
@@ -453,5 +512,45 @@ describe('migration du schéma 7 vers 8', () => {
     expect(m.compteurs.voyagesNegociants).toBe(12);
     expect(m.compteurs.negoVentes).toBe(0);
     expect(m.compteurs.negoReevaluations).toBe(0);
+  });
+});
+
+describe('migration du schéma 9 vers 10', () => {
+  it('ajoute les compteurs de diagnostic, le rendement des négociants, la capacité cible et les tensions, retire le suivi de la demande non couverte', async () => {
+    const { migrer, MIGRATIONS, serialiser } = await import('./snapshot.js');
+    const e = creerMonde(1, p, 0);
+    const brut = JSON.parse(serialiser(e)) as {
+      version: number;
+      tensions?: unknown;
+      marches: Record<string, unknown>[];
+      producteurs: Record<string, unknown>[];
+      societes: Record<string, unknown>[];
+      compteurs: Record<string, number>;
+    };
+    brut.version = 9;
+    delete brut.tensions;
+    brut.marches = brut.marches.map((m) => ({ ...m, joursDeficit: 3, impRef: 1, usageRef: 2 }));
+    brut.producteurs = brut.producteurs.map((f) => {
+      const reste = { ...f };
+      delete reste['capaciteCible'];
+      return reste;
+    });
+    brut.societes = brut.societes.map((x) => {
+      const reste = { ...x };
+      delete reste['rendement'];
+      delete reste['patrimoineVeille'];
+      return reste;
+    });
+    delete brut.compteurs['carburantVehicules'];
+    brut.compteurs['creationsDemande'] = 4;
+    const m = migrer(brut, MIGRATIONS, 10) as unknown as Etat;
+    expect(m.version).toBe(10);
+    expect(m.tensions).toEqual(new Array(p.biens.length).fill(0));
+    expect(m.producteurs[0].capaciteCible).toBe(m.producteurs[0].capacite);
+    expect(m.societes[0].rendement).toBe(0);
+    expect(m.societes[0].patrimoineVeille).toBe(0);
+    expect(m.compteurs.carburantVehicules).toBe(0);
+    expect('creationsDemande' in m.compteurs).toBe(false);
+    expect('joursDeficit' in m.marches[0]).toBe(false);
   });
 });

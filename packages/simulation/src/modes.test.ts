@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { INDEX_BIENS } from '@magnatte/shared';
 import { coutRendu, type Envoi } from './modes.js';
-import { paramsParDefaut } from './params.js';
+import { paramsSansTransport } from './params.js';
 import type { Mode } from './types.js';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 const MODES: Mode[] = ['route', 'mer', 'air'];
 const prixCarburant = (p.biens[p.carburant] as { prixBase: number }).prixBase;
 

@@ -1,4 +1,4 @@
-# Notes d'équilibrage (dernière mise à jour : prompt 8)
+# Notes d'équilibrage (dernière mise à jour : prompt 9)
 
 Une session de simulation (moins de 15 minutes de temps réel, banc d'essai de quelques secondes) : 5 graines × 365 jours, critères larges tous respectés (40/40). L'équilibrage est volontairement grossier.
 
@@ -115,3 +115,28 @@ Lot 1 : 3 graines × 90 jours avec les taux de croissance et de déclin multipli
 - **Écart d'arbitrage des marchés épais** : 95e centile de 416 à 451 % avec l'ancien répartiteur (critère 300 %) : donnée de l'étape 1, non causée par la croissance (voir étape 1).
 
 **Décision.** Coupe-circuit **désactivé par défaut** (`population.croissance_active` = 0) : le monde livré est celui d'avant la croissance. Pour essayer : admin, catégorie Population, mettre « Croissance des villes (coupe-circuit) » à 1, ou charger le preset « Croissance des villes » ; lire la page « Populations » des analyses et la fiche de chaque ville ; remettre 0 coupe tout aussitôt (population figée à sa valeur du moment, fondations par la demande suspendues). Pour essayer vite : `npm run bench -- --var population.croissance_active=1 --acceleration-croissance 4 --jours 90`.
+
+## Prompt 9 : refonte des IA économiques (45 minutes de simulation autorisées, 43,3 consommées)
+
+Le diagnostic complet, avec les chiffres du laboratoire, est dans `docs/analyse-ia-economique.md` ; les décisions de reconstruction dans `docs/decisions/026` à `030`. Consommation du budget de simulation (temps réel mesuré commande par commande) : laboratoire et micro-scénarios 15,6 minutes (diagnostics H1 à H9, réglages de la reconstruction), validation V1 7,6 minutes (3 graines × 90 jours, croissance ×4, avant les derniers réglages), V2 11,0 minutes (3 graines × 90 jours, croissance ×4, état final du code) et V3 9,2 minutes (contrôle sans croissance), soit **43,3 minutes**. Chaque commande est restée sous le plafond de 15 minutes. Les tests de CI ne comptent pas.
+
+### Ce qui marche (V2 et V3, 3 graines × 90 jours)
+
+- Aucune famine, aucun prix hors bornes, aucun bien introuvable, volatilité de 2,9 à 3,1 %, camion plein de 1,4 à 1,6 %, prix du carburant médian de 1,2 × avec moins de 1 % des jours près du plafond, carburant importé à 0,1 à 0,4 % de sa consommation sur 4 des 6 runs (5 % et 9 % sur la graine 1 : la raffinerie unique de sa masse terrestre y a fait faillite).
+- **Prix collés aux bornes** : marchés ordinaires de 0,4 % à 5,4 % cumulés (5 % : une graine à 5,4 % en V2), marchés minces sous 1 %, sites de ressources sous 2 % : avant, 24 à 36 % des jours-marchés ordinaires.
+- **Négociants** : aucune faillite sur 3 graines (de 0 à 6 petits négociants fermés par la règle de sortie), **aucun cycle faillites / fondations** (0,000 fondation par semaine et par véhicule de départ sur la seconde moitié, corrélation fondations-faillites entre −0,4 et 0,3), rentabilité médiane positive sur toutes les graines (6 à 18 % en V2 et V3, 43 à 62 % avant les seuils d'entrée relevés), kilomètres à vide de 32 à 40 % (66 % avant), écart d'arbitrage exploitable médian de 17 à 19 % (143 % avant). Bilan des runs : 17, 21 et 19 critères sur 23 en V2 (3 graines), 17, 18 et 16 sur 20 en V3.
+- **Croissance des villes (V2, accélération ×4, 90 jours)** : croissance annuelle équivalente de 14 à 20 % en moyenne, aucune ville hors bornes ni aux bornes, aucune famine, 13 à 23 fondations pour 14 à 19 % de population en plus (contre 55 à 63 avant). **Le critère « pas d'explosion du nombre d'entreprises » passe, mais pour une mauvaise raison** : le nombre d'entreprises de production baisse (50 → 33 à 44, ×0,66 à ×0,90) parce que les faillites (22 à 31) dépassent les fondations.
+
+### Ce qui ne passe pas
+
+- **Faillites de producteurs : 22 à 31 en 90 jours (35 à 49 % des entreprises), avec ou sans croissance** (V3 = sans croissance : 25 à 31). Causes apparentes : « produit bradé » (15 à 22) puis « intrants chers » (7 à 10), jamais « intrants rares » (avant : 16 sur 19). Interprétation d'après le diagnostic : avec un transport qui fonctionne, la surcapacité initiale (`production.marge_capacite` 1,3, plus le carburant des véhicules) fait baisser les prix de vente au niveau d'exportation du reste du monde (0,35 ×) ; les producteurs perdent de l'argent et font faillite (14 jours de trésorerie négative) avant d'avoir réduit leur capacité (1 % par jour). La conséquence : certains biens (farine, pain, sable, coton, ciment) sont importés de 4 à 26 % (reste du monde au-dessus de 3 %, critère 3 %). Pistes, non essayées faute de budget : `production.marge_capacite` (1,3 → 1,1), `production.taux_desinvestissement` (1 → 3 %/jour), `entreprises.faillite_jours` (14 → 30), `economie.prix_export` (0,35 → 0,5).
+- **Flotte des négociants non stabilisée sur une graine** : passe de 1 125 camions au départ à environ 1 700 au jour 55, puis redescend à 1 200–1 300 (variation de 29,9 % sur le dernier tiers en V2 et de 29,1 % en V3, graine 1) : une oscillation lente, sans faillites ni fondations en continu, mais pas encore un équilibre. Variables : `transport.negociants_rendement_entree` (1 %/jour), `_sortie` (0,5), `_croissance_jour` (2 %), `_lissage_jours` (14).
+- **Camions à l'arrêt** : 62 à 81 % du temps (critère 75 %, 4 runs sur 6 au-dessus) ; la flotte est plus grande que ce que le marché occupe, l'entrée est bornée par le rendement et non par l'utilisation.
+- **Écart d'arbitrage exploitable** : médiane de 17 à 19 %, 95e centile de moins de 100 à 149 % (critère 100 %, 5 runs sur 6 au-dessus) : bornes larges à discuter plutôt que cause grave.
+- **Importations** : 0,7 à 6,3 % de la consommation (critère 3 %, 3 runs sur 6 au-dessus), conséquence des faillites de producteurs ci-dessus.
+
+### État livré
+
+- **Négociants : toujours actifs** (il n'y a plus d'ancien répartiteur : code, variables `transport.negociants_actifs`, `transport.periode_dispatch`, `transport.flotte_route`, preset « Négociants actifs » supprimés). Les critères de transport (cycle, faillites, rentabilité, kilomètres à vide, bornes de prix, carburant) sont atteints ; l'oscillation lente de la flotte et la surcapacité sont documentées ci-dessus.
+- **Croissance des villes : toujours désactivée par défaut** (`population.croissance_active` = 0). Ses critères propres (villes aux bornes, famine, croissance lente) passent sur 3 graines, mais le critère du nombre d'entreprises ne passe que parce que les producteurs font faillite (indépendamment de la croissance, V3), donc il ne prouve rien : à activer depuis l'admin ou avec le preset « Croissance des villes » une fois les producteurs réglés.
+- **Reste à nettoyer (hors périmètre)** : le résumé des flux « PNJ » du serveur et de l'historique compte désormais les expéditions chargées des négociants (véhicules réels) ; les noms de variables et de tables (`hist_flux`, `fluxPnj`) gardent l'ancien vocabulaire.

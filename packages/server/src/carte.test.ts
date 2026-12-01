@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { distanceEau, estSurTerre, genererGeographie, type LieuPublic } from '@magnatte/shared';
-import { creerMonde, paramsParDefaut } from '@magnatte/simulation';
+import { creerMonde, paramsSansTransport } from '@magnatte/simulation';
 
-const p = paramsParDefaut();
+const p = paramsSansTransport();
 
 describe('géographie sur les vrais mondes générés', () => {
   it('contient tous les lieux sur la terre et tous les ports sur la côte, déterministe', () => {

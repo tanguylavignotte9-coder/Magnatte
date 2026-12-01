@@ -421,7 +421,6 @@ describe('variables, presets et actions admin', () => {
       'Croissance des villes',
       'Économie calme',
       'Économie tendue',
-      'Négociants actifs',
     ]);
     await admin.appel('POST', '/api/admin/variables/modifier', {
       id: 'economie.prix_max',

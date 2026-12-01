@@ -1,5 +1,7 @@
 # 022 – Politique des négociants (stabilisation)
 
+> **Remplacée en partie par le prompt 9** (décisions 026 à 030) : voir `docs/analyse-ia-economique.md`.
+
 **Problème.** Avec les négociants du prompt 7, 11 à 45 faillites sur 60 en 90 jours, flotte fondante, importations du reste du monde jusqu'à 5 %. Les petits négociants d'un seul véhicule étaient les plus exposés : un mauvais voyage engageait toute leur trésorerie.
 
 **Diagnostic.** Le banc d'essai rapporte désormais les causes de faillite (compteurs `nego*` de l'état, schéma 8) : ventes à perte (nombre, pertes et gains cumulés), carburant, entretien, cargaisons perdues en faillite, décisions de véhicules à vide sans affaire (immobilisation), réévaluations à l'arrivée. Ils sont lus avant de choisir les corrections.

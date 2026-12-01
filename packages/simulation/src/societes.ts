@@ -55,6 +55,8 @@ export function creerSociete(s: Etat, p: Params, proprietaire: number, nom: stri
     prochaineFacture: s.tick + TICKS_PAR_JOUR,
     deficitDepuis: null,
     historique: [],
+    patrimoineVeille: 0,
+    rendement: 0,
   };
   s.societes.push(societe);
   if (offerte) enregistrer(s, p, societe, 'Capital de départ', p.capitalDepart);
