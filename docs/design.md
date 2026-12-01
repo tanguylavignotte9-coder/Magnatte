@@ -254,6 +254,109 @@ Diagnostic complet dans `docs/analyse-ia-economique.md`, décisions 026 à 030. 
 - **Croissance des villes** : activée par défaut (décision 038).
 - **Menu « Debug »** (décision 034, admin seulement) : trace des événements du serveur et des décisions des IA, tampon circulaire en mémoire, niveaux (variables `debug.*`), suivi ciblé, exports.
 
+## Modèle d'échange (prompt 13)
+
+Le marché de ville anonyme (un stock et un prix par couple lieu × bien) est supprimé. L'économie repose sur des **sociétés nommées** qui possèdent des **sites** avec leurs propres stocks, publient des **offres** et des **demandes**, et se paient par transferts entre **comptes**. Décision de conception : `docs/decisions/040-modele-d-echange.md`. Toutes les valeurs de ce modèle sont des variables du registre (catégories Économie, Ménages, Commerce extérieur, Entreprises, Production, Transport).
+
+### Structures de données (état version 12, JSON pur)
+
+- **Société** (`Societe`) : joueur ou simulée ; une trésorerie (son compte). Un propriétaire fictif (`Personne`) pour les simulées. Secteurs : un par famille de biens, `commerce` (détaillants), `transport` (négociants).
+- **Site de production** (`Batiment`) : un lieu, un bien produit, une **capacité** (unités par jour), un stock d'**entrée** par intrant (`entree`) et un stock de **sortie** (`sortie`), un **prix de vente** (`prix`, 0 si le site ne vend pas : bâtiment de joueur), une **enchère** par intrant (prix maximal qu'il accepte de payer), un coût de revient lissé, un prix moyen payé par intrant. Même structure pour les producteurs simulés et les bâtiments des joueurs.
+- **Site de stockage et de commerce** (`Entrepot`) : un lieu, des quantités et des coûts par bien. Pour un **détaillant** simulé : un prix de détail par bien, une enchère par bien, des ventes lissées par bien (unités par jour).
+- **Véhicule** : cargaison propre (inchangé).
+- **Ménages d'une ville** (`Menage`, un par lieu) : un solde (compte), un revenu journalier lissé, et par bien du panier : demande de référence, voulue, obtenue (compteurs du jour et de la veille). Les ménages sont un compte, pas une société.
+- **Comptes système** (`Systeme`) : `creation` (monnaie créée : dotations de départ, dons de l'administrateur, capital de redémarrage ; il devient négatif d'autant), `exterieur` (commerce extérieur), `faillites` (pertes des créanciers d'une faillite). Cumuls du commerce extérieur par bien (quantités importées et exportées, valeurs).
+- **Offre de vente** : une société, un site, un bien, un prix et une quantité (stock de sortie disponible de ce site). **Demande d'achat** : une société, un lieu, un bien, un prix maximal (l'enchère du site) et une quantité voulue (stock cible moins stock actuel). Le **carnet** d'un couple (lieu, bien) n'est pas stocké : il est recalculé depuis l'état des sites (index reconstruit au plus une fois par tick, coût linéaire en nombre de sites).
+
+### Ordre des opérations d'un tick
+
+Chaque acteur agit à sa **phase** (décalage fixe tiré de son identifiant, aucun hasard non seedé), dans l'ordre des tableaux (identifiants croissants) :
+
+1. changement de jour (bilans des ménages, chocs, revenus lissés) ; 2. livraison des expéditions ; 3. ordres des véhicules (achats aux offres, ventes aux demandes) ; 4. production de tous les sites (consommation des intrants, production, salaires dus) ; 5. facturation journalière (véhicules, sociétés de joueurs, entrepôts, sites) ; 6. **ménages** (une fois par période : dépense) ; 7. **détaillants** (achats en gros, prix) ; 8. **producteurs** (achats d'intrants, paiement des salaires, prix, export de l'excédent aux ports) ; 9. faillites ; 10. croissance des villes ; 11. décisions des entreprises (prélèvements, fondations) ; 12. négociants.
+
+### Règle de choix d'une offre
+
+Un acheteur exécute contre les offres **de son lieu** (producteurs, commerce extérieur si le lieu est un port ou un aéroport) du **moins cher au plus cher**, à égalité par identifiant de site croissant, dans la limite de son enchère, de sa trésorerie, de la place et de la quantité voulue. Le transport entre lieux est assuré par les **véhicules** : négociants et joueurs achètent à des offres précises d'un lieu (en comptant le carburant, l'entretien, le temps), transportent, et vendent aux demandes du lieu d'arrivée (de la plus offrante à la moins offrante). Un détaillant n'offre en gros que du carburant (stations-service) : le reste de son stock est réservé aux ménages. Aucun échange sans contrepartie nommée.
+
+### Formation du prix d'un vendeur
+
+À sa phase de prix, un vendeur calcule son **coût de revient** (intrants réellement payés + salaires par unité + charges), la **cible** = coût / (1 − marge visée), un **ratio de stock** r = stock de sortie / (jours de stock cible × débit de référence), puis : `prix ← prix + vitesse_cible × (cible − prix)`, multiplié par `1 − vitesse_stock × borne(r − 1, −1, +1)` (trop de stock : il baisse ; rupture : il monte). Plancher : coût × (1 − marge minimale)⁻¹ ; en liquidation (stock au-dessus du seuil de liquidation) : coût × plancher de liquidation. Aucune borne de prix imposée, aucune courbe. Les enchères d'achat montent quand le stock est sous la cible, baissent sinon, sans dépasser le prix qui conserverait la marge minimale.
+
+### Dépense des ménages entre détaillants
+
+Chaque période, les ménages d'une ville calculent pour chaque bien du panier la quantité voulue (habitants × panier × durée × (prix de détail moyen / prix de base)^(−élasticité) × choc du jour), plafonnent la dépense totale au **budget** (revenu lissé × (1 − épargne) + part de l'épargne dépensée), puis répartissent chaque achat entre les détaillants de la ville ayant du stock, au prorata de **prix^(−sensibilité)** ; la part non servie (rupture) est reportée sur les autres, par ordre d'identifiant.
+
+### Matrice des flux monétaires
+
+| Flux | Débité | Crédité |
+| --- | --- | --- |
+| Achat d'une marchandise entre sociétés | acheteur | vendeur |
+| Achat d'un ménage à un détaillant | ménages de la ville | détaillant |
+| Importation | acheteur | compte `exterieur` |
+| Exportation (vente aux ports) | compte `exterieur` | vendeur |
+| Salaires de production | société | ménages de la ville de rattachement du site |
+| Charges fixes d'un site | société | ménages de la ville de rattachement |
+| Prélèvement du propriétaire fictif | société simulée | ménages de la ville du siège |
+| Location et entretien d'un véhicule (conducteur, garage) | société | ménages de la ville du siège (joueurs : ville du véhicule) |
+| Achat et revente d'un véhicule | société ↔ | compte `exterieur` |
+| Carburant | société | vendeur de carburant du lieu |
+| Loyer d'entrepôt, construction et démolition de bâtiment, frais de société | société | ménages de la ville de rattachement du lieu |
+| Capital de départ (joueur, entreprise simulée, ménages) | `creation` | bénéficiaire |
+| Don de l'administrateur | `creation` | société |
+| Faillite : solde négatif | `faillites` | société (remise à zéro) |
+| Faillite : actifs liquidés | `exterieur` | société (prix d'exportation moins décote) |
+| Faillite : solde positif restant | société | ménages de la ville du siège |
+| Virement entre sociétés d'un joueur | société | société |
+
+**Invariant** : la somme de tous les soldes (sociétés, ménages, comptes système) est **exactement nulle** à tout instant (le compte `creation` est négatif de tout ce qui a été créé). Elle est vérifiée en centimes entiers (tous les soldes sont des multiples de 0,01 € : chaque transfert arrondit le montant au centime avant de débiter et de créditer), par un test de CI et à chaque rapport du banc.
+
+**Ville de rattachement** d'un lieu : la ville habitée la plus proche (distance sur la carte) de la même masse terrestre ; une ville se rattache à elle-même.
+
+### Commerce extérieur
+
+Acteur de compte système présent seulement aux lieux dotés d'un port ou d'un aéroport. **Prix mondial** d'un bien = prix de base × `exterieur.prix_mondial`. Il vend (importation) à prix mondial × (1 + frais d'importation) et achète (exportation) à prix mondial × (1 − frais d'exportation), en quantités illimitées. Un producteur ou un détaillant situé à un tel lieu lui vend son excédent. Sa balance est suivie (banc, Debug, admin).
+
+### Entrée et sortie des entreprises
+
+**Fondation** (par jour) : un bien dont la demande structurelle dépasse la capacité décidée du monde (`entreprises.entree_tension`), à un prix moyen de vente supérieur à `entreprises.entree_prix` × base, pendant `entreprises.entree_duree_jours` jours, reçoit une nouvelle entreprise à l'emplacement éligible le plus rentable, dotée par le compte `creation` ; un **détaillant** est fondé dans une ville dont la couverture du panier reste sous `entreprises.entree_couverture` pendant la même durée. **Faillite** : trésorerie négative depuis plus de `entreprises.faillite_jours` ; actifs liquidés au commerce extérieur à prix réduit, solde négatif absorbé par le compte `faillites`. **Fermeture ordonnée** d'un négociant sans véhicule.
+
+### Mécanismes supprimés (liste exhaustive)
+
+Types et état : `Marche`, `Etat.marches`, `Producteur`, `Etat.producteurs`, bilans par marché. Fonctions : `stockCible`, `prixCible`, `stockPourPrix`, `fixerPrix`, `impactCamionMedian`, `nouveauMarche`, `recalculerReferences`, la consommation, la production et le marché (importation et exportation gratuites) de `economie.ts`, `prixSelonStock`, `couverturePourPrix`, `devisTransaction`, `CourbePrix` (module `marche` partagé), l'impact des transactions sur le prix, l'investissement et le désinvestissement de capacité, le diagnostic du banc fondé sur les marchés. Variables : `economie.jours_couverture`, `sensibilite_prix`, `sensibilite_loin`, `zone_douce`, `prix_min`, `prix_max`, `prix_import`, `debit_import`, `prix_export`, `debit_export`, `stock_cible_min`, `poids_offre`, `production.seuil_investissement`, `seuil_desinvestissement`, `taux_investissement`, `taux_desinvestissement`, `capacite_max`, `capacite_min`, `stock_max`, `periode_decision`, `production.batiment_salaire_*`, `transport.reserve_origine`, `transport.part_comblee`. Presets d'usine reconstruits sur les nouvelles variables. Pages du wiki : courbe de prix, stock cible et jours de couverture, reste du monde, seuils d'importation et d'exportation (remplacées par les pages du nouveau modèle). Notions bannies du code, des textes et des libellés : stock de marché, courbe de prix, jours de couverture, seuil d'importation ou d'exportation, reste du monde gratuit, flotte cible, répartiteur central.
+
+### Version du snapshot
+
+Schéma **12 sans migration** (exception explicite de l'utilisateur à la règle des migrations : aucune partie active). Un snapshot d'une autre version est **refusé** avec le message « Sauvegarde d'une ancienne version du jeu (version N) : elle ne peut pas être chargée par ce modèle économique. » ; le serveur démarre alors un **monde neuf** depuis la graine configurée si aucune sauvegarde valide n'existe. La table des comptes de connexion est conservée (comptes, mots de passe hachés, administrateur) ; les sociétés des joueurs sont recréées à la première connexion.
+
+### Coût de calcul
+
+Par tick : une passe sur les sites pour la production (O(sites)), un index des carnets reconstruit au plus une fois (O(sites)), puis seulement les acteurs dont c'est la phase. Aucun rapprochement global quadratique. Cible : ≤ 1,5 s de calcul par jour de jeu sur le monde par défaut.
+
+### Critères des barrières 2 et 4 (fixés AVANT toute mesure, non modifiables sans décision écrite)
+
+Chaque critère est mesuré sur **chaque** graine. Ces critères remplacent les anciens critères fondés sur les bornes de prix, les seuils du reste du monde et la flotte cible.
+
+| N° | Critère | Barrière 2 (30 jours) | Barrière 4 (90 jours) |
+| --- | --- | --- | --- |
+| 1 | Famine durable : couples (ville, bien du panier) à couverture quotidienne < 50 % pendant ≥ 7 jours consécutifs après le jour 5 | 0 | 0 |
+| 2 | Argent conservé : somme de tous les soldes, en centimes | exactement 0, à chaque rapport | exactement 0, à chaque rapport |
+| 3 | Part des importations (quantités importées / (consommation des ménages + intrants consommés)) sur les 30 derniers jours (10 derniers pour B2) | ≤ 25 % | ≤ 15 % |
+| 4 | Prix de détail médian / prix de base, biens du panier | entre 0,6 et 2,2 | entre 0,6 et 2,2 |
+| 5 | Prix de gros médian des producteurs / prix de base | entre 0,5 et 2,0 | entre 0,5 et 2,0 |
+| 6 | Explosion : 95e centile du rapport prix / prix de base (tous vendeurs) ; maximum | ≤ 4 ; ≤ 8 | ≤ 4 ; ≤ 8 |
+| 7 | Faillites de producteurs et de détaillants / entreprises existantes | < 8 % | < 15 % |
+| 8 | Marge médiane de production (sur le prix) | entre 3 % et 40 % | entre 3 % et 40 % |
+| 9 | Marge médiane de détail (sur le prix) | entre 5 % et 45 % | entre 5 % et 45 % |
+| 10 | Volatilité quotidienne : médiane de écart absolu de prix en % du prix des vendeurs, jour sur jour ; 95e centile | ≤ 4 % ; ≤ 15 % | ≤ 4 % ; ≤ 15 % |
+| 11 | Flotte de négociants : variation du nombre de véhicules sur les 15 (B2) ou 30 (B4) derniers jours | ± 15 % | ± 10 % |
+| 12 | Ménages : variation du revenu journalier lissé total, et du solde total rapporté au revenu, sur les 15 (B2) ou 30 (B4) derniers jours | ± 30 % | ± 25 % |
+| 13 | Commerce extérieur : valeur absolue de la balance cumulée / valeur de la consommation cumulée ; valeur absolue de la variation de balance sur la fenêtre / consommation de la fenêtre | ≤ 15 % ; ≤ 10 % | ≤ 10 % ; ≤ 5 % |
+| 14 | Entreprises viables : part des producteurs et détaillants à trésorerie négative ; nombre d'entreprises actives / initial | ≤ 10 % ; ≤ 2 | ≤ 10 % ; ≤ 2 |
+| 15 | Chaîne complète blé → farine → pain → ménages visible dans la trace (au moins un échange nommé par maillon) | oui | oui |
+| 16 | Retour à la normale après chaque choc (étape 4) | — | N fixé d'après mesures (documenté) |
+
+Mesures pour la barrière 1 (micro-mondes) : voir l'étape 1 de `docs/equilibrage-notes.md`.
+
 ## Transport et logistique
 
 Un véhicule est un objet physique qui se trouve en un point du graphe, porte une cargaison limitée et suit une liste d'ordres (aller à A, charger, aller à B, décharger). Le joueur décide, le véhicule met le temps qu'il faut.

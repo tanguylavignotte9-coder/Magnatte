@@ -270,3 +270,28 @@ Budget accordé pour ce prompt seulement (dérogation à CLAUDE.md) : 30 minutes
 | D     | banc graine 3, 45 j chaud, croissance active, taux ×12                                                       | 2,3 min  | 27 sur 28 (flotte +18,5 % = population) ; décision 038                                             |
 | E     | lot final : 3 graines × 90 j depuis le jour 0, en parallèle, plus 2 chocs de 20 j depuis le chaud (graine 1) | 4,8 min  | graines 2 et 3 : 28 sur 28 ; graine 1 : 27 sur 28 (flotte +10,5 %) ; chocs : 0 et 1 jour de retour |
 | E     | mise au point du script de chocs (un jour de jeu)                                                            | 0,3 min  | script validé                                                                                      |
+
+## Prompt 13 : refonte du modèle d'échange (45 minutes de simulation autorisées)
+
+Budget accordé pour ce prompt seulement (dérogation à CLAUDE.md) : 45 minutes de temps réel au total (horloge), 10 minutes au plus par commande, `timeout` explicite. Répartition : étape 1 : 5 ; étape 2 : 15 ; étape 4 : 25. Les étapes 0, 3 et 5 n'utilisent aucune simulation longue. Critères des barrières 2 et 4 : `docs/design.md`, section « Modèle d'échange » (fixés avant toute mesure).
+
+### Tableau des barrières (prompt 13)
+
+| Barrière                           | Statut       | Valeurs mesurées                                                                                                                                              | Graines, durée    | Budget consommé |
+| ---------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------- |
+| 0 : conception et critères         | **franchie** | Conception dans `docs/design.md` (« Modèle d'échange ») et `docs/decisions/040`, politique de version du snapshot écrite, critères des barrières 2 et 4 fixés | aucune simulation | 0 min           |
+| 1 : cœur d'échange (micro-mondes)  | à faire      |                                                                                                                                                               |                   |                 |
+| 2 : acteurs simulés, monde complet | à faire      |                                                                                                                                                               |                   |                 |
+| 3 : jeu jouable                    | à faire      |                                                                                                                                                               |                   |                 |
+| 4 : stabilité sur 3 graines        | à faire      |                                                                                                                                                               |                   |                 |
+| 5 : nettoyage, wiki, documentation | à faire      |                                                                                                                                                               |                   |                 |
+
+### Carnet d'essais (une ligne par essai)
+
+| N°  | Hypothèse | Changement exact | Graines, durée | Résultat | Conclusion |
+| --- | --------- | ---------------- | -------------- | -------- | ---------- |
+
+### Journal des commandes de simulation (temps réel)
+
+| Étape | Commande | Durée | Résultat |
+| ----- | -------- | ----- | -------- |
