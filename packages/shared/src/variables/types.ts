@@ -4,6 +4,7 @@ export const CATEGORIES = [
   'Population',
   'Production',
   'Transport',
+  'Ordres',
   'Sociétés',
   'Entreprises',
   'Système',

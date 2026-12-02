@@ -12,6 +12,10 @@ export const CATEGORIES_TRACE = [
   'joueur',
   'systeme',
   'persistance',
+  'ordre',
+  'emploi',
+  'argent',
+  'exterieur',
 ] as const;
 export type CategorieTrace = (typeof CATEGORIES_TRACE)[number];
 
@@ -24,6 +28,10 @@ export const LIBELLES_CATEGORIES_TRACE: Record<CategorieTrace, string> = {
   joueur: 'Joueurs',
   systeme: 'Système',
   persistance: 'Persistance',
+  ordre: 'Ordres',
+  emploi: 'Emploi',
+  argent: 'Argent',
+  exterieur: 'Commerce extérieur',
 };
 
 export const GRAVITES_TRACE = ['info', 'avertissement', 'erreur'] as const;

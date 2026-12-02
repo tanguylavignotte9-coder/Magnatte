@@ -11,6 +11,7 @@ import {
 import { VARIABLES_ENTREPRISES } from './definitions/entreprises.js';
 import { VARIABLES_MONDE } from './definitions/monde.js';
 import { VARIABLES_POPULATION } from './definitions/population.js';
+import { VARIABLES_MODELE } from './definitions/modele.js';
 import { VARIABLES_PRODUCTION } from './definitions/production.js';
 import { VARIABLES_SOCIETES } from './definitions/societes.js';
 import { VARIABLES_SYSTEME } from './definitions/systeme.js';
@@ -32,4 +33,5 @@ export const VARIABLE_DEFINITIONS: readonly VariableDefinition[] = [
   ...VARIABLES_CHOCS,
   ...VARIABLES_BIENS,
   ...VARIABLES_DEBUG,
+  ...VARIABLES_MODELE,
 ];
