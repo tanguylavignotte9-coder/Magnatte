@@ -1,0 +1,44 @@
+[
+  {
+    "id": "camion",
+    "nom": "Camion",
+    "mode": "terre",
+    "vitesse": 60,
+    "capaciteL": 2000,
+    "capaciteKg": 3000,
+    "carburant": "carburant",
+    "autonomieKm": 800,
+    "consommationParKm": 0.003,
+    "prixAchat": 15000,
+    "coutJour": 40,
+    "description": "Transport routier, souple et peu cher."
+  },
+  {
+    "id": "cargo",
+    "nom": "Cargo maritime",
+    "mode": "eau",
+    "vitesse": 36,
+    "capaciteL": 100000,
+    "capaciteKg": 150000,
+    "carburant": "carburant",
+    "autonomieKm": 8000,
+    "consommationParKm": 0.02,
+    "prixAchat": 900000,
+    "coutJour": 900,
+    "description": "Gros volumes entre ports."
+  },
+  {
+    "id": "avion_cargo",
+    "nom": "Avion-cargo",
+    "mode": "air",
+    "vitesse": 480,
+    "capaciteL": 8000,
+    "capaciteKg": 4000,
+    "carburant": "carburant",
+    "autonomieKm": 3000,
+    "consommationParKm": 0.02,
+    "prixAchat": 2500000,
+    "coutJour": 2500,
+    "description": "Rapide, pour les biens légers et précieux entre aéroports."
+  }
+]

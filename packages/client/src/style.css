@@ -2024,3 +2024,64 @@ th[aria-sort='descending'] .tri::after {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Éditeurs du catalogue (admin) */
+.catalogue-grille {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+.catalogue-editeur {
+  max-height: 75vh;
+  overflow: auto;
+}
+.formulaire-catalogue {
+  display: grid;
+  gap: 0.4rem;
+}
+.champ-form {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 2fr;
+  gap: 0.4rem;
+  align-items: center;
+}
+.formulaire-catalogue fieldset {
+  border: 1px solid var(--bordure, #444);
+  padding: 0.4rem;
+  display: grid;
+  gap: 0.3rem;
+}
+.ligne-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  border-bottom: 1px dotted var(--bordure, #444);
+  padding-bottom: 0.3rem;
+}
+.multi-grille {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+}
+.rangee-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0;
+}
+.cache {
+  display: none;
+}
+@media (max-width: 800px) {
+  .catalogue-grille {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .champ-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.admin:has(.catalogue-grille) {
+  max-width: 90rem;
+}

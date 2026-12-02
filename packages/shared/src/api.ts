@@ -1,3 +1,4 @@
+import type { Catalogue } from './catalogue/types.js';
 import type { Periode } from './stats.js';
 import type { Category, VariableType, VariableValue } from './variables/types.js';
 
@@ -119,6 +120,7 @@ export const CONFIRMATION_NOUVELLE_PARTIE = 'NOUVELLE PARTIE';
 /** Valeurs de variables lisibles par tous les joueurs (pour le wiki) : tout sauf la catégorie Système. */
 export interface WikiDonnees {
   valeurs: Record<string, number | boolean>;
+  catalogue: Catalogue;
 }
 
 /** Société vue par l'admin : liste de contrôle des trésoreries. */

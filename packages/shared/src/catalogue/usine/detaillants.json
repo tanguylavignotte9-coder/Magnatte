@@ -1,0 +1,21 @@
+{
+  "ressources": [
+    "poisson",
+    "ciment",
+    "carburant",
+    "pain",
+    "fromage",
+    "conserves",
+    "vetements",
+    "meubles",
+    "electromenager",
+    "electronique",
+    "automobiles",
+    "outils",
+    "medicaments",
+    "jouets"
+  ],
+  "margeDetail": 0.25,
+  "couvertureJours": 5,
+  "partReversee": 0.5
+}

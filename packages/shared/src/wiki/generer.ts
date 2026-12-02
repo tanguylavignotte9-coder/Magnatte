@@ -1,4 +1,6 @@
 import { BIENS, MONDE_DATA } from '../data/index.js';
+import type { Catalogue } from '../catalogue/types.js';
+import { pagesCatalogue } from './catalogue.js';
 import type { MondePublic } from '../protocol.js';
 import { VARIABLE_DEFINITIONS } from '../variables/definitions.js';
 import type { VariableValue } from '../variables/types.js';
@@ -8,7 +10,9 @@ import contenu from './contenu.json' with { type: 'json' };
 export type Segment =
   | { t: 'texte'; v: string }
   | { t: 'valeur'; id: string; libelle: string; valeur: VariableValue; unite: string; type: string }
-  | { t: 'lien'; page: string; libelle: string };
+  | { t: 'lien'; page: string; libelle: string }
+  /** Donnée du catalogue (déjà formatée avec son unité), affichée comme un champ lié. */
+  | { t: 'donnee'; libelle: string; texte: string };
 
 export type Bloc =
   | { type: 'paragraphe'; segments: Segment[] }
@@ -34,6 +38,8 @@ export interface ContexteWiki {
   valeurs: Readonly<Record<string, VariableValue>>;
   /** Monde figé (lieux et producteurs) ; sans lui, les pages de villes sont omises. */
   monde: MondePublic | null;
+  /** Catalogue de données courant ; sans lui, les pages du catalogue sont omises. */
+  catalogue?: Catalogue | null;
 }
 
 interface BlocContenu {
@@ -338,7 +344,13 @@ export function genererWiki(ctx: ContexteWiki): PageWiki[] {
       return { type: 'paragraphe', segments: analyserTexte(b.texte ?? '', ctx) };
     }),
   }));
-  return [...systemes, pageModes(ctx), ...pagesBiens(ctx), ...pagesVilles(ctx)];
+  return [
+    ...systemes,
+    pageModes(ctx),
+    ...pagesBiens(ctx),
+    ...(ctx.catalogue != null ? pagesCatalogue(ctx.catalogue) : []),
+    ...pagesVilles(ctx),
+  ];
 }
 
 const formatNombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 4 });
@@ -355,7 +367,7 @@ export function formaterValeur(s: Extract<Segment, { t: 'valeur' }>): string {
 /** Texte brut d'une page (pour la recherche). */
 export function texteDePage(page: PageWiki): string {
   const brut = (segments: Segment[]): string =>
-    segments.map((s) => (s.t === 'texte' ? s.v : s.t === 'lien' ? s.libelle : s.libelle)).join('');
+    segments.map((s) => (s.t === 'texte' ? s.v : s.t === 'donnee' ? s.texte : s.libelle)).join('');
   const parties: string[] = [page.titre, page.resume];
   for (const b of page.blocs) {
     if (b.type === 'paragraphe') parties.push(brut(b.segments));

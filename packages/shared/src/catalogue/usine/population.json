@@ -1,0 +1,61 @@
+{
+  "consommation": [
+    {
+      "ressource": "poisson",
+      "quantite": 0.0001
+    },
+    {
+      "ressource": "ciment",
+      "quantite": 5e-5
+    },
+    {
+      "ressource": "carburant",
+      "quantite": 0.0002
+    },
+    {
+      "ressource": "pain",
+      "quantite": 0.0006
+    },
+    {
+      "ressource": "fromage",
+      "quantite": 0.00015
+    },
+    {
+      "ressource": "conserves",
+      "quantite": 0.00012
+    },
+    {
+      "ressource": "vetements",
+      "quantite": 5e-5
+    },
+    {
+      "ressource": "meubles",
+      "quantite": 1e-5
+    },
+    {
+      "ressource": "electromenager",
+      "quantite": 8e-6
+    },
+    {
+      "ressource": "electronique",
+      "quantite": 1.2e-5
+    },
+    {
+      "ressource": "automobiles",
+      "quantite": 3e-6
+    },
+    {
+      "ressource": "outils",
+      "quantite": 1e-5
+    },
+    {
+      "ressource": "medicaments",
+      "quantite": 2e-5
+    },
+    {
+      "ressource": "jouets",
+      "quantite": 1.5e-5
+    }
+  ],
+  "habitantsVilles": {}
+}

@@ -17,6 +17,10 @@
       "titre": "Entreprise et production"
     },
     {
+      "id": "catalogue",
+      "titre": "Ressources, bâtiments et véhicules"
+    },
+    {
       "id": "biens",
       "titre": "Biens et recettes"
     },

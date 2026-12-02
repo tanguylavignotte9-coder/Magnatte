@@ -18,6 +18,11 @@ import {
   type SessionInfo,
   type VariableInfo,
   type WikiDonnees,
+  ErreurCatalogue,
+  estEntite,
+  estEntiteListe,
+  exporterCatalogue,
+  SCHEMAS,
   type VariableValues,
 } from '@magnatte/shared';
 import { habitants } from '@magnatte/simulation';
@@ -48,6 +53,7 @@ import {
 } from './annuaire.js';
 import { Limiteur, messageAttente } from './limiteur.js';
 import type { Moteur } from './moteur.js';
+import type { CatalogueStore } from './catalogue-store.js';
 import { filtreDepuisRequete, type Trace } from './trace.js';
 import { listPresets, loadPreset } from './presets-files.js';
 import {
@@ -67,6 +73,7 @@ export interface DependancesApi {
   comptes: Comptes;
   codeInit: CodeInitialisation;
   moteur: Moteur;
+  catalogue: CatalogueStore;
   jeu: Jeu;
   historique: Historique;
   notifications: Notifications;
@@ -233,13 +240,135 @@ export function creerApi(
         return { ok: true };
       },
     },
+    // ---------- Catalogue de données ----------
+    {
+      methode: 'GET',
+      motif: /^\/api\/catalogue$/,
+      gestionnaire: async (c) => {
+        exiger(c);
+        return Promise.resolve({ catalogue: d.catalogue.courant(), version: d.catalogue.version });
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/catalogue$/,
+      gestionnaire: async () =>
+        Promise.resolve({ catalogue: d.catalogue.courant(), version: d.catalogue.version }),
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/catalogue\/enregistrer$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const entite = champTexte(corps, 'entite');
+        if (!estEntite(entite)) throw new ErreurMetier('Entité inconnue.', 400);
+        d.catalogue.enregistrer(entite, corps['valeur'], corps['creation'] === true, nomActeur(c));
+        d.trace.serveur('joueur', 'catalogue_modifie', `${nomActeur(c)} : ${entite} modifié`, {
+          detail: { entite, creation: corps['creation'] === true },
+        });
+        return { catalogue: d.catalogue.courant(), version: d.catalogue.version };
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/catalogue\/supprimer$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const entite = champTexte(corps, 'entite');
+        if (!estEntiteListe(entite)) throw new ErreurMetier('Entité inconnue.', 400);
+        d.catalogue.supprimer(entite, champTexte(corps, 'id'), nomActeur(c));
+        return { catalogue: d.catalogue.courant(), version: d.catalogue.version };
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/catalogue\/exporter$/,
+      gestionnaire: async (c) => {
+        const entite = c.parametres.get('entite');
+        if (entite !== null && !estEntite(entite)) throw new ErreurMetier('Entité inconnue.', 400);
+        return Promise.resolve(exporterCatalogue(d.catalogue.courant(), entite ?? undefined));
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/catalogue\/importer$/,
+      gestionnaire: async (c) => {
+        const corps = await c.corps();
+        const differences = d.catalogue.importer(corps['donnees'], nomActeur(c));
+        return { differences, version: d.catalogue.version };
+      },
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/catalogue\/usine$/,
+      gestionnaire: async (c) => {
+        const differences = d.catalogue.reinitialiserUsine(nomActeur(c));
+        return Promise.resolve({ differences, version: d.catalogue.version });
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/catalogue\/historique$/,
+      gestionnaire: async (c) => {
+        const limite = Math.min(
+          500,
+          Math.max(1, Number(c.parametres.get('limite') ?? '100') || 100),
+        );
+        return Promise.resolve(d.catalogue.historique(c.parametres.get('entite'), limite));
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/catalogue\/schemas$/,
+      gestionnaire: async () => Promise.resolve(SCHEMAS),
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/catalogue\/presets$/,
+      gestionnaire: async () => Promise.resolve(d.catalogue.listerPresets()),
+    },
+    {
+      methode: 'POST',
+      motif: /^\/api\/admin\/catalogue\/presets\/(enregistrer|charger|dupliquer|supprimer)$/,
+      gestionnaire: async (c, m) => {
+        const corps = await c.corps();
+        const nom = champTexte(corps, 'nom');
+        switch (m[1]) {
+          case 'enregistrer':
+            d.catalogue.enregistrerPreset(nom, nomActeur(c));
+            break;
+          case 'charger':
+            return { differences: d.catalogue.chargerPreset(nom, nomActeur(c)) };
+          case 'dupliquer':
+            d.catalogue.dupliquerPreset(nom, champTexte(corps, 'nouveau'), nomActeur(c));
+            break;
+          default:
+            d.catalogue.supprimerPreset(nom);
+        }
+        return Promise.resolve({ presets: d.catalogue.listerPresets() });
+      },
+    },
+    {
+      methode: 'GET',
+      motif: /^\/api\/admin\/catalogue\/presets\/comparer$/,
+      gestionnaire: async (c) =>
+        Promise.resolve(
+          d.catalogue.comparerPresets(
+            c.parametres.get('a') ?? '@courant',
+            c.parametres.get('b') ?? '@usine',
+          ),
+        ),
+    },
     // ---------- Wiki et sociétés ----------
     {
       methode: 'GET',
       motif: /^\/api\/wiki$/,
       gestionnaire: async (c) => {
         exiger(c);
-        const donnees: WikiDonnees = { valeurs: d.jeu.valeursWiki() };
+        const donnees: WikiDonnees = {
+          valeurs: d.jeu.valeursWiki(),
+          catalogue: d.catalogue.courant(),
+        };
         return Promise.resolve(donnees);
       },
     },
@@ -935,7 +1064,7 @@ export function creerApi(
     } catch (erreur) {
       if (erreur instanceof ErreurMetier) {
         envoyerJson(res, erreur.statut, { erreur: erreur.message });
-      } else if (erreur instanceof RegistryError) {
+      } else if (erreur instanceof RegistryError || erreur instanceof ErreurCatalogue) {
         envoyerJson(res, 400, { erreur: erreur.message });
       } else {
         d.log.erreur(`Erreur d’API : ${String(erreur)}`);

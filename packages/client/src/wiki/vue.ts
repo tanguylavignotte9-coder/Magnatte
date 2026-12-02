@@ -13,13 +13,14 @@ import { lire, messageErreur } from '../api.js';
 import { h, type Enfant } from '../dom.js';
 import { TEXTES } from '../jeu/ambiance.js';
 
-let valeursEnCache: WikiDonnees['valeurs'] | null = null;
+let donneesEnCache: WikiDonnees | null = null;
 let recherche = '';
 
 function segments(liste: Segment[]): Enfant[] {
   return liste.map((s) => {
     if (s.t === 'texte') return s.v;
     if (s.t === 'lien') return h('a', { href: `#/wiki/${s.page}` }, s.libelle);
+    if (s.t === 'donnee') return h('span', { class: 'champ-valeur', title: s.libelle }, s.texte);
     return h('span', { class: 'champ-valeur', title: `${s.libelle} (${s.id})` }, formaterValeur(s));
   });
 }
@@ -150,8 +151,8 @@ function page(p: PageWiki, pages: PageWiki[]): HTMLElement {
 /** Wiki en jeu : pages générées depuis le registre de variables (valeurs relues à chaque ouverture) et les données. */
 export function vueWiki(monde: MondePublic | null, chemin: string): HTMLElement {
   const conteneur = h('section', { class: 'vue' });
-  const dessiner = (valeurs: WikiDonnees['valeurs']): void => {
-    const pages = genererWiki({ valeurs, monde });
+  const dessiner = (donnees: WikiDonnees): void => {
+    const pages = genererWiki({ valeurs: donnees.valeurs, monde, catalogue: donnees.catalogue });
     const demandee = pages.find((p) => p.id === chemin);
     conteneur.replaceChildren(
       chemin === ''
@@ -166,15 +167,15 @@ export function vueWiki(monde: MondePublic | null, chemin: string): HTMLElement 
           : page(demandee, pages),
     );
   };
-  if (valeursEnCache !== null) dessiner(valeursEnCache);
+  if (donneesEnCache !== null) dessiner(donneesEnCache);
   else conteneur.append(h('p', { class: 'chargement' }, TEXTES.chargement.manuel));
   lire<WikiDonnees>('/api/wiki')
     .then((donnees) => {
-      valeursEnCache = donnees.valeurs;
-      dessiner(donnees.valeurs);
+      donneesEnCache = donnees;
+      dessiner(donnees);
     })
     .catch((e: unknown) => {
-      if (valeursEnCache === null)
+      if (donneesEnCache === null)
         conteneur.replaceChildren(h('p', { class: 'erreur' }, messageErreur(e)));
     });
   return conteneur;

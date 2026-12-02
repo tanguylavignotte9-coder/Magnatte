@@ -1,0 +1,196 @@
+[
+  {
+    "id": "exploitant",
+    "nom": "Exploitant",
+    "joueur": false,
+    "commerce": false,
+    "batiments": [
+      {
+        "type": "ferme",
+        "max": 4
+      },
+      {
+        "type": "mine",
+        "max": 4
+      },
+      {
+        "type": "exploitation_forestiere",
+        "max": 4
+      },
+      {
+        "type": "puits_petrole",
+        "max": 4
+      },
+      {
+        "type": "port_peche",
+        "max": 4
+      },
+      {
+        "type": "entrepot",
+        "max": 1
+      }
+    ],
+    "vehicules": [
+      {
+        "type": "camion",
+        "max": 2
+      }
+    ],
+    "description": "Extrait des matières premières."
+  },
+  {
+    "id": "industriel",
+    "nom": "Industriel",
+    "joueur": false,
+    "commerce": false,
+    "batiments": [
+      {
+        "type": "usine_intermediaire",
+        "max": 3
+      },
+      {
+        "type": "entrepot",
+        "max": 1
+      }
+    ],
+    "vehicules": [
+      {
+        "type": "camion",
+        "max": 2
+      }
+    ],
+    "description": "Transforme les matières premières en biens intermédiaires."
+  },
+  {
+    "id": "assembleur",
+    "nom": "Assembleur",
+    "joueur": false,
+    "commerce": false,
+    "batiments": [
+      {
+        "type": "usine_assemblage",
+        "max": 2
+      },
+      {
+        "type": "usine_alimentaire",
+        "max": 2
+      },
+      {
+        "type": "entrepot",
+        "max": 1
+      }
+    ],
+    "vehicules": [
+      {
+        "type": "camion",
+        "max": 2
+      }
+    ],
+    "description": "Fabrique les biens finis."
+  },
+  {
+    "id": "transporteur",
+    "nom": "Transporteur",
+    "joueur": false,
+    "commerce": false,
+    "batiments": [
+      {
+        "type": "entrepot",
+        "max": 1
+      }
+    ],
+    "vehicules": [
+      {
+        "type": "camion",
+        "max": 12
+      },
+      {
+        "type": "cargo",
+        "max": 3
+      },
+      {
+        "type": "avion_cargo",
+        "max": 2
+      }
+    ],
+    "description": "Possède des véhicules et répond aux ordres de transport."
+  },
+  {
+    "id": "negociant",
+    "nom": "Négociant",
+    "joueur": false,
+    "commerce": true,
+    "batiments": [
+      {
+        "type": "entrepot",
+        "max": 3
+      }
+    ],
+    "vehicules": [
+      {
+        "type": "camion",
+        "max": 4
+      }
+    ],
+    "description": "Achète pour revendre."
+  },
+  {
+    "id": "entreprise_generale",
+    "nom": "Entreprise de joueur",
+    "joueur": true,
+    "commerce": true,
+    "batiments": [
+      {
+        "type": "ferme",
+        "max": 10
+      },
+      {
+        "type": "mine",
+        "max": 10
+      },
+      {
+        "type": "exploitation_forestiere",
+        "max": 10
+      },
+      {
+        "type": "puits_petrole",
+        "max": 10
+      },
+      {
+        "type": "port_peche",
+        "max": 10
+      },
+      {
+        "type": "usine_intermediaire",
+        "max": 10
+      },
+      {
+        "type": "usine_alimentaire",
+        "max": 10
+      },
+      {
+        "type": "usine_assemblage",
+        "max": 10
+      },
+      {
+        "type": "entrepot",
+        "max": 10
+      }
+    ],
+    "vehicules": [
+      {
+        "type": "camion",
+        "max": 10
+      },
+      {
+        "type": "cargo",
+        "max": 2
+      },
+      {
+        "type": "avion_cargo",
+        "max": 2
+      }
+    ],
+    "description": "Entreprise générale d’un joueur : tous les bâtiments et tous les véhicules, dans les limites indiquées."
+  }
+]

@@ -20,6 +20,7 @@ import {
   type VariableDefinition,
 } from '@magnatte/shared';
 import { creerApi } from './api.js';
+import { CatalogueStore } from './catalogue-store.js';
 import { Comptes } from './comptes.js';
 import { ouvrirBase, type Base } from './db.js';
 import {
@@ -193,8 +194,10 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     for (const [socket, id] of sockets) if (id === compteId) socket.terminate();
   };
 
+  const catalogue = new CatalogueStore(db, now);
   const api = creerApi({
     db,
+    catalogue,
     comptes,
     codeInit,
     moteur,

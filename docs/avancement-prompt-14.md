@@ -44,7 +44,7 @@ Coût de calcul attendu : voir `design.md`.
 
 ## Journal des choix par défaut et décisions
 
-(à compléter à chaque barrière)
+- **Barrière 1** : le catalogue est stocké en base par entrées JSON (table `catalogue_donnees`), historique et presets de données en tables séparées. Éditeurs admin générés depuis un schéma unique (`shared/src/catalogue/schemas.ts`) qui sert aussi à la validation (types, bornes, références). Les anciens fichiers `data/biens.json` et `data/batiments.json` restent utilisés par l'ancien moteur jusqu'à l'étape 2 (suppression) ; les pages de wiki du catalogue (`res-*`, `bat-*`, `veh-*`, `ent-*`) coexistent donc temporairement avec les anciennes pages `bien-*`. La simulation reçoit le catalogue en paramètre à l'étape 2 (le moteur actuel n'en a pas encore l'usage) ; le magasin expose déjà `courant()`, `version` et `surChangement`. Choix par défaut : unité de volume du jeu d'usine = 100 L par « unité de charge » de l'ancien modèle ; cycles de 120 ticks pour 10 unités ; PNJ initiaux avec ville `*` = répartis sur les villes éligibles.
 
 ## Reste à faire / ordre recommandé
 

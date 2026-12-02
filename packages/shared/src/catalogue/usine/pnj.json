@@ -1,0 +1,29 @@
+{
+  "lignes": [
+    {
+      "typeEntreprise": "exploitant",
+      "ville": "*",
+      "nombre": 14
+    },
+    {
+      "typeEntreprise": "industriel",
+      "ville": "*",
+      "nombre": 14
+    },
+    {
+      "typeEntreprise": "assembleur",
+      "ville": "*",
+      "nombre": 14
+    },
+    {
+      "typeEntreprise": "transporteur",
+      "ville": "*",
+      "nombre": 6
+    },
+    {
+      "typeEntreprise": "negociant",
+      "ville": "*",
+      "nombre": 4
+    }
+  ]
+}

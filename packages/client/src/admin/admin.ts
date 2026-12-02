@@ -1,6 +1,8 @@
 import type { CompteInfo } from '@magnatte/shared';
 import { h, vider } from '../dom.js';
+import { onglet as catalogue } from './catalogue.js';
 import { onglet as comptes } from './comptes.js';
+import { onglet as donnees } from './donnees.js';
 import { onglet as historique } from './historique.js';
 import { onglet as monde } from './monde.js';
 import { onglet as presets } from './presets.js';
@@ -21,6 +23,8 @@ const SECTION_VARIABLES: Section = { cle: 'variables', titre: 'Variables', rendu
 
 const ONGLETS: Section[] = [
   SECTION_VARIABLES,
+  { cle: 'catalogue', titre: 'Catalogue', rendu: catalogue },
+  { cle: 'donnees', titre: 'Jeux de données', rendu: donnees },
   { cle: 'historique', titre: 'Historique', rendu: historique },
   { cle: 'presets', titre: 'Presets', rendu: presets },
   { cle: 'comptes', titre: 'Comptes', rendu: comptes },

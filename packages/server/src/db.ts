@@ -146,6 +146,33 @@ export const MIGRATIONS_BASE: readonly string[] = [
     PRIMARY KEY (jour, lieu)
   ) WITHOUT ROWID;
   `,
+  `
+  CREATE TABLE catalogue_donnees (
+    entite TEXT NOT NULL,
+    id TEXT NOT NULL,
+    rang INTEGER NOT NULL,
+    donnees TEXT NOT NULL,
+    PRIMARY KEY (entite, id)
+  ) WITHOUT ROWID;
+  CREATE TABLE catalogue_historique (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quand INTEGER NOT NULL,
+    auteur TEXT NOT NULL,
+    entite TEXT NOT NULL,
+    identifiant TEXT NOT NULL,
+    action TEXT NOT NULL,
+    avant TEXT,
+    apres TEXT,
+    origine TEXT NOT NULL
+  );
+  CREATE INDEX catalogue_historique_entite ON catalogue_historique (entite, id);
+  CREATE TABLE catalogue_presets (
+    nom TEXT PRIMARY KEY,
+    donnees TEXT NOT NULL,
+    auteur TEXT NOT NULL,
+    cree_le INTEGER NOT NULL
+  );
+  `,
 ];
 
 /** Exécute `fn` dans une transaction : tout est écrit, ou rien. Réentrant. */

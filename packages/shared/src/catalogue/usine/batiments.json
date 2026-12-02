@@ -1,0 +1,768 @@
+[
+  {
+    "id": "ferme",
+    "nom": "Ferme",
+    "lieux": ["ferme"],
+    "productions": [
+      {
+        "id": "ble",
+        "nom": "Blé",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "ble",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "coton",
+        "nom": "Coton",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "coton",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "lait",
+        "nom": "Lait",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "lait",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      }
+    ],
+    "stockage": {
+      "ressources": ["ble", "coton", "lait"],
+      "capaciteL": 30000
+    },
+    "salariesMax": 8,
+    "payeJour": 45,
+    "coutConstruction": 15000,
+    "coutJour": 80,
+    "description": "Cultive les céréales, le coton et produit le lait."
+  },
+  {
+    "id": "mine",
+    "nom": "Mine",
+    "lieux": ["mine"],
+    "productions": [
+      {
+        "id": "minerai_fer",
+        "nom": "Minerai de fer",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "minerai_fer",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "charbon",
+        "nom": "Charbon",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "charbon",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "cuivre",
+        "nom": "Minerai de cuivre",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "cuivre",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "sable",
+        "nom": "Sable",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "sable",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      }
+    ],
+    "stockage": {
+      "ressources": ["minerai_fer", "charbon", "cuivre", "sable"],
+      "capaciteL": 40000
+    },
+    "salariesMax": 12,
+    "payeJour": 55,
+    "coutConstruction": 30000,
+    "coutJour": 150,
+    "description": "Extrait les minerais, le charbon et le sable."
+  },
+  {
+    "id": "exploitation_forestiere",
+    "nom": "Exploitation forestière",
+    "lieux": ["foret"],
+    "productions": [
+      {
+        "id": "bois",
+        "nom": "Bois",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "bois",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      }
+    ],
+    "stockage": {
+      "ressources": ["bois"],
+      "capaciteL": 30000
+    },
+    "salariesMax": 8,
+    "payeJour": 45,
+    "coutConstruction": 18000,
+    "coutJour": 90,
+    "description": "Abat et débite le bois des forêts."
+  },
+  {
+    "id": "puits_petrole",
+    "nom": "Puits de pétrole",
+    "lieux": ["puits"],
+    "productions": [
+      {
+        "id": "petrole",
+        "nom": "Pétrole brut",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "petrole",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      }
+    ],
+    "stockage": {
+      "ressources": ["petrole"],
+      "capaciteL": 40000
+    },
+    "salariesMax": 10,
+    "payeJour": 70,
+    "coutConstruction": 60000,
+    "coutJour": 200,
+    "description": "Pompe le pétrole brut."
+  },
+  {
+    "id": "port_peche",
+    "nom": "Port de pêche",
+    "lieux": ["peche"],
+    "productions": [
+      {
+        "id": "poisson",
+        "nom": "Poisson",
+        "entrees": [],
+        "sorties": [
+          {
+            "ressource": "poisson",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      }
+    ],
+    "stockage": {
+      "ressources": ["poisson"],
+      "capaciteL": 25000
+    },
+    "salariesMax": 8,
+    "payeJour": 45,
+    "coutConstruction": 20000,
+    "coutJour": 100,
+    "description": "Débarque la pêche du jour."
+  },
+  {
+    "id": "usine_intermediaire",
+    "nom": "Usine intermédiaire",
+    "lieux": ["ville", "grande_ville", "megalopole"],
+    "productions": [
+      {
+        "id": "farine",
+        "nom": "Farine",
+        "entrees": [
+          {
+            "ressource": "ble",
+            "quantite": 12.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "farine",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "tissu",
+        "nom": "Tissu",
+        "entrees": [
+          {
+            "ressource": "coton",
+            "quantite": 13.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "tissu",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "planches",
+        "nom": "Planches",
+        "entrees": [
+          {
+            "ressource": "bois",
+            "quantite": 15.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "planches",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "acier",
+        "nom": "Acier",
+        "entrees": [
+          {
+            "ressource": "minerai_fer",
+            "quantite": 16.0
+          },
+          {
+            "ressource": "charbon",
+            "quantite": 8.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "acier",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "fil_cuivre",
+        "nom": "Fil de cuivre",
+        "entrees": [
+          {
+            "ressource": "cuivre",
+            "quantite": 12.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "fil_cuivre",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "verre",
+        "nom": "Verre",
+        "entrees": [
+          {
+            "ressource": "sable",
+            "quantite": 15.0
+          },
+          {
+            "ressource": "charbon",
+            "quantite": 4.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "verre",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "ciment",
+        "nom": "Ciment",
+        "entrees": [
+          {
+            "ressource": "sable",
+            "quantite": 10
+          },
+          {
+            "ressource": "charbon",
+            "quantite": 5.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "ciment",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "carburant",
+        "nom": "Carburant",
+        "entrees": [
+          {
+            "ressource": "petrole",
+            "quantite": 14.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "carburant",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "plastique",
+        "nom": "Plastique",
+        "entrees": [
+          {
+            "ressource": "petrole",
+            "quantite": 12.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "plastique",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      }
+    ],
+    "stockage": {
+      "ressources": [
+        "ble",
+        "farine",
+        "coton",
+        "tissu",
+        "bois",
+        "planches",
+        "minerai_fer",
+        "charbon",
+        "acier",
+        "cuivre",
+        "fil_cuivre",
+        "sable",
+        "verre",
+        "ciment",
+        "petrole",
+        "carburant",
+        "plastique"
+      ],
+      "capaciteL": 40000
+    },
+    "salariesMax": 15,
+    "payeJour": 60,
+    "coutConstruction": 60000,
+    "coutJour": 200,
+    "description": "Transforme les matières premières en biens intermédiaires."
+  },
+  {
+    "id": "usine_alimentaire",
+    "nom": "Usine alimentaire",
+    "lieux": ["ville", "grande_ville", "megalopole"],
+    "productions": [
+      {
+        "id": "pain",
+        "nom": "Pain",
+        "entrees": [
+          {
+            "ressource": "farine",
+            "quantite": 8.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "pain",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "fromage",
+        "nom": "Fromage",
+        "entrees": [
+          {
+            "ressource": "lait",
+            "quantite": 20
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "fromage",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "conserves",
+        "nom": "Conserves",
+        "entrees": [
+          {
+            "ressource": "poisson",
+            "quantite": 12.0
+          },
+          {
+            "ressource": "acier",
+            "quantite": 1.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "conserves",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      }
+    ],
+    "stockage": {
+      "ressources": ["farine", "pain", "lait", "fromage", "poisson", "acier", "conserves"],
+      "capaciteL": 30000
+    },
+    "salariesMax": 12,
+    "payeJour": 50,
+    "coutConstruction": 45000,
+    "coutJour": 150,
+    "description": "Fabrique pain, fromage et conserves."
+  },
+  {
+    "id": "usine_assemblage",
+    "nom": "Usine d’assemblage",
+    "lieux": ["grande_ville", "megalopole"],
+    "productions": [
+      {
+        "id": "vetements",
+        "nom": "Vêtements",
+        "entrees": [
+          {
+            "ressource": "tissu",
+            "quantite": 10
+          },
+          {
+            "ressource": "plastique",
+            "quantite": 2.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "vetements",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "meubles",
+        "nom": "Meubles",
+        "entrees": [
+          {
+            "ressource": "planches",
+            "quantite": 12.0
+          },
+          {
+            "ressource": "tissu",
+            "quantite": 3.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "meubles",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "electromenager",
+        "nom": "Électroménager",
+        "entrees": [
+          {
+            "ressource": "acier",
+            "quantite": 10
+          },
+          {
+            "ressource": "fil_cuivre",
+            "quantite": 5.0
+          },
+          {
+            "ressource": "plastique",
+            "quantite": 4.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "electromenager",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "electronique",
+        "nom": "Électronique",
+        "entrees": [
+          {
+            "ressource": "fil_cuivre",
+            "quantite": 4.0
+          },
+          {
+            "ressource": "plastique",
+            "quantite": 4.0
+          },
+          {
+            "ressource": "verre",
+            "quantite": 3.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "electronique",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "automobiles",
+        "nom": "Automobiles",
+        "entrees": [
+          {
+            "ressource": "acier",
+            "quantite": 30
+          },
+          {
+            "ressource": "verre",
+            "quantite": 6.0
+          },
+          {
+            "ressource": "plastique",
+            "quantite": 5.0
+          },
+          {
+            "ressource": "fil_cuivre",
+            "quantite": 3.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "automobiles",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "outils",
+        "nom": "Outils",
+        "entrees": [
+          {
+            "ressource": "acier",
+            "quantite": 8.0
+          },
+          {
+            "ressource": "planches",
+            "quantite": 3.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "outils",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "medicaments",
+        "nom": "Médicaments",
+        "entrees": [
+          {
+            "ressource": "plastique",
+            "quantite": 2.0
+          },
+          {
+            "ressource": "verre",
+            "quantite": 3.0
+          },
+          {
+            "ressource": "petrole",
+            "quantite": 2.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "medicaments",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      },
+      {
+        "id": "jouets",
+        "nom": "Jouets",
+        "entrees": [
+          {
+            "ressource": "plastique",
+            "quantite": 8.0
+          },
+          {
+            "ressource": "planches",
+            "quantite": 2.0
+          }
+        ],
+        "sorties": [
+          {
+            "ressource": "jouets",
+            "quantite": 10
+          }
+        ],
+        "dureeTicks": 120,
+        "coutCycle": 40
+      }
+    ],
+    "stockage": {
+      "ressources": [
+        "tissu",
+        "plastique",
+        "vetements",
+        "planches",
+        "meubles",
+        "acier",
+        "fil_cuivre",
+        "electromenager",
+        "verre",
+        "electronique",
+        "automobiles",
+        "outils",
+        "petrole",
+        "medicaments",
+        "jouets"
+      ],
+      "capaciteL": 40000
+    },
+    "salariesMax": 20,
+    "payeJour": 65,
+    "coutConstruction": 90000,
+    "coutJour": 300,
+    "description": "Assemble les biens finis à partir des biens intermédiaires."
+  },
+  {
+    "id": "entrepot",
+    "nom": "Entrepôt",
+    "lieux": ["ville", "grande_ville", "megalopole"],
+    "productions": [],
+    "stockage": {
+      "ressources": [
+        "ble",
+        "coton",
+        "lait",
+        "bois",
+        "poisson",
+        "minerai_fer",
+        "charbon",
+        "cuivre",
+        "sable",
+        "petrole",
+        "farine",
+        "tissu",
+        "planches",
+        "acier",
+        "fil_cuivre",
+        "verre",
+        "ciment",
+        "carburant",
+        "plastique",
+        "pain",
+        "fromage",
+        "conserves",
+        "vetements",
+        "meubles",
+        "electromenager",
+        "electronique",
+        "automobiles",
+        "outils",
+        "medicaments",
+        "jouets"
+      ],
+      "capaciteL": 200000
+    },
+    "salariesMax": 4,
+    "payeJour": 40,
+    "coutConstruction": 25000,
+    "coutJour": 120,
+    "description": "Stocke toutes les ressources, sans produire."
+  }
+]
