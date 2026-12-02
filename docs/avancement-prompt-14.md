@@ -1,0 +1,51 @@
+# Avancement du prompt 14 (refonte autour de la carte mentale)
+
+Règle des barrières : résultat écrit ici, `npm run ci` vert (code de sortie vérifié), commit « Barrière N franchie », push sur `main`, run de CI de `main` vert.
+
+## Tableau des barrières
+
+| Barrière                                              | Statut   | Chiffres / preuve                                                                           | Date       |
+| ----------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------- | ---------- |
+| 0 – Conception écrite                                 | en cours | documents écrits : `design.md` (Modèle d'ordres et d'entreprises), décision 041, ce fichier | 2026-12-02 |
+| 1 – Catalogue et éditeurs admin                       | à faire  |                                                                                             |            |
+| 2 – Entreprises, bâtiments, salariés, argent          | à faire  |                                                                                             |            |
+| 3 – Ordres, transport, commerce extérieur, carburant  | à faire  |                                                                                             |            |
+| 4 – Détaillants, habitants, PNJ (viabilité 2 graines) | à faire  |                                                                                             |            |
+| 5 – Interface joueur et protocole                     | à faire  |                                                                                             |            |
+| 6 – Outils d'équilibrage                              | à faire  |                                                                                             |            |
+| 7 – Nettoyage, wiki, documentation                    | à faire  |                                                                                             |            |
+
+Budget de simulation consommé : 0 minute sur 15.
+
+## Plan de remplacement module par module
+
+| Ancien fichier                                                | Devenir                                                                                                         |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `shared/src/data/*.json` (biens, bâtiments) + `data/index.ts` | `shared/src/catalogue/` (types, validation, jeu d'usine `usine/*.json`) ; `monde.json` et `noms.json` conservés |
+| `shared/src/marche.ts` (courbe de prix)                       | supprimé                                                                                                        |
+| `shared/src/variables/definitions/*`                          | purgés (liste dans `design.md`), nouvelles catégories « Ordres », « PNJ »                                       |
+| `shared/src/api.ts`, `protocol.ts`                            | nouveaux types d'API du catalogue (étape 1), commandes d'entreprise et d'ordres (étape 5)                       |
+| `shared/src/wiki/*`                                           | pages générées depuis le catalogue (étape 1), revue complète (étape 7)                                          |
+| `simulation/src/marche.ts`, `economie.ts`, `stocks.ts`        | supprimés ; `comptes.ts` (partie double), `production.ts` (cycles), `emploi.ts` (salariés)                      |
+| `simulation/src/entreprises.ts`, `societes.ts`, `actifs.ts`   | `entreprise.ts` (types, autorisations, faillite, relance)                                                       |
+| `simulation/src/ordres.ts` (ordres de véhicules)              | `ordres.ts` (machine à états, séquestre) ; `transport-ordres.ts`                                                |
+| `simulation/src/negociants.ts`, `flotte.ts`                   | supprimés ; `pnj.ts` (trois intelligences)                                                                      |
+| `simulation/src/population.ts`                                | `habitants.ts` (consommation, satisfaction, sans croissance) ; `detaillants.ts`                                 |
+| `simulation/src/transport.ts`, `routes.ts`, `modes.ts`        | conservés et adaptés (véhicules du catalogue, carburant) ; `exterieur.ts`                                       |
+| `simulation/src/worldgen.ts`, `init.ts`, `snapshot.ts`        | génération conservée ; état v12 ; migrations supprimées (refus de l'ancien)                                     |
+| `simulation/src/bench/*`                                      | rapport reconstruit (étape 6) : banc, laboratoire, arrêt anticipé conservés                                     |
+| `simulation/src/trace.ts`, `shared/src/trace.ts`              | événements étendus (étape 2 à 4)                                                                                |
+| `server/src/db.ts`                                            | nouvelle migration : tables `catalogue*`, presets de jeux de données ; comptes conservés                        |
+| `server/src/api.ts`, `jeu.ts`, `moteur.ts`                    | routes du catalogue (étape 1), du jeu (étape 5), du simulateur (étape 6)                                        |
+| `client/src/admin/*`                                          | éditeurs du catalogue (étape 1), bilan et simulateur (étape 6)                                                  |
+| `client/src/jeu/*`                                            | adaptés (étape 5) : accueil, carte, analyse, entreprise, wiki, debug, plus                                      |
+
+Coût de calcul attendu : voir `design.md`.
+
+## Journal des choix par défaut et décisions
+
+(à compléter à chaque barrière)
+
+## Reste à faire / ordre recommandé
+
+Voir le tableau : reprendre à la première barrière non franchie.

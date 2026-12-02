@@ -36,70 +36,70 @@ Principe général : **plus d'outils pour l'utilisateur, moins d'équilibrage la
 ## Catalogue de données (admin)
 
 - Créer et gérer une **ressource**
-	- Classe : brute, intermédiaire, finie
-	- Nom
-	- Poids (kg) par unité
-	- Volume (litres) par unité
-	- Prix de base d'une unité
-	- Échangeable avec l'extérieur (oui ou non)
+  - Classe : brute, intermédiaire, finie
+  - Nom
+  - Poids (kg) par unité
+  - Volume (litres) par unité
+  - Prix de base d'une unité
+  - Échangeable avec l'extérieur (oui ou non)
 - Créer et gérer un **type de bâtiment**
-	- Nom
-	- Productions (plusieurs possibles, une seule active à la fois)
-		- Ressources d'entrée et nombre d'unités (aucune : matière première extraite)
-		- Ressources de sortie et nombre d'unités
-		- Durée d'un cycle en ticks
-		- Coût par cycle
-	- Stockage : ressources stockables (plusieurs possibles) et capacité en volume
-	- Ressources humaines : nombre maximum de salariés, paye par jour et par salarié
-	- Coûts : construction, récurrent par jour
+  - Nom
+  - Productions (plusieurs possibles, une seule active à la fois)
+    - Ressources d'entrée et nombre d'unités (aucune : matière première extraite)
+    - Ressources de sortie et nombre d'unités
+    - Durée d'un cycle en ticks
+    - Coût par cycle
+  - Stockage : ressources stockables (plusieurs possibles) et capacité en volume
+  - Ressources humaines : nombre maximum de salariés, paye par jour et par salarié
+  - Coûts : construction, récurrent par jour
 - Créer et gérer un **type de moyen de transport**
-	- Nom
-	- Mode : terre, air, eau
-	- Vitesse par unité de distance
-	- Capacité en volume et capacité en poids
-	- Ressource consommée (carburant), autonomie, consommation par unité de distance
-	- Prix d'achat et coût récurrent par jour
+  - Nom
+  - Mode : terre, air, eau
+  - Vitesse par unité de distance
+  - Capacité en volume et capacité en poids
+  - Ressource consommée (carburant), autonomie, consommation par unité de distance
+  - Prix d'achat et coût récurrent par jour
 - Créer et gérer un **type d'entreprise**
-	- Nom, jouable ou PNJ
-	- Autorisations de moyens de transport : types autorisés (plusieurs) et maximum pour chacun
-	- Autorisations de bâtiments : types autorisés (plusieurs) et maximum pour chacun
+  - Nom, jouable ou PNJ
+  - Autorisations de moyens de transport : types autorisés (plusieurs) et maximum pour chacun
+  - Autorisations de bâtiments : types autorisés (plusieurs) et maximum pour chacun
 - Configurer la **population**
-	- Ressources consommées par un habitant (plusieurs) et quantité par jour
-	- Part active de la population
-	- Nombre d'habitants par ville
+  - Ressources consommées par un habitant (plusieurs) et quantité par jour
+  - Part active de la population
+  - Nombre d'habitants par ville
 - Configurer les **détaillants** : ressources achetées et vendues (plusieurs), marge de détail, couverture de stock voulue
 - Configurer les **PNJ**
-	- Tableau des PNJ initiaux par type d'entreprise et par ville
-	- Variables de l'intelligence « acheter et vendre une ressource pour gagner de l'argent »
-	- Variables de l'intelligence « acheter et vendre un véhicule selon les besoins »
-	- Variables de l'intelligence « répondre à un ordre de transport »
+  - Tableau des PNJ initiaux par type d'entreprise et par ville
+  - Variables de l'intelligence « acheter et vendre une ressource pour gagner de l'argent »
+  - Variables de l'intelligence « acheter et vendre un véhicule selon les besoins »
+  - Variables de l'intelligence « répondre à un ordre de transport »
 
 ## Acteurs
 
 - **Joueur réel** : crée, possède et gère plusieurs entreprises
-	- Construire, posséder, vendre un bâtiment ; choisir la production active ; régler les salariés voulus
-	- Acheter et vendre un moyen de transport
-	- Créer un ordre de vente ou d'achat (une ou plusieurs lignes : ressource, quantité, prix)
-	- Répondre à un ordre de vente ou d'achat
-	- Répondre à un ordre de transport avec ses véhicules
+  - Construire, posséder, vendre un bâtiment ; choisir la production active ; régler les salariés voulus
+  - Acheter et vendre un moyen de transport
+  - Créer un ordre de vente ou d'achat (une ou plusieurs lignes : ressource, quantité, prix)
+  - Répondre à un ordre de vente ou d'achat
+  - Répondre à un ordre de transport avec ses véhicules
 - **PNJ** : possède une seule entreprise (propriétaire fictif)
-	- Intelligence : acheter et vendre un véhicule selon les besoins
-	- Intelligence : acheter et vendre une ressource pour gagner de l'argent
-	- Intelligence : répondre à un ordre de transport
+  - Intelligence : acheter et vendre un véhicule selon les besoins
+  - Intelligence : acheter et vendre une ressource pour gagner de l'argent
+  - Intelligence : répondre à un ordre de transport
 
 ## Système
 
 - **Entreprise**
-	- Finance : trésorerie, valeur nette (trésorerie + bâtiments et véhicules à la valeur de revente + ressources au prix de référence), historique des paiements (salaires, bâtiments, moyens de transport, ressources)
-	- Salariés : affectation aux bâtiments
-	- Propriété
-		- Bâtiments possédés
-		- Moyens de transport possédés, avec carburant et plein automatique au meilleur prix de la ville
-		- Ressources possédées, avec traçabilité du coût : prix d'achat brut, transport, production ; prix de vente conseillé = somme + 20 % (variable)
-	- Ordres
-		- Ordre de vente ou d'achat : réponse, 50 % payés et placés en séquestre, ordre de transport créé, ressources en attente chez le vendeur, ordre de transport accepté par un véhicule, récupération chez le vendeur, livraison chez l'acheteur, 50 % restants et transport payés, séquestre libéré au vendeur
-		- Ordre de transport accepté
-	- Type d'entreprise
+  - Finance : trésorerie, valeur nette (trésorerie + bâtiments et véhicules à la valeur de revente + ressources au prix de référence), historique des paiements (salaires, bâtiments, moyens de transport, ressources)
+  - Salariés : affectation aux bâtiments
+  - Propriété
+    - Bâtiments possédés
+    - Moyens de transport possédés, avec carburant et plein automatique au meilleur prix de la ville
+    - Ressources possédées, avec traçabilité du coût : prix d'achat brut, transport, production ; prix de vente conseillé = somme + 20 % (variable)
+  - Ordres
+    - Ordre de vente ou d'achat : réponse, 50 % payés et placés en séquestre, ordre de transport créé, ressources en attente chez le vendeur, ordre de transport accepté par un véhicule, récupération chez le vendeur, livraison chez l'acheteur, 50 % restants et transport payés, séquestre libéré au vendeur
+    - Ordre de transport accepté
+  - Type d'entreprise
 - **Temporalité** : temps réel sur l'heure de Paris, un tick par minute
 - **Détaillants** (mécanique discrète par ville) : achètent aux entreprises, gardent un stock, vendent aux habitants
 - **Habitants** (population par ville, sans individus) : le salaire versé par les entreprises alimente le compte ménages de la ville, qui sert à acheter chez les détaillants
@@ -110,10 +110,10 @@ Principe général : **plus d'outils pour l'utilisateur, moins d'équilibrage la
 
 - Interface admin : éditeurs du catalogue, variables, presets, comptes, état du serveur, bilan théorique, simulateur intégré, réinitialisation du monde
 - Interface de jeu : affichage « diégétique », impression d'une application d'entrepreneur et de CRM
-	- Accueil – Tableau de bord
-	- Carte : carte 2D du monde ; clic sur une ville : détail de la ville, habitants, chômage, entreprises, détaillants, ordres ouverts
-	- Analyse : résumé, annuaire des prix et indices
-	- Entreprise : finance, salariés, bâtiments, véhicules, ressources, ordres
-	- Wiki du jeu
-	- Debug (admin seul)
-	- Plus : paramètres et compte (entrée dans le mode admin pour l'admin seul), déconnexion
+  - Accueil – Tableau de bord
+  - Carte : carte 2D du monde ; clic sur une ville : détail de la ville, habitants, chômage, entreprises, détaillants, ordres ouverts
+  - Analyse : résumé, annuaire des prix et indices
+  - Entreprise : finance, salariés, bâtiments, véhicules, ressources, ordres
+  - Wiki du jeu
+  - Debug (admin seul)
+  - Plus : paramètres et compte (entrée dans le mode admin pour l'admin seul), déconnexion

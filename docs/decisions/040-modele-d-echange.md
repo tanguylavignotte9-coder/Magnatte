@@ -1,4 +1,6 @@
-# 040 – Modèle d'échange : sociétés, sites, offres et demandes, circuit monétaire fermé
+# 040 – (REMPLACÉE par la décision 041) Modèle d'échange : sociétés, sites, offres et demandes, circuit monétaire fermé
+
+> **Statut : remplacée par `041-modele-d-ordres-et-d-entreprises.md`.** Ce modèle (offres et demandes calculées, détaillants-entreprises, négociants) ne correspond pas à la carte mentale de l'utilisateur ; il n'a jamais été implémenté.
 
 Date : décembre 2026. Contexte : `docs/audit-modele-economique.md`.
 
